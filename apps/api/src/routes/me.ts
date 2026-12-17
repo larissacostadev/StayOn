@@ -1,0 +1,195 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { db, parseJson } from '../db/index.js';
+import { HttpError, parse } from '../lib/http.js';
+import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
+import { hashPassword, initialsOf, today, verifyPassword } from '../lib/util.js';
+import { achievementsOf, dayStreak, followCounts, weekStreak, weekSummary } from '../services/stats.js';
+
+export const me = Router();
+
+type P = Record<string, any>;
+
+export function serializeProfile(userId: number) {
+  const p = db.prepare(`SELECT p.*, u.email, u.role FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?`).get(userId) as P | undefined;
+  if (!p) throw new HttpError(404, 'Perfil não encontrado.');
+  return {
+    id: userId, email: p.email, role: p.role,
+    displayName: p.display_name, fullName: p.full_name, username: p.username, initials: p.initials, bio: p.bio, city: p.city,
+    avatarUrl: p.avatar_url, avatarTone: p.avatar_tone, level: p.level, focusModality: p.focus_modality,
+    modalities: parseJson<string[]>(p.modalities, []), goals: parseJson<string[]>(p.goals, []), trainingDays: parseJson<number[]>(p.training_days, []), reminderSlot: p.reminder_slot,
+    phone: p.phone, birthDate: p.birth_date, sex: p.sex, heightCm: p.height_cm, address: parseJson<Record<string, string>>(p.address, {}),
+    showLevel: !!p.show_level, showStreak: !!p.show_streak, theme: p.theme, unitsDistance: p.units_distance, unitsWeight: p.units_weight,
+    notifications: parseJson<Record<string, boolean>>(p.notifications, {}), privacy: p.privacy, hideRouteEnds: !!p.hide_route_ends,
+    weeklyGoal: p.weekly_goal, proTitle: p.pro_title, onboardingDone: !!p.onboarding_done, passwordChangedAt: p.password_changed_at,
+  };
+}
+
+me.get('/', (req, res) => {
+  const profile = serializeProfile(req.userId);
+  const coaches = db.prepare(`SELECT c.kind, p.user_id AS id, p.display_name AS name, p.initials, p.avatar_tone AS tone, p.avatar_url AS avatarUrl, p.pro_title AS title
+    FROM coaching c JOIN profiles p ON p.user_id = c.pro_id WHERE c.client_id = ?`).all(req.userId);
+  const sub = { plan: 'StayOn Pro', trialEndsAt: null as string | null, status: 'trial' };
+  res.json({ profile, counts: followCounts(req.userId), streakDays: dayStreak(req.userId), weekStreak: weekStreak(req.userId), week: weekSummary(req.userId),
+    medals: achievementsOf(req.userId).filter((a) => a.earned && a.kind === 'medal').length, coaches, subscription: sub });
+});
+
+const profileSchema = z.object({
+  displayName: z.string().trim().min(2, 'Nome muito curto').max(40).optional(),
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._]{3,24}$/, 'Use de 3 a 24 letras, números, ponto ou _').optional(),
+  bio: z.string().max(150, 'Bio com no máximo 150 caracteres').optional(),
+  city: z.string().max(60).optional(),
+  modalities: z.array(z.string()).max(8).optional(),
+  showLevel: z.boolean().optional(),
+  showStreak: z.boolean().optional(),
+});
+
+me.patch('/profile', (req, res) => {
+  const b = parse(profileSchema, req.body);
+  if (b.username) {
+    const taken = db.prepare('SELECT 1 FROM profiles WHERE username = ? AND user_id != ?').get(b.username, req.userId);
+    if (taken) throw new HttpError(409, 'Esse nome de usuário já está em uso.');
+  }
+  const map: Record<string, unknown> = {
+    display_name: b.displayName, username: b.username, bio: b.bio, city: b.city,
+    modalities: b.modalities && JSON.stringify(b.modalities), show_level: b.showLevel === undefined ? undefined : Number(b.showLevel), show_streak: b.showStreak === undefined ? undefined : Number(b.showStreak),
+    initials: b.displayName ? initialsOf(b.displayName) : undefined,
+  };
+  update(req.userId, map);
+  res.json(serializeProfile(req.userId));
+});
+
+me.get('/username-available', (req, res) => {
+  const u = String(req.query.u ?? '').toLowerCase();
+  const ok = /^[a-z0-9._]{3,24}$/.test(u) && !db.prepare('SELECT 1 FROM profiles WHERE username = ? AND user_id != ?').get(u, req.userId);
+  res.json({ available: ok });
+});
+
+const personalSchema = z.object({
+  fullName: z.string().trim().min(3).max(80).optional(),
+  email: z.string().trim().email('E-mail inválido').optional(),
+  phone: z.string().trim().max(20).optional().nullable(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data no formato AAAA-MM-DD').optional().nullable(),
+  sex: z.enum(['Feminino', 'Masculino', 'Não dizer']).optional().nullable(),
+  heightCm: z.number().min(100).max(250).optional().nullable(),
+  address: z.object({ cep: z.string().max(10), street: z.string().max(80), number: z.string().max(10), complement: z.string().max(40), city: z.string().max(60) }).partial().optional(),
+});
+
+me.patch('/personal', (req, res) => {
+  const b = parse(personalSchema, req.body);
+  if (b.email) {
+    const taken = db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(b.email, req.userId);
+    if (taken) throw new HttpError(409, 'Esse e-mail já está em uso.');
+    db.prepare('UPDATE users SET email = ? WHERE id = ?').run(b.email, req.userId);
+  }
+  update(req.userId, { full_name: b.fullName, phone: b.phone, birth_date: b.birthDate, sex: b.sex, height_cm: b.heightCm, address: b.address && JSON.stringify(b.address) });
+  res.json(serializeProfile(req.userId));
+});
+
+const settingsSchema = z.object({
+  theme: z.enum(['light', 'dark', 'auto']).optional(),
+  unitsDistance: z.enum(['km', 'mi']).optional(),
+  unitsWeight: z.enum(['kg', 'lb']).optional(),
+  notifications: z.object({ reminders: z.boolean(), messages: z.boolean(), reactions: z.boolean(), news: z.boolean() }).partial().optional(),
+  privacy: z.enum(['public', 'followers']).optional(),
+  hideRouteEnds: z.boolean().optional(),
+  weeklyGoal: z.number().int().min(1).max(7).optional(),
+  trainingDays: z.array(z.number().int().min(0).max(6)).optional(),
+  reminderSlot: z.string().max(30).optional(),
+});
+
+me.patch('/settings', (req, res) => {
+  const b = parse(settingsSchema, req.body);
+  let notifications: string | undefined;
+  if (b.notifications) {
+    const cur = parseJson<Record<string, boolean>>((db.prepare('SELECT notifications FROM profiles WHERE user_id = ?').get(req.userId) as P).notifications, {});
+    notifications = JSON.stringify({ ...cur, ...b.notifications });
+  }
+  update(req.userId, { theme: b.theme, units_distance: b.unitsDistance, units_weight: b.unitsWeight, notifications, privacy: b.privacy,
+    hide_route_ends: b.hideRouteEnds === undefined ? undefined : Number(b.hideRouteEnds), weekly_goal: b.weeklyGoal, training_days: b.trainingDays && JSON.stringify(b.trainingDays), reminder_slot: b.reminderSlot });
+  res.json(serializeProfile(req.userId));
+});
+
+me.post('/avatar', upload.single('photo'), (req, res) => {
+  if (!req.file) throw new HttpError(400, 'Envie uma foto.');
+  if (!req.file.mimetype.startsWith('image/')) throw new HttpError(415, 'A foto de perfil precisa ser uma imagem.');
+  const old = (db.prepare('SELECT avatar_url FROM profiles WHERE user_id = ?').get(req.userId) as P).avatar_url;
+  db.prepare('UPDATE profiles SET avatar_url = ? WHERE user_id = ?').run(publicUrl(req.file.filename), req.userId);
+  deleteUpload(old);
+  res.json(serializeProfile(req.userId));
+});
+
+me.delete('/avatar', (req, res) => {
+  const old = (db.prepare('SELECT avatar_url FROM profiles WHERE user_id = ?').get(req.userId) as P).avatar_url;
+  db.prepare('UPDATE profiles SET avatar_url = NULL WHERE user_id = ?').run(req.userId);
+  deleteUpload(old);
+  res.json(serializeProfile(req.userId));
+});
+
+const passwordSchema = z.object({
+  current: z.string().min(1, 'Digite a senha atual'),
+  next: z.string().min(8, 'Mínimo de 8 caracteres').regex(/[A-Z]/, 'Inclua uma letra maiúscula').regex(/\d/, 'Inclua um número'),
+  confirm: z.string(),
+  signOutOthers: z.boolean().optional(),
+}).refine((v) => v.next === v.confirm, { message: 'As senhas não são iguais', path: ['confirm'] });
+
+me.post('/password', (req, res) => {
+  const b = parse(passwordSchema, req.body);
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.userId) as P;
+  if (!verifyPassword(b.current, row.password_hash)) throw new HttpError(400, 'A senha atual está incorreta.', [{ path: 'current', message: 'Senha atual incorreta' }]);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.next), req.userId);
+  db.prepare('UPDATE profiles SET password_changed_at = ? WHERE user_id = ?').run(today(), req.userId);
+  res.json({ ok: true });
+});
+
+const onboardingSchema = z.object({
+  role: z.enum(['user', 'pro']).default('user'),
+  displayName: z.string().trim().min(2).max(40).optional(),
+  email: z.string().email().optional(),
+  modalities: z.array(z.string()).min(1).optional(),
+  focusModality: z.string().optional(),
+  level: z.enum(['Iniciante', 'Intermediário', 'Avançado', 'Performance']).optional(),
+  goals: z.array(z.string()).optional(),
+  trainingDays: z.array(z.number().int().min(0).max(6)).optional(),
+  reminderSlot: z.string().optional(),
+  inviteCode: z.string().trim().toUpperCase().optional(),
+  heightCm: z.number().min(100).max(250).optional(),
+  weightKg: z.number().min(30).max(300).optional(),
+  birthDate: z.string().optional(),
+  sex: z.enum(['Feminino', 'Masculino', 'Não dizer']).optional(),
+  proTitle: z.string().optional(),
+  done: z.boolean().default(true),
+});
+
+me.post('/onboarding', (req, res) => {
+  const b = parse(onboardingSchema, req.body);
+  if (b.email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(b.email, req.userId);
+  db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role, req.userId);
+  update(req.userId, {
+    display_name: b.displayName, initials: b.displayName ? initialsOf(b.displayName) : undefined, modalities: b.modalities && JSON.stringify(b.modalities), focus_modality: b.focusModality,
+    level: b.level, goals: b.goals && JSON.stringify(b.goals), training_days: b.trainingDays && JSON.stringify(b.trainingDays), weekly_goal: b.trainingDays?.length || undefined,
+    reminder_slot: b.reminderSlot, height_cm: b.heightCm, birth_date: b.birthDate, sex: b.sex, pro_title: b.proTitle, onboarding_done: Number(b.done),
+  });
+  if (b.weightKg) db.prepare(`INSERT INTO measurements (user_id, date, source, weight_kg) VALUES (?, ?, 'manual', ?)`).run(req.userId, today(), b.weightKg);
+  if (b.inviteCode) linkInvite(req.userId, b.inviteCode);
+  res.json(serializeProfile(req.userId));
+});
+
+me.get('/invite/:code', (req, res) => {
+  const row = db.prepare(`SELECT c.pro_id, c.kind, p.display_name AS name, p.initials, p.avatar_tone AS tone, p.pro_title AS title
+    FROM coaching c JOIN profiles p ON p.user_id = c.pro_id WHERE c.invite_code = ? LIMIT 1`).get(String(req.params.code).toUpperCase());
+  if (!row) throw new HttpError(404, 'Código não encontrado. Confira com o seu profissional.');
+  res.json(row);
+});
+
+function linkInvite(userId: number, code: string) {
+  const row = db.prepare('SELECT pro_id, kind FROM coaching WHERE invite_code = ? LIMIT 1').get(code) as P | undefined;
+  if (!row) throw new HttpError(404, 'Código de convite não encontrado.');
+  db.prepare('INSERT OR IGNORE INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(row.pro_id, userId, row.kind, code);
+}
+
+function update(userId: number, fields: Record<string, unknown>) {
+  const entries = Object.entries(fields).filter(([, v]) => v !== undefined);
+  if (!entries.length) return;
+  db.prepare(`UPDATE profiles SET ${entries.map(([k]) => `${k} = ?`).join(', ')} WHERE user_id = ?`).run(...entries.map(([, v]) => v as never), userId);
+}

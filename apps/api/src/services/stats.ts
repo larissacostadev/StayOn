@@ -1,0 +1,85 @@
+import { db, parseJson } from '../db/index.js';
+import { addDays, today, weekStart } from '../lib/util.js';
+
+export type UserCard = {
+  id: number; name: string; username: string; initials: string; avatarUrl: string | null; avatarTone: string; level: string; proTitle: string | null; role: string;
+};
+
+export function userCard(id: number): UserCard | null {
+  const r = db.prepare(`SELECT u.id, u.role, p.display_name, p.username, p.initials, p.avatar_url, p.avatar_tone, p.level, p.pro_title, p.show_level
+    FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = ?`).get(id) as Record<string, any> | undefined;
+  if (!r) return null;
+  return { id: r.id, name: r.display_name, username: r.username, initials: r.initials, avatarUrl: r.avatar_url, avatarTone: r.avatar_tone, level: r.show_level ? r.level : '', proTitle: r.pro_title, role: r.role };
+}
+
+/** Distinct days with at least one activity, newest first. */
+function activeDays(userId: number, limit = 400): string[] {
+  return (db.prepare(`SELECT DISTINCT substr(started_at, 1, 10) AS d FROM activities WHERE user_id = ? ORDER BY d DESC LIMIT ?`).all(userId, limit) as { d: string }[]).map((r) => r.d);
+}
+
+/** Consecutive days "on", counting today or ending yesterday. */
+export function dayStreak(userId: number): number {
+  const days = new Set(activeDays(userId));
+  let cur = today();
+  if (!days.has(cur)) cur = addDays(cur, -1);
+  let n = 0;
+  while (days.has(cur)) { n++; cur = addDays(cur, -1); }
+  return n;
+}
+
+/** Consecutive weeks with at least one activity (current week counts if it already has one). */
+export function weekStreak(userId: number): { current: number; best: number } {
+  const weeks = new Set(activeDays(userId).map(weekStart));
+  let cur = weekStart(today());
+  if (!weeks.has(cur)) cur = addDays(cur, -7);
+  let current = 0;
+  while (weeks.has(cur)) { current++; cur = addDays(cur, -7); }
+  const sorted = [...weeks].sort();
+  let best = 0, run = 0, prev = '';
+  for (const w of sorted) { run = prev && addDays(prev, 7) === w ? run + 1 : 1; best = Math.max(best, run); prev = w; }
+  return { current, best };
+}
+
+export function weekSummary(userId: number) {
+  const start = weekStart(today());
+  const end = addDays(start, 7);
+  const days = db.prepare(`SELECT COUNT(DISTINCT substr(started_at, 1, 10)) AS n FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ?`).get(userId, start, end) as { n: number };
+  const goal = (db.prepare('SELECT weekly_goal FROM profiles WHERE user_id = ?').get(userId) as { weekly_goal: number } | undefined)?.weekly_goal ?? 5;
+  return { done: days.n, goal, start };
+}
+
+/** Per-modality summary for a date range, used on profile "Mais" and progress. */
+export function modalitySummary(userId: number, from: string, to: string) {
+  const rows = db.prepare(`SELECT type, COUNT(*) AS n, COALESCE(SUM(distance_m), 0) AS dist, COALESCE(SUM(duration_s), 0) AS dur, COALESCE(SUM(calories), 0) AS kcal, COALESCE(SUM(elevation_gain_m), 0) AS gain
+    FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ? GROUP BY type`).all(userId, from, to) as { type: string; n: number; dist: number; dur: number; kcal: number; gain: number }[];
+  return rows;
+}
+
+export function personalRecords(userId: number) {
+  const runs = db.prepare(`SELECT id, started_at, distance_m, duration_s FROM activities WHERE user_id = ? AND type = 'run' AND distance_m IS NOT NULL`).all(userId) as { id: number; started_at: string; distance_m: number; duration_s: number }[];
+  const best = (minM: number, targetM: number) => {
+    let r: { time: number; date: string; id: number } | null = null;
+    for (const a of runs) {
+      if (a.distance_m < minM) continue;
+      const t = Math.round(a.duration_s * (targetM / a.distance_m));
+      if (!r || t < r.time) r = { time: t, date: a.started_at.slice(0, 10), id: a.id };
+    }
+    return r;
+  };
+  const longest = runs.reduce<{ m: number; date: string } | null>((acc, a) => (!acc || a.distance_m > acc.m ? { m: a.distance_m, date: a.started_at.slice(0, 10) } : acc), null);
+  return { k1: best(1000, 1000), k5: best(5000, 5000), k10: best(10000, 10000), half: best(21097, 21097), longest };
+}
+
+export function followCounts(userId: number) {
+  const followers = (db.prepare('SELECT COUNT(*) AS n FROM follows WHERE following_id = ?').get(userId) as { n: number }).n;
+  const following = (db.prepare('SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?').get(userId) as { n: number }).n;
+  const activities = (db.prepare('SELECT COUNT(*) AS n FROM activities WHERE user_id = ?').get(userId) as { n: number }).n;
+  return { followers, following, activities };
+}
+
+export function achievementsOf(userId: number) {
+  return db.prepare(`SELECT a.code, a.title, a.icon, a.kind, ua.earned_at IS NOT NULL AS earned, ua.earned_at
+    FROM achievements a LEFT JOIN user_achievements ua ON ua.achievement_id = a.id AND ua.user_id = ? ORDER BY earned DESC, a.id`).all(userId) as { code: string; title: string; icon: string; kind: string; earned: number; earned_at: string | null }[];
+}
+
+export function jsonField<T>(v: unknown, f: T) { return parseJson<T>(v, f); }

@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+*.log
+.env
+apps/api/data/
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+.DS_Store
