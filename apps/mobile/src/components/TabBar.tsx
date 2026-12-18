@@ -42,7 +42,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         {left.map(item)}
         <Pressable accessibilityRole="button" accessibilityLabel="Iniciar treino" onPress={() => router.push('/iniciar-treino')}>
           <LinearGradient colors={brand.ouro} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="plus" size={26} color="#FFFFFF" strokeWidth={2.6} />
+            <Icon name="plus" size={26} color="#2A1720" strokeWidth={2.6} />
           </LinearGradient>
         </Pressable>
         {right.map(item)}

@@ -47,7 +47,7 @@ export function Segmented<T extends string>({ items, value, onChange }: { items:
             style={{ flex: 1, height: 40, borderRadius: 999, overflow: 'hidden', shadowColor: '#F0568A', shadowOpacity: on ? 0.3 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: on ? 2 : 0 }}>
             {on ? <LinearGradient colors={brand.ouro} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', inset: 0 }} /> : null}
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <T style={{ fontFamily: fonts.medium, fontSize: 14, color: on ? '#FFFFFF' : t.text2 }}>{it.label}</T>
+              <T style={{ fontFamily: fonts.medium, fontSize: 14, color: on ? '#2A1720' : t.text2 }}>{it.label}</T>
             </View>
           </Pressable>
         );

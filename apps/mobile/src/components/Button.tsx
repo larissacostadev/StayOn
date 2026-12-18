@@ -13,8 +13,8 @@ export function Button({ title, onPress, kind = 'primary', icon, size = 'l', ful
 }) {
   const t = useTheme();
   const h = size === 'l' ? 52 : 44;
-  // primary: sunrise → pink pill; dark: ink pill (cloud on dark mode); ghost: soft glass.
-  const fg = kind === 'primary' || kind === 'brasa' ? '#FFFFFF' : kind === 'dark' ? t.bg : kind === 'danger' ? t.brasaText : t.text;
+  // primary: sunrise → pink pill with ink text (white fails contrast on it); dark: ink pill (cloud on dark mode); ghost: soft glass.
+  const fg = kind === 'primary' ? '#2A1720' : kind === 'brasa' ? '#FFFFFF' : kind === 'dark' ? t.bg : kind === 'danger' ? t.brasaText : t.text;
   const grad = kind === 'primary' ? brand.ouro : kind === 'brasa' ? brand.brasa : null;
   const bg = kind === 'ghost' ? (t.mode === 'light' ? 'rgba(255,255,255,0.75)' : t.surface2) : kind === 'dark' ? t.text : 'transparent';
   const content = (
