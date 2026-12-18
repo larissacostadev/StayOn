@@ -28,7 +28,12 @@ function Bubble({ m, group, onLongPress }: { m: Message; group: boolean; onLongP
     <>
       {group && !m.mine ? <T style={{ fontSize: 12, fontFamily: fonts.bold }} tone="brasa">{m.sender.name.split(' ')[0]}</T> : null}
       <T style={{ fontSize: 15, lineHeight: 22, color: m.mine ? '#2E140A' : t.text }}>{m.body}</T>
-      {att ? (
+      {att && !m.mine && att.workoutId ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push(`/treino/${att.workoutId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <T style={{ fontSize: 14, fontFamily: fonts.bold }} tone="brasa">{att.title.startsWith('Ver ') ? att.title : `Ver ${att.title.split(' · ')[0]}`}</T>
+          <Icon name="chev-r" size={14} color={t.brasaText} />
+        </Pressable>
+      ) : att ? (
         <Pressable onPress={() => (att.workoutId ? router.push(`/treino/${att.workoutId}`) : undefined)} disabled={!att.workoutId}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: m.mine ? 'rgba(255,248,239,0.85)' : t.surfaceSunk, borderWidth: 1, borderColor: t.border }}>
           <GradientBox colors={brand.cacau} style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="dumbbell" size={20} color="#FFC23D" /></GradientBox>
@@ -47,6 +52,19 @@ function Bubble({ m, group, onLongPress }: { m: Message; group: boolean; onLongP
         : <View style={[style, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomRightRadius: 20, borderBottomLeftRadius: 6 }]}>{inner}</View>}
     </Pressable>
   );
+}
+
+/** Typical time the other person takes to answer you here, from the thread itself: "em minutos" or "em até N h". */
+function replyTime(msgs: Message[]) {
+  const gaps: number[] = [];
+  for (let i = 1; i < msgs.length; i++) {
+    if (!msgs[i].mine && msgs[i - 1].mine) gaps.push(new Date(msgs[i].createdAt.replace(' ', 'T')).getTime() - new Date(msgs[i - 1].createdAt.replace(' ', 'T')).getTime());
+  }
+  if (!gaps.length) return null;
+  const sorted = gaps.sort((a, b) => a - b);
+  const mid = sorted[Math.floor(sorted.length / 2)] / 3600000;
+  if (!Number.isFinite(mid) || mid < 0) return null;
+  return mid < 1 ? 'em minutos' : `em até ${Math.ceil(mid)} h`;
 }
 
 export default function Conversa() {
@@ -82,6 +100,7 @@ export default function Conversa() {
   const th = q.data!;
   const other = th.others[0];
   const isPro = !th.isGroup && other?.role === 'pro';
+  const reply = isPro ? replyTime(th.messages) : null;
   let lastDay = '';
 
   return (
@@ -92,7 +111,7 @@ export default function Conversa() {
           <Avatar initials={th.isGroup ? th.title.slice(0, 2).toUpperCase() : other?.initials ?? '?'} url={th.isGroup ? null : other?.avatarUrl} tone={th.isGroup ? 'damasco' : other?.avatarTone} size={44} />
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Row gap={6}><T style={{ fontFamily: fonts.bold, fontSize: 17, flexShrink: 1 }} numberOfLines={1}>{th.title}</T>{isPro ? <Icon name="shield" size={15} color={t.brasaText} /> : null}</Row>
-            <T style={{ fontSize: 13 }} tone="muted" numberOfLines={1}>{th.isGroup ? `${th.others.length + 1} pessoas` : other?.proTitle ?? `@${other?.username}`}</T>
+            <T style={{ fontSize: 13 }} tone="muted" numberOfLines={1}>{th.isGroup ? `${th.others.length + 1} pessoas` : other?.proTitle ? `${other.proTitle}${reply ? ` · responde ${reply}` : ''}` : `@${other?.username}`}</T>
           </View>
         </Pressable>
       </View>
@@ -115,6 +134,11 @@ export default function Conversa() {
           {isPro ? <Chip label="Pedir ajuste" onPress={() => setText(`${other.name.split(' ')[0]}, pode ajustar meu treino? `)} /> : null}
         </ScrollView>
         <Row gap={8} style={{ paddingHorizontal: 16 }}>
+          <IconButton name="plus" label="Anexar" onPress={() => Alert.alert('Anexar', undefined, [
+            { text: 'Treino de hoje', onPress: sendToday },
+            { text: 'Foto', onPress: () => toast('Envio de fotos na conversa ainda não está disponível nesta versão.') },
+            { text: 'Cancelar', style: 'cancel' },
+          ])} />
           <TextInput value={text} onChangeText={setText} placeholder={`Mensagem para ${th.isGroup ? 'o grupo' : other?.name.split(' ')[0] ?? ''}`} placeholderTextColor={t.faint} multiline maxLength={2000}
             accessibilityLabel="Mensagem" style={{ flex: 1, minHeight: 50, maxHeight: 120, borderRadius: 25, backgroundColor: t.surface, borderWidth: 1, borderColor: t.borderStrong, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 12, fontFamily: fonts.body, fontSize: 15, color: t.text }} />
           <Pressable accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim() || send.isPending} onPress={() => post(text)} style={{ opacity: text.trim() ? 1 : 0.5 }}>

@@ -103,11 +103,12 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
   const all = [...mus, ...fat].filter((v): v is number => v != null);
   return (
     <Card gap={18}>
-      <H2 right={<LinkMore label="Registrar" onPress={onAdd} />}>Composição corporal</H2>
-      <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.surface2 }}>
+      <H2>Composição corporal</H2>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Pesagem de ${ddmm(last.date)}. Registrar nova pesagem`} onPress={onAdd}
+        style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.surface2 }}>
         <Icon name={last.source === 'scale' ? 'scale' : 'edit'} size={16} color={t.text} />
         <T style={{ fontSize: 12, fontFamily: fonts.semibold }}>{last.source === 'scale' ? 'Balança' : 'Registro manual'} · pesagem de {ddmm(last.date)}</T>
-      </View>
+      </Pressable>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {tiles.map(([l, k, u, d, color, upGood]) => {
           const v = last[k] as number | null; const f = first[k] as number | null;

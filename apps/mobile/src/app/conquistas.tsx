@@ -17,6 +17,10 @@ export default function Conquistas() {
   const t = useTheme();
   const a = useAchievements();
   const ch = useChallenges();
+  const joined = (ch.data ?? []).filter((c) => c.joined);
+  // Joined challenges get the big card; with none joined, the first one does, so there is always one in view.
+  const big = joined.length ? joined : (ch.data ?? []).slice(0, 1);
+  const others = (ch.data ?? []).filter((c) => !big.includes(c));
   if (a.isLoading) return <Screen><TopBar title="CONQUISTAS" /><Loading /></Screen>;
   if (a.isError) return <Screen><TopBar title="CONQUISTAS" /><ErrorState error={a.error} onRetry={() => a.refetch()} /></Screen>;
   const d = a.data!;
@@ -49,7 +53,7 @@ export default function Conquistas() {
         </View>
       </Hero>
 
-      {ch.isLoading ? <Loading /> : (ch.data ?? []).map((c) => <ChallengeCard key={c.id} c={c} />)}
+      {ch.isLoading ? <Loading /> : big.map((c) => <ChallengeCard key={c.id} c={c} />)}
 
       <Card gap={18}>
         <H2 right={<T style={{ fontSize: 14, fontFamily: fonts.bold }}>{earnedMedals} de {medals.length}</T>}>Medalhas</H2>
@@ -77,7 +81,31 @@ export default function Conquistas() {
           </Row>
         </Card>
       ) : null}
+
+      {others.length ? (
+        <Card gap={4}>
+          <H2>Outros desafios</H2>
+          {others.map((c, i) => <OtherChallenge key={c.id} c={c} first={i === 0} />)}
+        </Card>
+      ) : null}
     </Screen>
+  );
+}
+
+/** Challenges the person has not joined: one compact row each, below the medals. */
+function OtherChallenge({ c, first }: { c: Challenge; first: boolean }) {
+  const t = useTheme();
+  const toast = useToast();
+  const join = useJoinChallenge();
+  return (
+    <Row gap={12} style={{ paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: t.divider }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{c.title}</T>
+        <T v="caption" tone="muted" numberOfLines={2}>{`${c.description} Até ${ddmm(c.endsAt)}.`}</T>
+      </View>
+      <Button title="Participar" size="m" loading={join.isPending}
+        onPress={() => join.mutate({ id: c.id, join: true }, { onSuccess: () => toast('Você está no desafio. Bora!'), onError: (e) => toast(e.message, 'error') })} />
+    </Row>
   );
 }
 

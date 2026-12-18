@@ -116,7 +116,7 @@ progress.get('/achievements', (req, res) => {
   const activities = (db.prepare('SELECT COUNT(*) AS n FROM activities WHERE user_id = ?').get(req.userId) as R).n as number;
   const points = activities * 20 + achievementsOf(req.userId).filter((a) => a.earned).length * 30;
   const idx = Math.max(0, LEVELS.indexOf(level));
-  const nextAt = [800, 2000, 4000, 4000][idx];
+  const nextAt = [1500, 4000, 8000, 8000][idx];
   res.json({ level, levelIndex: idx, levels: LEVELS, points, nextLevelAt: nextAt, all: achievementsOf(req.userId) });
 });
 
