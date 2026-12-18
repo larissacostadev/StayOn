@@ -35,7 +35,7 @@ export type WorkoutItem = { id: number; exerciseId: number; name: string; muscle
 
 export type Workout = {
   id: number; letter: string | null; name: string; modality: string; weekday: number | null; estMinutes: number | null; notes: string; position: number; author: UserCard | null; byMe: boolean;
-  exerciseCount: number; lastDoneAt: string | null; exercisesDoneToday: number; items?: WorkoutItem[]; doneThisWeek?: boolean; isToday?: boolean;
+  exerciseCount: number; setCount: number; lastDoneAt: string | null; exercisesDoneToday: number; items?: WorkoutItem[]; doneThisWeek?: boolean; isToday?: boolean;
 };
 
 export type Plan = { coach: UserCard | null; weekNumber: number | null; totalWeeks: number; workouts: Workout[]; todayWeekday: number };

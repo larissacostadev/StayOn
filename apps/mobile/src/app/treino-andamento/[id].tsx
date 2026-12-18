@@ -7,7 +7,7 @@ import { Button, IconButton } from '@/components/Button';
 import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
-import { GradientBox, Hero, Row, Screen } from '@/components/Layout';
+import { GradientBox, Row, Screen } from '@/components/Layout';
 import { T } from '@/components/Text';
 import { clock, num } from '@/lib/format';
 import { gymSession } from '@/lib/session';
@@ -103,15 +103,9 @@ export default function TreinoAndamento() {
           <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }} numberOfLines={1}>{(wk.letter ? `Treino ${wk.letter}` : wk.name).toUpperCase()}</T>
         </View>
       </Row>
-      <Hero pad={16} gap={10}>
-        <Row>
-          <T style={{ flex: 1, fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: '#FFF3E3' }}>{wk.name.toUpperCase()}</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFC23D' }}>{done}/{items.length}</T>
-        </Row>
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: brand.cacauLine, overflow: 'hidden' }}>
-          <GradientBox style={{ width: `${items.length ? (done / items.length) * 100 : 0}%`, height: '100%' }} />
-        </View>
-      </Hero>
+      <View accessibilityLabel={`${done} de ${items.length} exercícios feitos`} style={{ height: 6, borderRadius: 3, backgroundColor: t.surface2, overflow: 'hidden' }}>
+        <GradientBox style={{ width: `${items.length ? (done / items.length) * 100 : 0}%`, height: '100%' }} />
+      </View>
       <View style={{ gap: 10 }}>
         {items.map((it, i) => (
           <ExerciseAccordion key={it.id} it={it} index={i} logs={s.data} open={shownOpen === it.id} onToggle={() => setOpenId(shownOpen === it.id ? -1 : it.id)}

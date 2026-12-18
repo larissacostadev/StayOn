@@ -107,7 +107,7 @@ function Atividades({ id }: { id: number }) {
   if (q.isLoading) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const posts = q.data ?? [];
-  return posts.length ? <>{posts.map((p) => <PostCard key={p.id} post={p} />)}</> : <EmptyHero icon="run" title="NENHUMA ATIVIDADE" sub="As atividades publicadas aparecem aqui." />;
+  return posts.length ? <>{posts.map((p) => <PostCard key={p.id} post={p} hideAuthor />)}</> : <EmptyHero icon="run" title="NENHUMA ATIVIDADE" sub="As atividades publicadas aparecem aqui." />;
 }
 
 function Galeria({ id }: { id: number }) {

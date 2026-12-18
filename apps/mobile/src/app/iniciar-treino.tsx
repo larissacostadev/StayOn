@@ -52,7 +52,7 @@ export default function IniciarTreino() {
             const inner = (<><Icon name={ACTIVITY[k].icon} size={28} color={on ? '#2E140A' : t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold, color: on ? '#2E140A' : t.text }}>{ACTIVITY[k].label}</T></>);
             const st = { height: 96, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8 };
             return (
-              <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setType(k)} style={{ width: '31.5%', flexGrow: 1 }}>
+              <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setType(k)} style={{ width: '30%', flexGrow: 1 }}>
                 {on ? <GradientBox style={st}>{inner}</GradientBox> : <View style={[st, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }]}>{inner}</View>}
               </Pressable>
             );

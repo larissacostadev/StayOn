@@ -13,7 +13,7 @@ import { IconButton } from './Button';
 import { RouteMap } from './Charts';
 import { Sheet, SheetOption, useToast } from './Feedback';
 import { Medal } from './Gamification';
-import { Icon, type IconName } from './Icon';
+import { ACTIVITY, Icon, type IconName } from './Icon';
 import { Badge, Card, GradientBox, Row, Stat } from './Layout';
 import { T } from './Text';
 
@@ -119,7 +119,12 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
         </Row>
       ) : (
         <>
-          {post.title ? <T v="h2" style={{ fontSize: 22 }}>{post.title.toUpperCase()}</T> : null}
+          {post.title ? (
+            <View style={{ gap: 2 }}>
+              <T v="h2" style={{ fontSize: 22 }}>{post.title.toUpperCase()}</T>
+              {hideAuthor && meta ? <T v="caption" tone="muted" numberOfLines={1}>{[meta, a ? ACTIVITY[a.type]?.label.toLowerCase() : null].filter(Boolean).join(' · ')}</T> : null}
+            </View>
+          ) : null}
           {post.body ? <T v="body" style={{ fontSize: 15 }}>{post.body}</T> : null}
           {post.media.length > 0 && (
             <View style={{ gap: 6 }}>

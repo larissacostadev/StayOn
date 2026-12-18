@@ -44,7 +44,6 @@ export default function PerfilScreen() {
             </Row>
           </View>
         </Row>
-        {p.bio ? <T v="bodyS" tone="text2">{p.bio}</T> : null}
         <Row gap={8}>
           {stats.map(([v, l]) => (
             <View key={l} style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>

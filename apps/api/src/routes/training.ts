@@ -95,9 +95,10 @@ function workoutDto(w: R, me: number, withItems = true) {
   const lastDone = db.prepare(`SELECT MAX(substr(started_at, 1, 10)) AS d FROM activities WHERE user_id = ? AND workout_id = ?`).get(me, w.id) as R;
   const doneToday = db.prepare(`SELECT COUNT(DISTINCT workout_exercise_id) AS n FROM set_logs WHERE user_id = ? AND session_date = ? AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ?)`).get(me, today(), w.id) as R;
   const count = (db.prepare('SELECT COUNT(*) AS n FROM workout_exercises WHERE workout_id = ?').get(w.id) as R).n;
+  const setCount = (db.prepare('SELECT COALESCE(SUM(sets), 0) AS n FROM workout_exercises WHERE workout_id = ?').get(w.id) as R).n;
   return {
     id: w.id, letter: w.letter, name: w.name, modality: w.modality, weekday: w.weekday, estMinutes: w.est_minutes, notes: w.notes, position: w.position,
-    author: w.author_id ? userCard(w.author_id) : null, byMe: w.author_id === me, exerciseCount: count, lastDoneAt: lastDone?.d ?? null, exercisesDoneToday: doneToday.n, items,
+    author: w.author_id ? userCard(w.author_id) : null, byMe: w.author_id === me, exerciseCount: count, setCount, lastDoneAt: lastDone?.d ?? null, exercisesDoneToday: doneToday.n, items,
   };
 }
 

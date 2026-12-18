@@ -44,36 +44,16 @@ function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
   return (
     <>
       {plan.coach ? <ProCard pro={plan.coach} role={`${plan.coach.proTitle ?? 'Personal trainer'} · seu plano de treino`} /> : null}
-      <Hero gap={14}>
-        <View style={{ gap: 3 }}>
-          <T v="label" color="#FFC23D">SEU PROGRAMA</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#FFF3E3' }}>{letters ? `DIVISÃO ${letters}` : 'TREINOS PRÓPRIOS'}</T>
-          <T v="caption" color="#F2D9C2">{plan.workouts.length}x por semana{plan.weekNumber ? ` · semana ${plan.weekNumber} de ${plan.totalWeeks}` : ''}</T>
+      <Row gap={12}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T v="label" tone="muted">SEU PROGRAMA</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26 }}>{letters ? `DIVISÃO ${letters}` : 'TREINOS PRÓPRIOS'}</T>
         </View>
-        {plan.weekNumber ? (
-          <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Semana ${plan.weekNumber} de ${plan.totalWeeks}`}>
-            {Array.from({ length: plan.totalWeeks }, (_, i) => (
-              <View key={i} style={{ flex: 1, height: 8, borderRadius: 999, backgroundColor: i < plan.weekNumber! - 1 ? '#FFC23D' : i === plan.weekNumber! - 1 ? '#FF8A3D' : brand.cacauLine }} />
-            ))}
-          </View>
-        ) : null}
-      </Hero>
-      <WeekLink />
+        {plan.weekNumber ? <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="muted">semana {plan.weekNumber} de {plan.totalWeeks}</T> : null}
+      </Row>
       <WorkoutGrid workouts={plan.workouts} />
       <OwnWorkoutLink />
     </>
-  );
-}
-
-function WeekLink() {
-  return (
-    <Pressable accessibilityRole="link" onPress={() => router.push('/plano-semana')}>
-      <GradientBox colors={brand.damasco} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20 }}>
-        <Row gap={4}><Icon name="dumbbell" size={18} /><Icon name="run" size={18} /><Icon name="swim" size={18} /><Icon name="zap" size={18} /></Row>
-        <T style={{ flex: 1, fontFamily: fonts.bold, fontSize: 14, color: '#2E140A' }}>Ver a semana completa</T>
-        <Icon name="chev-r" size={20} />
-      </GradientBox>
-    </Pressable>
   );
 }
 
@@ -110,8 +90,8 @@ function WorkoutGrid({ workouts }: { workouts: Workout[] }) {
               </GradientBox>
               <View style={{ padding: 12, paddingBottom: 14, gap: 8 }}>
                 <T style={{ fontFamily: fonts.display, fontSize: 21, lineHeight: 22 }} numberOfLines={2}>{w.name.toUpperCase()}</T>
+                {w.setCount ? <Row gap={6}><Icon name="target" size={15} color={t.text2} /><T v="caption" tone="text2">{w.setCount} séries</T></Row> : null}
                 <Row gap={6}><Icon name="dumbbell" size={15} color={t.text2} /><T v="caption" tone="text2">{w.exerciseCount} exercícios</T></Row>
-                {w.estMinutes ? <Row gap={6}><Icon name="clock" size={15} color={t.text2} /><T v="caption" tone="text2">~{w.estMinutes} min</T></Row> : null}
                 <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={w.weekday != null ? `Dia do treino: ${WEEKDAYS[w.weekday]}` : 'Sem dia fixo'}>
                   {DAY_LETTERS.map((d, k) => (
                     <View key={k} style={{ width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: w.weekday === k ? t.text : 'transparent', borderWidth: w.weekday === k ? 0 : 1, borderColor: t.border }}>
@@ -136,19 +116,27 @@ function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
   const go = (path: Parameters<typeof router.push>[0]) => { onClose(); router.push(path); };
   return (
     <Sheet visible onClose={onClose}>
-      <View style={{ gap: 2, marginBottom: 6 }}>
-        <T v="label" tone="muted">TREINO {w.letter ?? ''}{w.estMinutes ? ` · ~${w.estMinutes} MIN` : ''}</T>
-        <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{w.name.toUpperCase()}</T>
-      </View>
+      <Row gap={12} style={{ marginBottom: 6 }}>
+        {w.letter ? (
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: brand.cacau[1], alignItems: 'center', justifyContent: 'center' }}>
+            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFC23D' }}>{w.letter}</T>
+          </View>
+        ) : null}
+        <View style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{w.name.toUpperCase()}</T>
+          <T v="caption" tone="muted">{[`${w.exerciseCount} exercícios`, w.setCount ? `${w.setCount} séries` : null, w.estMinutes ? `~${w.estMinutes} min` : null, w.author && !w.byMe ? `por ${w.author.name}` : null].filter(Boolean).join(' · ')}</T>
+        </View>
+      </Row>
+      {w.notes && w.author && !w.byMe ? <CoachNote name={firstName(w.author.name)} text={w.notes} /> : null}
       {q.isLoading ? <Loading /> : (
         <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>
-          {items.map((it, i) => (
+          {items.map((it) => (
             <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={`Ver como fazer ${it.name}`}
               onPress={() => go({ pathname: '/exercicio/[itemId]', params: { itemId: String(it.id), workoutId: String(w.id) } })}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 18, backgroundColor: t.surface2 }}>
               <ExerciseThumb url={it.mediaUrl} frames={it.mediaFrames} size={56} radius={14} name={it.name} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{i + 1}. {it.name}</T>
+                <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{it.name}</T>
                 <T v="caption" tone="muted">{it.sets} × {it.reps}{it.targetLoadKg ? ` · ${num(it.targetLoadKg)} kg` : ''}</T>
               </View>
               <Icon name="chev-r" size={18} color={t.muted} />
@@ -159,7 +147,7 @@ function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
       )}
       <View style={{ gap: 8, marginTop: 10 }}>
         <Button title="Começar treino" icon="dumbbell" full disabled={!items.length} onPress={() => go({ pathname: '/treino-andamento/[id]', params: { id: String(w.id) } })} />
-        <Button title="Editar exercícios" kind="ghost" icon="edit" full onPress={() => go({ pathname: '/montar-treino', params: { id: String(w.id) } })} />
+        <Button title="Editar treino" kind="ghost" icon="edit" full onPress={() => go({ pathname: '/montar-treino', params: { id: String(w.id) } })} />
       </View>
     </Sheet>
   );
@@ -172,8 +160,8 @@ function OwnWorkoutLink() {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, borderWidth: 1.5, borderColor: t.borderStrong }}>
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={22} color={t.text} /></View>
       <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>Montar treino por conta própria</T>
-        <T v="caption" tone="muted">Para treinar sem profissional ou somar ao plano</T>
+        <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>Criar treino por conta própria</T>
+        <T v="caption" tone="muted">Escolha os exercícios na biblioteca</T>
       </View>
     </Pressable>
   );
@@ -248,7 +236,6 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
           </View>
         </Row>
       </Hero>
-      {d.note && d.coach ? <CoachNote name={firstName(d.coach.name)} text={d.note} /> : null}
       <View style={{ gap: 10 }}>
         <H2 right={d.coach ? <LinkMore label="Substituições" onPress={() => msg(d.coach!.id)} /> : undefined}>Refeições de hoje</H2>
         {d.meals.map((m) => {
@@ -263,7 +250,6 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
             </Pressable>
           );
         })}
-        <Button title="Adicionar refeição" kind="ghost" size="m" icon="plus" onPress={() => setEditing({})} />
       </View>
       <RecipesStrip />
       <WaterCard d={d} />
