@@ -77,6 +77,19 @@ function ownExercise(id: number, me: number) {
 }
 
 /** Last time the user did this exercise: loads per set (for "Última vez: 30 kg × 10"). */
+/** Exercise page: best load (with its reps) and the monthly evolution of load and reps over the last months. */
+training.get('/exercises/:id/stats', (req, res) => {
+  const id = idParam(req);
+  const best = db.prepare(`SELECT load_kg AS loadKg, reps, session_date AS date FROM set_logs WHERE user_id = ? AND exercise_id = ? AND load_kg IS NOT NULL
+    ORDER BY load_kg DESC, reps DESC LIMIT 1`).get(req.userId, id) as R | undefined;
+  const months = db.prepare(`SELECT substr(session_date, 1, 7) AS month, MAX(load_kg) AS maxLoad, MAX(reps) AS maxReps FROM set_logs
+    WHERE user_id = ? AND exercise_id = ? AND session_date >= date(?, '-150 day') GROUP BY month ORDER BY month`).all(req.userId, id, today()) as R[];
+  // Weekly points read better than three monthly ones; fall back to months when there is little data.
+  const weeks = db.prepare(`SELECT MIN(session_date) AS date, MAX(load_kg) AS maxLoad, MAX(reps) AS maxReps FROM set_logs
+    WHERE user_id = ? AND exercise_id = ? AND session_date >= date(?, '-90 day') GROUP BY strftime('%Y-%W', session_date) ORDER BY date`).all(req.userId, id, today()) as R[];
+  res.json({ record: best ? { loadKg: best.loadKg, reps: best.reps, date: best.date } : null, months, weeks });
+});
+
 training.get('/exercises/:id/last', (req, res) => {
   const id = idParam(req);
   const last = db.prepare(`SELECT session_date FROM set_logs WHERE user_id = ? AND exercise_id = ? AND session_date < ? ORDER BY session_date DESC LIMIT 1`).get(req.userId, id, today()) as R | undefined;
@@ -311,7 +324,18 @@ training.get('/activities', (req, res) => {
 training.get('/activities/:id', (req, res) => {
   const a = db.prepare('SELECT * FROM activities WHERE id = ?').get(idParam(req)) as R | undefined;
   if (!a) throw notFound('Atividade');
-  res.json(activityDto(a));
+  // Strength records set in this workout: best load per exercise vs. the best before it.
+  const best = db.prepare(`SELECT sl.exercise_id, e.name, MAX(sl.load_kg) AS load FROM set_logs sl JOIN exercises e ON e.id = sl.exercise_id
+    WHERE sl.activity_id = ? AND sl.load_kg IS NOT NULL GROUP BY sl.exercise_id`).all(a.id) as R[];
+  const records = best.flatMap((b) => {
+    const prev = db.prepare(`SELECT MAX(sl.load_kg) AS load FROM set_logs sl LEFT JOIN activities x ON x.id = sl.activity_id
+      WHERE sl.user_id = ? AND sl.exercise_id = ? AND sl.load_kg IS NOT NULL AND (sl.activity_id IS NULL OR sl.activity_id <> ?) AND sl.session_date <= ? AND (x.started_at IS NULL OR x.started_at < ?)`)
+      .get(a.user_id, b.exercise_id, a.id, a.started_at.slice(0, 10), a.started_at) as R;
+    if (prev.load != null && b.load <= prev.load) return [];
+    const reps = (db.prepare('SELECT MAX(reps) AS r FROM set_logs WHERE activity_id = ? AND exercise_id = ? AND load_kg = ?').get(a.id, b.exercise_id, b.load) as R).r;
+    return [{ exercise: b.name, loadKg: b.load, reps, deltaKg: prev.load != null ? Math.round((b.load - prev.load) * 10) / 10 : null }];
+  });
+  res.json({ ...activityDto(a), records });
 });
 
 training.patch('/activities/:id', (req, res) => {

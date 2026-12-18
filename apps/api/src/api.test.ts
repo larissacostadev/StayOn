@@ -278,3 +278,31 @@ test('treino: fotos da biblioteca e dias da semana para a sequência', async () 
   assert.equal(me.data.week.daily.filter((d: any) => d.isToday).length, 1);
   assert.ok(me.data.week.daily.every((d: any) => Array.isArray(d.types) && d.types.length === d.count));
 });
+
+test('receitas: do seu plano, sugestão do nutricionista e favoritas', async () => {
+  const list = await api('/recipes');
+  assert.ok(list.data.some((r: any) => r.inPlan && r.planMeal?.id));
+  assert.ok(list.data.findIndex((r: any) => !r.inPlan) === -1 || list.data.slice(list.data.findIndex((r: any) => !r.inPlan)).every((r: any) => !r.inPlan));
+  const sug = await api('/recipes/suggestion');
+  assert.equal(sug.status, 200);
+  assert.ok(sug.data === null || (sug.data.recipe.id && sug.data.coach.name));
+  const id = list.data[0].id;
+  assert.equal((await api(`/recipes/${id}/favorite`, { method: 'PUT', json: { on: true } })).status, 200);
+  const favs = await api('/recipes?favorites=1');
+  assert.deepEqual(favs.data.map((r: any) => r.id), [id]);
+  await api(`/recipes/${id}/favorite`, { method: 'PUT', json: { on: false } });
+  assert.equal((await api('/recipes?favorites=1')).data.length, 0);
+});
+
+test('treino: recordes do treino concluído e evolução do exercício', async () => {
+  const acts = await api('/activities?type=gym');
+  const withSets = acts.data.find((a: any) => a.setsCount > 0);
+  const one = await api(`/activities/${withSets.id}`);
+  assert.ok(Array.isArray(one.data.records));
+  for (const r of one.data.records) assert.ok(r.exercise && r.loadKg > 0);
+  const ex = await api('/exercises');
+  const squat = ex.data.find((e: any) => e.name === 'Agachamento livre');
+  const stats = await api(`/exercises/${squat.id}/stats`);
+  assert.equal(stats.status, 200);
+  assert.ok(Array.isArray(stats.data.weeks) && Array.isArray(stats.data.months));
+});

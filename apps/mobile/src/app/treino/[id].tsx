@@ -57,7 +57,7 @@ export default function TreinoScreen() {
           </View>
         ) : <Button title="Finalizar treino" icon="check" full loading={create.isPending} onPress={askFinish} />
       ) : undefined}>
-      <TopBar title={title} right={<IconButton name="edit" label="Editar treino" onPress={() => router.push({ pathname: '/montar-treino', params: { id: String(id) } })} />} />
+      <TopBar title={title} right={<IconButton name="edit" label="Editar treino" onPress={() => router.push({ pathname: '/biblioteca', params: { workoutId: String(id) } })} />} />
       <Hero gap={12}>
         <Row gap={14}>
           <GradientBox style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
@@ -101,7 +101,7 @@ export default function TreinoScreen() {
         }) : (
           <>
             <EmptyHero icon="dumbbell" title="TREINO SEM EXERCÍCIOS" sub="Adicione exercícios da biblioteca para começar." />
-            <Button title="Adicionar exercícios" icon="plus" full onPress={() => router.push({ pathname: '/montar-treino', params: { id: String(id) } })} />
+            <Button title="Adicionar exercícios" icon="plus" full onPress={() => router.push({ pathname: '/biblioteca', params: { workoutId: String(id) } })} />
           </>
         )}
       </View>

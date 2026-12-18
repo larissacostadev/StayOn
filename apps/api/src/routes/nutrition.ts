@@ -4,6 +4,7 @@ import { db, parseJson } from '../db/index.js';
 import type { Ingredient } from '../db/recipes.js';
 import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { today } from '../lib/util.js';
+import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
 import { userCard } from '../services/stats.js';
 
 export const nutrition = Router();
@@ -36,19 +37,56 @@ function optionsOf(m: R) {
   return [{ id: null, title: m.items, isDefault: true, recipeId: null, minutes: null, difficulty: null, items: m.items, ingredients: [] as Ingredient[], steps: [] as string[], kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g }];
 }
 
+/** Per-person extras on a recipe: in the plan (and by whom), and marked with the heart. */
+function recipeFor(r: R, userId: number) {
+  const plan = db.prepare(`SELECT o.id, o.meal_id, m.name, m.author_id FROM meal_options o JOIN meals m ON m.id = o.meal_id WHERE o.recipe_id = ? AND m.user_id = ? ORDER BY m.position LIMIT 1`).get(r.id, userId) as R | undefined;
+  const fav = db.prepare('SELECT 1 FROM recipe_favorites WHERE user_id = ? AND recipe_id = ?').get(userId, r.id);
+  const author = plan?.author_id && plan.author_id !== userId ? userCard(plan.author_id) : null;
+  // Where it sits in the plan, so the recipe page can finish that meal with this option.
+  const index = plan ? (db.prepare('SELECT id FROM meal_options WHERE meal_id = ? ORDER BY position, id').all(plan.meal_id) as R[]).findIndex((x) => x.id === plan.id) : -1;
+  return {
+    ...recipeDto(r), inPlan: !!plan, planAuthor: author ? author.name : null, favorite: !!fav,
+    planMeal: plan ? { id: plan.meal_id as number, name: plan.name as string, optionId: plan.id as number, optionIndex: index } : null,
+  };
+}
+
 nutrition.get('/recipes', (req, res) => {
   const q = String(req.query.q ?? '').trim().toLowerCase();
   const cat = String(req.query.category ?? '').trim();
-  let list = (db.prepare('SELECT * FROM recipes WHERE author_id IS NULL OR author_id = ? ORDER BY name').all(req.userId) as R[]).map(recipeDto);
+  let list = (db.prepare('SELECT * FROM recipes WHERE author_id IS NULL OR author_id = ? ORDER BY name').all(req.userId) as R[]).map((r) => recipeFor(r, req.userId));
   if (cat) list = list.filter((r) => r.category === cat);
   if (q) list = list.filter((r) => r.name.toLowerCase().includes(q) || r.ingredients.some((i) => i.name.toLowerCase().includes(q)));
+  if (req.query.favorites === '1') list = list.filter((r) => r.favorite);
+  // Recipes from the person's plan first.
+  list.sort((a, b) => Number(b.inPlan) - Number(a.inPlan));
   res.json(list);
+});
+
+/** The nutritionist's suggestion: a recipe option in the plan that swaps for the meal's default. */
+nutrition.get('/recipes/suggestion', (req, res) => {
+  const o = db.prepare(`SELECT o.recipe_id, o.meal_id, m.name AS meal, m.author_id FROM meal_options o JOIN meals m ON m.id = o.meal_id
+    WHERE m.user_id = ? AND m.author_id IS NOT NULL AND m.author_id <> ? AND o.recipe_id IS NOT NULL AND o.is_default = 0 ORDER BY m.position, o.position LIMIT 1`).get(req.userId, req.userId) as R | undefined;
+  if (!o) { res.json(null); return; }
+  const r = db.prepare('SELECT * FROM recipes WHERE id = ?').get(o.recipe_id) as R;
+  const def = db.prepare('SELECT title FROM meal_options WHERE meal_id = ? AND is_default = 1 LIMIT 1').get(o.meal_id) as R | undefined;
+  const coach = userCard(o.author_id);
+  const rec = recipeFor(r, req.userId);
+  res.json({ recipe: rec, meal: o.meal, coach, swapFor: def?.title ?? null });
 });
 
 nutrition.get('/recipes/:id', (req, res) => {
   const r = db.prepare('SELECT * FROM recipes WHERE id = ?').get(idParam(req)) as R | undefined;
   if (!r) throw notFound('Receita');
-  res.json(recipeDto(r));
+  res.json(recipeFor(r, req.userId));
+});
+
+nutrition.put('/recipes/:id/favorite', (req, res) => {
+  const id = idParam(req);
+  if (!db.prepare('SELECT 1 FROM recipes WHERE id = ?').get(id)) throw notFound('Receita');
+  const on = parse(z.object({ on: z.boolean() }), req.body).on;
+  if (on) db.prepare('INSERT OR IGNORE INTO recipe_favorites (user_id, recipe_id) VALUES (?, ?)').run(req.userId, id);
+  else db.prepare('DELETE FROM recipe_favorites WHERE user_id = ? AND recipe_id = ?').run(req.userId, id);
+  res.json({ favorite: on });
 });
 
 nutrition.get('/meals/:id/options', (req, res) => {
@@ -66,7 +104,7 @@ nutrition.get('/nutrition/day', (req, res) => {
   const date = String(req.query.date ?? today());
   const target = db.prepare('SELECT * FROM nutrition_targets WHERE user_id = ?').get(req.userId) as R | undefined;
   const meals = (db.prepare('SELECT * FROM meals WHERE user_id = ? ORDER BY time, position').all(req.userId) as R[]).map((m) => {
-    const log = db.prepare('SELECT option_id FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
+    const log = db.prepare('SELECT option_id, photo_url FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
     const opt = log?.option_id ? (db.prepare('SELECT * FROM meal_options WHERE id = ?').get(log.option_id) as R | undefined) : undefined;
     const chosen = opt ? optionDto(opt) : null;
     const optionsCount = (db.prepare('SELECT COUNT(*) AS n FROM meal_options WHERE meal_id = ?').get(m.id) as R).n as number;
@@ -74,7 +112,7 @@ nutrition.get('/nutrition/day', (req, res) => {
     const src = chosen ?? { kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g };
     return {
       id: m.id, time: m.time, name: m.name, items: chosen ? chosen.items : m.items, kcal: src.kcal, proteinG: src.proteinG, carbsG: src.carbsG, fatG: src.fatG,
-      byMe: m.author_id === req.userId, done: !!log, chosenTitle: chosen?.title ?? null, optionsCount: Math.max(1, optionsCount),
+      byMe: m.author_id === req.userId, done: !!log, chosenTitle: chosen?.title ?? null, optionsCount: Math.max(1, optionsCount), photoUrl: (log?.photo_url as string | null) ?? null,
     };
   });
   const eaten = meals.filter((m) => m.done).reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.proteinG, c: a.c + m.carbsG, f: a.f + m.fatG }), { kcal: 0, p: 0, c: 0, f: 0 });
@@ -96,8 +134,26 @@ nutrition.put('/meals/:id/done', (req, res) => {
   const date = b.date ?? today();
   if (b.optionId != null && !db.prepare('SELECT 1 FROM meal_options WHERE id = ? AND meal_id = ?').get(b.optionId, id)) throw new HttpError(400, 'Essa opção não pertence a esta refeição.');
   if (b.done) db.prepare('INSERT INTO meal_logs (meal_id, user_id, date, option_id) VALUES (?, ?, ?, ?) ON CONFLICT(meal_id, date) DO UPDATE SET option_id = excluded.option_id').run(id, req.userId, date, b.optionId ?? null);
-  else db.prepare('DELETE FROM meal_logs WHERE meal_id = ? AND date = ?').run(id, date);
+  else {
+    const old = db.prepare('SELECT photo_url FROM meal_logs WHERE meal_id = ? AND date = ?').get(id, date) as R | undefined;
+    db.prepare('DELETE FROM meal_logs WHERE meal_id = ? AND date = ?').run(id, date);
+    deleteUpload(old?.photo_url ?? null);
+  }
   res.json({ ok: true });
+});
+
+/** Photo of the plate for a meal finished today; the nutritionist sees it in the follow-up. */
+nutrition.post('/meals/:id/photo', upload.single('photo'), (req, res) => {
+  const id = idParam(req);
+  ownMeal(id, req.userId);
+  if (!req.file) throw new HttpError(400, 'Envie uma foto.');
+  if (!req.file.mimetype.startsWith('image/')) { deleteUpload(publicUrl(req.file.filename)); throw new HttpError(415, 'A foto do prato precisa ser uma imagem.'); }
+  const log = db.prepare('SELECT photo_url FROM meal_logs WHERE meal_id = ? AND date = ?').get(id, today()) as R | undefined;
+  if (!log) { deleteUpload(publicUrl(req.file.filename)); throw new HttpError(409, 'Conclua a refeição antes de registrar a foto.'); }
+  const url = publicUrl(req.file.filename);
+  db.prepare('UPDATE meal_logs SET photo_url = ? WHERE meal_id = ? AND date = ?').run(url, id, today());
+  deleteUpload(log.photo_url ?? null);
+  res.json({ photoUrl: url });
 });
 
 const mealSchema = z.object({

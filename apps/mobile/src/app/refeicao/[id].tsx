@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useMealOptions } from '@/api/hooks';
 import type { MealOption } from '@/api/types';
-import { firstName } from '@/components/Common';
+import { MessagesButton, firstName } from '@/components/Common';
 import { ErrorState, Loading } from '@/components/Feedback';
 import { Icon } from '@/components/Icon';
 import { Hero, Note, Row, Screen, TopBar } from '@/components/Layout';
@@ -22,10 +22,10 @@ export default function RefeicaoEscolher() {
   const open = (o: MealOption, i: number) => router.push({ pathname: '/refeicao-opcao', params: { mealId: String(meal.id), index: String(i) } });
   return (
     <Screen>
-      <TopBar title={meal.name.toUpperCase()} />
+      <TopBar title={meal.name.toUpperCase()} right={coach ? <MessagesButton /> : undefined} />
       <Stepper step={0} />
       <Hero pad={16} gap={4}>
-        <T v="label" color="#FFC23D">META DESTA REFEIÇÃO · {meal.time}</T>
+        <T v="label" color="#FFC23D">META DESTA REFEIÇÃO · {meal.time.replace(/^0(\d)/, '$1')}</T>
         <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: '#FFF3E3' }}>≈ {meal.kcal} KCAL</T>
         <T v="caption" color="#F2D9C2">{meal.proteinG} g de proteína · {meal.carbsG} g de carboidrato · {meal.fatG} g de gordura</T>
       </Hero>
@@ -63,7 +63,7 @@ export default function RefeicaoEscolher() {
           );
         })}
       </View>
-      <T v="caption" tone="muted" center>{TACO_NOTE}</T>
+      <T v="caption" tone="muted" center>{coach ? 'Opções e quantidades definidas pelo seu nutricionista. Valores aproximados (Tabela TACO).' : TACO_NOTE}</T>
     </Screen>
   );
 }

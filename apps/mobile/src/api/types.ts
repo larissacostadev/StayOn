@@ -20,6 +20,8 @@ export type Activity = {
   id: number; userId: number; type: string; title: string; description: string; place: string; startedAt: string; durationS: number; distanceM: number | null;
   paceSPerKm: number | null; speedKmh: number | null; calories: number | null; elevationGainM: number | null; elevationMaxM: number | null; avgHr: number | null;
   setsCount: number | null; volumeKg: number | null; workoutId: number | null; visibility: string; isPr: boolean; prLabel: string | null; route: [number, number][] | null;
+  /** Only on GET /activities/:id: strength records set in this workout. */
+  records?: { exercise: string; loadKg: number; reps: number | null; deltaKg: number | null }[];
 };
 
 export type Post = {
@@ -44,12 +46,13 @@ export type PlanSession = { id: number; modality: string; title: string; workout
 export type PlanWeek = { start: string; days: { date: string; weekday: number; isToday: boolean; sessions: PlanSession[] }[]; coach: UserCard | null };
 
 export type SetLog = { workoutItemId: number; setNumber: number; reps: number | null; loadKg: number | null; done: number };
+export type ExerciseStats = { record: { loadKg: number; reps: number | null; date: string } | null; months: { month: string; maxLoad: number | null; maxReps: number | null }[]; weeks: { date: string; maxLoad: number | null; maxReps: number | null }[] };
 export type LastSets = { date: string | null; sets: { setNumber: number; reps: number | null; loadKg: number | null }[]; previousWeekMaxKg?: number | null };
 
 export type NutritionDay = {
   date: string; coach: UserCard | null; note: string; target: { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number } | null;
   eaten: { kcal: number; proteinG: number; carbsG: number; fatG: number }; waterMl: number; nextMealId: number | null;
-  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean; chosenTitle?: string | null; optionsCount?: number }[];
+  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean; chosenTitle?: string | null; optionsCount?: number; photoUrl?: string | null }[];
 };
 
 export type Measurement = { id: number; date: string; source: string; weightKg: number | null; bodyFatPct: number | null; muscleKg: number | null; fatKg: number | null; waterPct: number | null; waistCm: number | null; hipCm: number | null; armCm: number | null; thighCm: number | null };
@@ -97,6 +100,7 @@ export type WeekDay = { date: string; count: number; types: string[]; isToday: b
 
 export type Ingredient = { name: string; measure: string; grams: string; kcal: number; proteinG: number; carbsG: number; fatG: number };
 export type Macros = { kcal: number; proteinG: number; carbsG: number; fatG: number };
-export type Recipe = Macros & { id: number; name: string; category: string; minutes: number; difficulty: string; portion: string; tip: string; ingredients: Ingredient[]; steps: string[]; byLibrary: boolean };
+export type Recipe = Macros & { id: number; name: string; category: string; minutes: number; difficulty: string; portion: string; tip: string; ingredients: Ingredient[]; steps: string[]; byLibrary: boolean; inPlan?: boolean; planAuthor?: string | null; favorite?: boolean; planMeal?: { id: number; name: string; optionId: number; optionIndex: number } | null };
+export type RecipeSuggestion = { recipe: Recipe; meal: string; coach: UserCard; swapFor: string | null } | null;
 export type MealOption = Macros & { id: number | null; title: string; isDefault: boolean; recipeId: number | null; minutes: number | null; difficulty: string | null; items: string; ingredients: Ingredient[]; steps: string[] };
 export type MealOptions = { meal: Macros & { id: number; time: string; name: string }; coach: UserCard | null; options: MealOption[]; done: boolean; chosenOptionId: number | null };

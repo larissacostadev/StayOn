@@ -1,6 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
-import { useCompleteMeal, useMealOptions, useNutrition } from '@/api/hooks';
+import { Image } from 'expo-image';
+import { Alert, Pressable, View } from 'react-native';
+import { fileUrl } from '@/api/client';
+import { useCompleteMeal, useMealOptions, useMealPhoto, useNutrition } from '@/api/hooks';
+import { firstName } from '@/components/Common';
+import { fromCamera, fromLibrary, type PickedMedia } from '@/lib/media';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Feedback';
 import { Icon } from '@/components/Icon';
@@ -19,6 +23,15 @@ export default function RefeicaoConcluida() {
   const q = useMealOptions(mealId);
   const day = useNutrition();
   const undo = useCompleteMeal();
+  const photo = useMealPhoto(mealId);
+  const coach = q.data?.coach;
+  const thisMeal = (day.data?.meals ?? []).find((m) => m.id === mealId);
+  const send = (m: PickedMedia | null | undefined) => { if (m) photo.mutate(m, { onSuccess: () => toast('Foto registrada.'), onError: (e) => toast(e.message, 'error') }); };
+  const askPhoto = () => Alert.alert('Foto do prato', undefined, [
+    { text: 'Tirar foto', onPress: async () => send(await fromCamera('images')) },
+    { text: 'Escolher da galeria', onPress: async () => send((await fromLibrary(['images'], { limit: 1 }))[0]) },
+    { text: 'Cancelar', style: 'cancel' },
+  ]);
   const o = q.data?.options[Number(p.index)];
   const meals = day.data?.meals ?? [];
   const doneCount = meals.filter((m) => m.done).length;
@@ -48,12 +61,25 @@ export default function RefeicaoConcluida() {
           </Row>
         ) : null}
       </Hero>
+      <Pressable accessibilityRole="button" accessibilityLabel="Registrar foto do prato" disabled={photo.isPending} onPress={askPhoto}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, opacity: pressed || photo.isPending ? 0.8 : 1 })}>
+        {thisMeal?.photoUrl ? (
+          <Image source={{ uri: fileUrl(thisMeal.photoUrl)! }} style={{ width: 44, height: 44, borderRadius: 12 }} contentFit="cover" />
+        ) : (
+          <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={22} color={t.text} /></View>
+        )}
+        <View style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{thisMeal?.photoUrl ? 'Foto do prato registrada' : 'Registrar foto do prato'}</T>
+          <T v="caption" tone="muted">{thisMeal?.photoUrl ? 'Toque para trocar a foto.' : `Opcional.${coach ? ` ${firstName(coach.name)} vê no seu acompanhamento.` : ''}`}</T>
+        </View>
+        <Icon name="chev-r" size={18} color={t.muted} />
+      </Pressable>
       {meals.length ? (
         <Card gap={10}>
           <H2>Seu dia</H2>
           {meals.map((m) => (
             <Row key={m.id} gap={12} style={{ minHeight: 44 }}>
-              <T style={{ width: 48, fontFamily: fonts.display, fontSize: 17 }} tone="muted">{m.time.replace(/^0/, '')}</T>
+              <T style={{ width: 48, fontFamily: fonts.bold, fontSize: 15 }} tone="text2">{m.time.replace(/^0/, '')}</T>
               <View style={{ flex: 1, gap: 1 }}>
                 <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{m.name}</T>
                 <T v="caption" tone="muted" numberOfLines={1}>{m.done ? (m.chosenTitle ?? m.items) : `${m.optionsCount ?? 1} ${(m.optionsCount ?? 1) === 1 ? 'opção' : 'opções'} no plano`}</T>

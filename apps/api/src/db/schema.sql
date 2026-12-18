@@ -222,6 +222,7 @@ CREATE TABLE IF NOT EXISTS meal_logs (
   user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   date      TEXT NOT NULL,
   option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL,
+  photo_url TEXT,
   PRIMARY KEY (meal_id, date)
 );
 
@@ -238,6 +239,13 @@ CREATE TABLE IF NOT EXISTS recipes (
   ingredients TEXT NOT NULL DEFAULT '[]',
   steps       TEXT NOT NULL DEFAULT '[]',
   tip         TEXT NOT NULL DEFAULT ''
+);
+
+-- Recipes a person marked with the heart.
+CREATE TABLE IF NOT EXISTS recipe_favorites (
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, recipe_id)
 );
 
 -- Equivalent options the nutritionist allows for a meal. extras is a JSON array of ingredients outside the recipe.

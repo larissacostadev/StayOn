@@ -26,6 +26,7 @@ export function applySchema(): void {
   if (!ecols.includes('media_url_2')) db.exec('ALTER TABLE exercises ADD COLUMN media_url_2 TEXT');
   const mlcols = (db.prepare('PRAGMA table_info(meal_logs)').all() as { name: string }[]).map((c) => c.name);
   if (!mlcols.includes('option_id')) db.exec('ALTER TABLE meal_logs ADD COLUMN option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL');
+  if (!mlcols.includes('photo_url')) db.exec('ALTER TABLE meal_logs ADD COLUMN photo_url TEXT');
   syncLibraryPhotos();
   syncRecipes();
 }

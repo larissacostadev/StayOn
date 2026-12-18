@@ -10,7 +10,7 @@ import { EmptyHero, ErrorState, Loading, Sheet, SheetOption, useToast } from '@/
 import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { Card, GradientBox, H2, Hero, LinkMore, Row, Screen, TopBar } from '@/components/Layout';
-import { FoodTile } from '@/components/Nutrition';
+import { FoodTile, MacroLine, PlanTag } from '@/components/Nutrition';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { num } from '@/lib/format';
@@ -147,7 +147,7 @@ function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
       )}
       <View style={{ gap: 8, marginTop: 10 }}>
         <Button title="Começar treino" icon="dumbbell" full disabled={!items.length} onPress={() => go({ pathname: '/treino-andamento/[id]', params: { id: String(w.id) } })} />
-        <Button title="Editar treino" kind="ghost" icon="edit" full onPress={() => go({ pathname: '/montar-treino', params: { id: String(w.id) } })} />
+        <Button title="Editar treino" kind="ghost" icon="edit" full onPress={() => go({ pathname: '/biblioteca', params: { workoutId: String(w.id) } })} />
       </View>
     </Sheet>
   );
@@ -244,14 +244,14 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
             <Pressable key={m.id} onPress={() => router.push({ pathname: '/refeicao/[id]', params: { id: String(m.id) } })} onLongPress={() => setMenu(m)} delayLongPress={350}
               accessibilityRole="button" accessibilityLabel={`${m.name}, ${m.time}${m.done ? ', concluída' : ''}`} accessibilityHint="Abre as opções. Toque e segure para editar."
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.surface, borderWidth: now ? 2 : 1, borderColor: now ? brand.ouroSolid : t.border, opacity: pressed ? 0.85 : 1 })}>
-              <T style={{ width: 48, fontFamily: fonts.display, fontSize: 18 }} tone="muted">{m.time.replace(/^0/, '')}</T>
+              <T style={{ width: 48, fontFamily: fonts.bold, fontSize: 16 }} tone="text2">{m.time.replace(/^0/, '')}</T>
               <T style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 16 }}>{m.name}</T>
               <Icon name="chev-r" size={20} color={t.muted} />
             </Pressable>
           );
         })}
       </View>
-      <RecipesStrip />
+      <RecipesStrip kcalLeft={tgt.kcal - eaten.kcal} proteinLeft={tgt.proteinG - eaten.p} />
       <WaterCard d={d} />
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
         {menu?.byMe ? (
@@ -268,20 +268,36 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
   );
 }
 
-function RecipesStrip() {
+function RecipesStrip({ kcalLeft, proteinLeft }: { kcalLeft: number; proteinLeft: number }) {
   const t = useTheme();
   const q = useRecipes();
   if (!q.data?.length) return null;
+  // What still fits today's targets; plan recipes come first (the API already sorts them).
+  const fits = q.data.filter((r) => kcalLeft <= 0 || r.kcal <= kcalLeft);
+  const list = (fits.length ? fits : q.data).slice(0, 6);
   return (
     <View style={{ gap: 10 }}>
-      <H2 right={<LinkMore label="Ver todas" onPress={() => router.push('/receitas')} />}>Receitas</H2>
+      <View style={{ gap: 4 }}>
+        <H2 right={<LinkMore label="Ver todas" onPress={() => router.push('/receitas')} />}>Receitas</H2>
+        {kcalLeft > 0 ? (
+          <T v="bodyS" tone="text2">Opções que cabem nas suas metas de hoje: ainda faltam <T v="bodyS" style={{ fontFamily: fonts.bold }}>{num(kcalLeft)} kcal</T>{proteinLeft > 0 ? <> e <T v="bodyS" style={{ fontFamily: fonts.bold }}>{proteinLeft} g de proteína</T></> : null}.</T>
+        ) : <T v="bodyS" tone="text2">Ideias leves para quando bater a fome.</T>}
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
-        {q.data.slice(0, 6).map((r) => (
-          <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.kcal} quilocalorias`} onPress={() => router.push({ pathname: '/receita/[id]', params: { id: String(r.id) } })}
-            style={{ width: 160, gap: 8, padding: 8, paddingBottom: 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
-            <FoodTile category={r.category} height={96} />
-            <T style={{ fontFamily: fonts.bold, fontSize: 15, paddingHorizontal: 4 }} numberOfLines={1}>{r.name}</T>
-            <T style={{ fontSize: 12, paddingHorizontal: 4 }} tone="muted">{r.kcal} kcal · P {r.proteinG} g · {r.minutes} min</T>
+        {list.map((r) => (
+          <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.kcal} quilocalorias${r.inPlan ? ', do seu plano' : ''}`} onPress={() => router.push({ pathname: '/receita/[id]', params: { id: String(r.id) } })}
+            style={{ width: 180, gap: 6, padding: 6, paddingBottom: 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+            <View>
+              <FoodTile category={r.category} height={110} />
+              {r.inPlan ? <View style={{ position: 'absolute', top: 8, left: 8 }}><PlanTag /></View> : null}
+              <View style={{ position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(46,20,10,0.75)' }}>
+                <Icon name="clock" size={11} color="#FFF3E3" /><T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFF3E3' }}>{r.minutes} min</T>
+              </View>
+            </View>
+            <View style={{ paddingHorizontal: 4, gap: 2 }}>
+              <T style={{ fontFamily: fonts.bold, fontSize: 14 }} numberOfLines={1}>{r.name}</T>
+              <MacroLine m={r} />
+            </View>
           </Pressable>
         ))}
       </ScrollView>

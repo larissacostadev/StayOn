@@ -113,3 +113,24 @@ export function StepList({ steps }: { steps: string[] }) {
 }
 
 export const TACO_NOTE = 'Valores aproximados, calculados pela Tabela TACO. Ajustes de quantidade são com o seu nutricionista.';
+
+/** "Do seu plano" tag for recipes the nutritionist put in the person's plan. */
+export function PlanTag({ author }: { author?: string | null }) {
+  return (
+    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#2E140A' }}>
+      <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFF3E3' }}>{author ? `Do seu plano · ${author}` : 'Do seu plano'}</T>
+    </View>
+  );
+}
+
+/** P/C/G line under a recipe name. */
+export function MacroLine({ m, kcal = true }: { m: Macros; kcal?: boolean }) {
+  return (
+    <Row gap={8} wrap>
+      {kcal ? <T style={{ fontSize: 12, fontFamily: fonts.bold }}>{m.kcal} kcal</T> : null}
+      <T style={{ fontSize: 12 }} tone="muted">P {m.proteinG} g</T>
+      <T style={{ fontSize: 12 }} tone="muted">C {m.carbsG} g</T>
+      <T style={{ fontSize: 12 }} tone="muted">G {m.fatG} g</T>
+    </Row>
+  );
+}

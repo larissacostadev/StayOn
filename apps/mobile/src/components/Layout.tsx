@@ -88,7 +88,7 @@ export function Note({ icon = 'comment', children, bg }: { icon?: IconName; chil
   return (
     <View style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 16, backgroundColor: bg ?? t.surface2 }}>
       <Icon name={icon} size={20} color={t.text} />
-      <View style={{ flex: 1 }}>{typeof children === 'string' ? <T v="bodyS">{children}</T> : children}</View>
+      <View style={{ flex: 1 }}>{typeof children === 'string' || Array.isArray(children) ? <T v="bodyS">{children}</T> : children}</View>
     </View>
   );
 }

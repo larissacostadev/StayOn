@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { api, filePart } from './client';
 import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
-  MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, SetLog, Thread, TodayOn, UserSummary, Workout,
+  MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -131,6 +131,7 @@ export const usePlan = () => useQuery({ queryKey: qk.plan, queryFn: () => api<Pl
 export const usePlanWeek = (start?: string) => useQuery({ queryKey: qk.week(start), queryFn: () => api<PlanWeek>('/plan/week', { query: { start } }) });
 export const useWorkout = (id: number) => useQuery({ queryKey: qk.workout(id), queryFn: () => api<Workout>(`/workouts/${id}`), enabled: id > 0 });
 export const useSession = (workoutId: number) => useQuery({ queryKey: qk.session(workoutId), queryFn: () => api<SetLog[]>(`/workouts/${workoutId}/session`), enabled: workoutId > 0 });
+export const useExerciseStats = (exerciseId: number) => useQuery({ queryKey: ['exercise-stats', exerciseId], queryFn: () => api<ExerciseStats>(`/exercises/${exerciseId}/stats`), enabled: exerciseId > 0 });
 export const useLastSets = (exerciseId: number) => useQuery({ queryKey: qk.last(exerciseId), queryFn: () => api<LastSets>(`/exercises/${exerciseId}/last`), enabled: exerciseId > 0 });
 export function useLogSet(workoutId: number) {
   const inv = useInvalidate();
@@ -256,9 +257,25 @@ export function useSaveProProfile() {
 export const fetchDemoAccounts = () => api<{ id: number; name: string; role: 'user' | 'pro' }[]>('/demo/accounts');
 
 // ------------------------------------------------------------------ recipes and meal options
-export const useRecipes = (q = '', category = '') => useQuery({ queryKey: ['recipes', q, category], queryFn: () => api<Recipe[]>(`/recipes?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`) });
+export const useRecipes = (q = '', category = '', favorites = false) => useQuery({ queryKey: ['recipes', q, category, favorites], queryFn: () => api<Recipe[]>(`/recipes?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}${favorites ? '&favorites=1' : ''}`) });
+export const useRecipeSuggestion = () => useQuery({ queryKey: ['recipes', 'suggestion'], queryFn: () => api<RecipeSuggestion>('/recipes/suggestion') });
+export function useFavoriteRecipe(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (on: boolean) => api<{ favorite: boolean }>(`/recipes/${id}/favorite`, { method: 'PUT', json: { on } }), onSuccess: () => inv(['recipes'], ['recipe', id]) });
+}
 export const useRecipe = (id: number) => useQuery({ queryKey: ['recipe', id], queryFn: () => api<Recipe>(`/recipes/${id}`), enabled: id > 0 });
 export const useMealOptions = (mealId: number) => useQuery({ queryKey: ['meal-options', mealId], queryFn: () => api<MealOptions>(`/meals/${mealId}/options`), enabled: mealId > 0 });
+export function useMealPhoto(mealId: number) {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (a: { uri: string; mimeType?: string | null; fileName?: string | null }) => {
+      const form = new FormData();
+      form.append('photo', filePart(a.uri, a.fileName ?? 'prato.jpg', a.mimeType ?? 'image/jpeg'));
+      return api<{ photoUrl: string }>(`/meals/${mealId}/photo`, { method: 'POST', form });
+    },
+    onSuccess: () => inv(qk.nutrition),
+  });
+}
 export function useCompleteMeal() {
   const qc = useQueryClient();
   return useMutation({
