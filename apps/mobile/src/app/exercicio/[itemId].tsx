@@ -95,7 +95,7 @@ export default function ExercicioScreen() {
           <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 30 }} numberOfLines={2} adjustsFontSizeToFit>{it.name.toUpperCase()}</T>
         </View>
       </Row>
-      <ExerciseThumb url={it.mediaUrl} big name={it.name} />
+      <ExerciseThumb url={it.mediaUrl} frames={it.mediaFrames} big name={it.name} />
       <Row gap={8}>
         <Chip label="Como fazer" icon="video" on={tab === 'how'} onPress={() => setTab('how')} />
         <Chip label="Músculos" on={tab === 'muscles'} onPress={() => setTab('muscles')} />

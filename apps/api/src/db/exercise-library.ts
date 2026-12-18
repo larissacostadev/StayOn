@@ -1,6 +1,10 @@
 /**
  * Initial StayOn exercise library (demo). Texts are general execution cues written for the MVP,
- * not official material. `media_url` stays empty until real GIFs/videos are produced.
+ * not official material.
+ *
+ * Photos: two frames per exercise (start and end position) from Free Exercise DB
+ * (github.com/yuhonas/free-exercise-db, released as public domain under the Unlicense).
+ * Files live in apps/api/static/exercises. Exercises without a match stay without media.
  */
 export type LibraryExercise = {
   name: string;
@@ -64,3 +68,23 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
   E('Mobilidade de quadril 90/90', 'Quadril', 'Mobilidade', 'Nenhum', 'Iniciante', 'Rotação interna e externa do quadril.', 'Sentado com as duas pernas dobradas a 90 graus para o mesmo lado. Gire os joelhos para o outro lado sem usar as mãos, se conseguir.'),
   E('Alongamento de panturrilha na parede', 'Panturrilha', 'Mobilidade', 'Parede', 'Iniciante', 'Alongamento para depois da corrida.', 'Mãos na parede, uma perna atrás com o calcanhar no chão. Incline o corpo à frente até sentir alongar. Segure 30 segundos.'),
 ];
+
+/** Library name -> Free Exercise DB id. Only exercises with a faithful match are listed. */
+export const EXERCISE_PHOTOS: Record<string, string> = {
+  'Puxada frontal': 'Wide-Grip_Lat_Pulldown', 'Remada curvada': 'Bent_Over_Barbell_Row', 'Remada unilateral': 'One-Arm_Dumbbell_Row',
+  'Pulldown na polia': 'Straight-Arm_Pulldown', 'Barra fixa': 'Pullups', 'Supino reto': 'Barbell_Bench_Press_-_Medium_Grip',
+  'Supino inclinado com halteres': 'Incline_Dumbbell_Press', 'Crucifixo': 'Dumbbell_Flyes', 'Flexão de braço': 'Pushups',
+  'Desenvolvimento com halteres': 'Dumbbell_Shoulder_Press', 'Elevação lateral': 'Side_Lateral_Raise', 'Face pull': 'Face_Pull',
+  'Rosca direta': 'Barbell_Curl', 'Rosca martelo': 'Hammer_Curls', 'Tríceps na polia': 'Triceps_Pushdown',
+  'Tríceps francês': 'Standing_Dumbbell_Triceps_Extension', 'Agachamento livre': 'Barbell_Squat', 'Agachamento goblet': 'Goblet_Squat',
+  'Leg press 45': 'Leg_Press', 'Afundo alternado': 'Dumbbell_Lunges', 'Levantamento terra romeno': 'Romanian_Deadlift',
+  'Mesa flexora': 'Lying_Leg_Curls', 'Cadeira extensora': 'Leg_Extensions', 'Elevação pélvica': 'Barbell_Hip_Thrust',
+  'Panturrilha em pé': 'Standing_Calf_Raises', 'Prancha': 'Plank', 'Prancha lateral': 'Side_Bridge', 'Dead bug': 'Dead_Bug',
+  'Abdominal na polia': 'Cable_Crunch', 'Kettlebell swing': 'One-Arm_Kettlebell_Swings', 'Sled push': 'Sled_Push',
+  'Farmer carry': 'Farmers_Walk', 'Remo ergométrico': 'Rowing_Stationary',
+};
+
+export function photosFor(name: string): [string, string] | null {
+  const id = EXERCISE_PHOTOS[name];
+  return id ? [`/static/exercises/${id}-0.jpg`, `/static/exercises/${id}-1.jpg`] : null;
+}

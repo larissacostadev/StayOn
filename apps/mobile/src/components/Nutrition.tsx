@@ -1,0 +1,115 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import type { Ingredient, Macros } from '@/api/types';
+import { fonts, brand } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeProvider';
+import { Icon, type IconName } from './Icon';
+import { GradientBox, Row } from './Layout';
+import { T } from './Text';
+
+/** "1 Escolher · 2 Preparar · 3 Concluir" */
+export function Stepper({ step }: { step: 0 | 1 | 2 }) {
+  const t = useTheme();
+  const labels = ['Escolher', 'Preparar', 'Concluir'];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="progressbar" accessibilityLabel={`Etapa ${step + 1} de 3: ${labels[step]}`}>
+      {labels.map((l, i) => (
+        <View key={l} style={{ flex: i < 2 ? 1 : 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {i <= step ? (
+            <GradientBox style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#2E140A' }}>{i + 1}</T></GradientBox>
+          ) : (
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.borderStrong, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold }} tone="muted">{i + 1}</T></View>
+          )}
+          <T style={{ fontSize: 13, fontFamily: i === step ? fonts.bold : fonts.body }} tone={i <= step ? 'text' : 'muted'}>{l}</T>
+          {i < 2 ? <View style={{ flex: 1, height: 2, borderRadius: 1, backgroundColor: i < step ? brand.ouroDeep : t.border }} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const CATEGORY_LOOK: Record<string, { colors: readonly [string, string]; icon: IconName; fg: string }> = {
+  'Café da manhã': { colors: brand.damasco, icon: 'food', fg: '#7A5646' },
+  'Pós-treino': { colors: brand.brasa, icon: 'drop', fg: '#FFFFFF' },
+  Bebidas: { colors: brand.cacau, icon: 'drop', fg: '#FFC23D' },
+  'Doces fit': { colors: brand.ouro, icon: 'heart', fg: '#2E140A' },
+};
+
+/** Photo slot for a recipe or option. No stock photos: a colored tile with an icon until real photos exist. */
+export function FoodTile({ category, size, height, radius = 14 }: { category?: string | null; size?: number; height?: number; radius?: number }) {
+  const look = CATEGORY_LOOK[category ?? ''] ?? { colors: brand.ouro, icon: 'food' as IconName, fg: '#2E140A' };
+  const h = height ?? size ?? 72;
+  return (
+    <GradientBox colors={look.colors} style={{ width: size ?? '100%', height: h, borderRadius: radius, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={look.icon} size={Math.round(h * 0.34)} color={look.fg} />
+    </GradientBox>
+  );
+}
+
+export function MacroTiles({ m }: { m: Macros }) {
+  const t = useTheme();
+  const tiles = [[String(m.kcal), 'kcal'], [`${m.proteinG} g`, 'proteína'], [`${m.carbsG} g`, 'carbo'], [`${m.fatG} g`, 'gordura']];
+  return (
+    <Row gap={6}>
+      {tiles.map(([v, l]) => (
+        <View key={l} style={{ flex: 1, gap: 2, padding: 10, borderRadius: 14, backgroundColor: t.surface2 }}>
+          <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 22 }}>{v}</T>
+          <T style={{ fontSize: 11 }} tone="muted">{l}</T>
+        </View>
+      ))}
+    </Row>
+  );
+}
+
+export function Accordion({ icon, title, sub, children, initiallyOpen = false }: { icon: IconName; title: string; sub?: string; children: ReactNode; initiallyOpen?: boolean }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <View style={{ borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 56 }}>
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color={t.text} /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T style={{ fontFamily: fonts.bold, fontSize: 16 }}>{title}</T>
+          {sub ? <T v="caption" tone="muted">{sub}</T> : null}
+        </View>
+        <Icon name={open ? 'chev-d' : 'chev-r'} size={20} color={t.muted} />
+      </Pressable>
+      {open ? <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 4 }}>{children}</View> : null}
+    </View>
+  );
+}
+
+export function IngredientList({ items }: { items: Ingredient[] }) {
+  const t = useTheme();
+  return (
+    <>
+      {items.map((i, k) => (
+        <View key={`${i.name}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, borderTopWidth: k ? 1 : 0, borderTopColor: t.divider }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{i.name}</T>
+            <T v="caption" tone="muted">{i.measure}</T>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i.grams}</T>
+            <T v="caption" tone="muted">{Math.round(i.kcal)} kcal</T>
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
+export function StepList({ steps }: { steps: string[] }) {
+  return (
+    <View style={{ gap: 12, paddingTop: 4 }}>
+      {steps.map((s, i) => (
+        <Row key={i} gap={10} style={{ alignItems: 'flex-start' }}>
+          <GradientBox style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#2E140A' }}>{i + 1}</T></GradientBox>
+          <T v="bodyS" tone="text2" style={{ flex: 1 }}>{s}</T>
+        </Row>
+      ))}
+    </View>
+  );
+}
+
+export const TACO_NOTE = 'Valores aproximados, calculados pela Tabela TACO. Ajustes de quantidade são com o seu nutricionista.';

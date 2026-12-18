@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { api, filePart } from './client';
 import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
-  ProDashboard, ProProfile, PublicProfile, SetLog, Thread, TodayOn, UserSummary, Workout,
+  MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, SetLog, Thread, TodayOn, UserSummary, Workout,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -254,3 +254,15 @@ export function useSaveProProfile() {
   return useMutation({ mutationFn: (b: ProProfile) => api<ProProfile>('/me/pro-profile', { method: 'PATCH', json: b }), onSuccess: () => inv(qk.me) });
 }
 export const fetchDemoAccounts = () => api<{ id: number; name: string; role: 'user' | 'pro' }[]>('/demo/accounts');
+
+// ------------------------------------------------------------------ recipes and meal options
+export const useRecipes = (q = '', category = '') => useQuery({ queryKey: ['recipes', q, category], queryFn: () => api<Recipe[]>(`/recipes?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`) });
+export const useRecipe = (id: number) => useQuery({ queryKey: ['recipe', id], queryFn: () => api<Recipe>(`/recipes/${id}`), enabled: id > 0 });
+export const useMealOptions = (mealId: number) => useQuery({ queryKey: ['meal-options', mealId], queryFn: () => api<MealOptions>(`/meals/${mealId}/options`), enabled: mealId > 0 });
+export function useCompleteMeal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { id: number; done: boolean; optionId?: number | null }) => api(`/meals/${p.id}/done`, { method: 'PUT', json: { done: p.done, optionId: p.optionId ?? null } }),
+    onSettled: (_r, _e, p) => { qc.invalidateQueries({ queryKey: qk.nutrition }); qc.invalidateQueries({ queryKey: ['meal-options', p.id] }); },
+  });
+}

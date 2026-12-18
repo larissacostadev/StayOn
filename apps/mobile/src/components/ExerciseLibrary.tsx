@@ -47,7 +47,7 @@ export function ExerciseLibrary({ visible, onClose, onPick }: { visible: boolean
             {list.isLoading ? <Loading /> : list.data?.length ? list.data.map((e) => (
               <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Adicionar ${e.name}`} onPress={() => onPick(e)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.divider }}>
-                <ExerciseThumb url={e.mediaUrl} size={48} />
+                <ExerciseThumb url={e.mediaUrl} frames={e.mediaFrames} size={48} name={e.name} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Row gap={6}><T style={{ fontFamily: fonts.semibold, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{e.name}</T>{e.mine ? <Badge text="seu" /> : null}</Row>
                   <T v="caption" tone="muted" numberOfLines={1}>{e.muscleGroup} · {e.equipment}</T>

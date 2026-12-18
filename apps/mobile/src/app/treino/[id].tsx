@@ -86,7 +86,7 @@ export default function TreinoScreen() {
           return (
             <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${it.name}${ok ? ', feito' : ''}`} onPress={() => open(it)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 20, backgroundColor: t.surface, borderWidth: now ? 2 : 1, borderColor: now ? brand.ouroDeep : t.border }}>
-              <ExerciseThumb url={it.mediaUrl} size={64} />
+              <ExerciseThumb url={it.mediaUrl} frames={it.mediaFrames} size={64} name={it.name} />
               <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                 <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i + 1}. {it.name}</T>
                 <T v="caption" tone="muted">{it.sets} × {it.reps} · {it.targetLoadKg ? `${num(it.targetLoadKg)} kg` : '—'} · descanso {restLabel(it.restSeconds)}</T>

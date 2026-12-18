@@ -239,3 +239,41 @@ test('lado profissional: perfil pro e painel', async () => {
   assert.ok(dash.data.clients >= 1 && dash.data.invite);
   assert.ok(Array.isArray(dash.data.alerts) && Array.isArray(dash.data.clientList));
 });
+
+test('dieta: receitas, opções da refeição e conclusão com a opção escolhida', async () => {
+  const list = await api('/recipes');
+  assert.equal(list.status, 200);
+  assert.ok(list.data.length >= 5);
+  const crepioca = list.data.find((r: any) => r.name === 'Crepioca de queijo');
+  assert.ok(crepioca && crepioca.kcal > 250 && crepioca.ingredients.length >= 3 && crepioca.steps.length >= 3);
+  const search = await api('/recipes?q=banana');
+  assert.ok(search.data.every((r: any) => r.name.toLowerCase().includes('banana') || r.ingredients.some((i: any) => i.name.toLowerCase().includes('banana'))));
+
+  const day = await api('/nutrition/day');
+  const lunch = day.data.meals.find((m: any) => m.name === 'Lanche');
+  const opts = await api(`/meals/${lunch.id}/options`);
+  assert.equal(opts.status, 200);
+  assert.ok(opts.data.options.length >= 2);
+  const shake = opts.data.options.find((o: any) => o.recipeId);
+  const put = await api(`/meals/${lunch.id}/done`, { method: 'PUT', json: { done: true, optionId: shake.id } });
+  assert.equal(put.status, 200);
+  const after = await api('/nutrition/day');
+  const l2 = after.data.meals.find((m: any) => m.id === lunch.id);
+  assert.equal(l2.done, true);
+  assert.equal(l2.chosenTitle, shake.title);
+  assert.equal(l2.kcal, shake.kcal);
+
+  const other = await api('/nutrition/day');
+  const dinner = other.data.meals.find((m: any) => m.name === 'Jantar');
+  const bad = await api(`/meals/${dinner.id}/done`, { method: 'PUT', json: { done: true, optionId: shake.id } });
+  assert.equal(bad.status, 400);
+});
+
+test('treino: fotos da biblioteca e dias da semana para a sequência', async () => {
+  const ex = await api('/exercises');
+  const squat = ex.data.find((e: any) => e.name === 'Agachamento livre');
+  assert.equal(squat.mediaFrames.length, 2);
+  const me = await api('/me');
+  assert.equal(me.data.week.daily.length, 7);
+  assert.equal(me.data.week.daily.filter((d: any) => d.isToday).length, 1);
+});

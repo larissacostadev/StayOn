@@ -12,7 +12,7 @@ type R = Record<string, any>;
 // ============================================================ exercise library
 const exDto = (e: R, me: number) => ({
   id: e.id, name: e.name, muscleGroup: e.muscle_group, category: e.category, equipment: e.equipment, description: e.description,
-  instructions: e.instructions, mediaUrl: e.media_url, difficulty: e.difficulty, mine: e.owner_id === me, isLibrary: e.owner_id == null,
+  instructions: e.instructions, mediaUrl: e.media_url, mediaFrames: [e.media_url, e.media_url_2].filter(Boolean), difficulty: e.difficulty, mine: e.owner_id === me, isLibrary: e.owner_id == null,
 });
 
 training.get('/exercises', (req, res) => {
@@ -88,8 +88,8 @@ training.get('/exercises/:id/last', (req, res) => {
 
 // ============================================================ workouts (program)
 function workoutDto(w: R, me: number, withItems = true) {
-  const items = withItems ? (db.prepare(`SELECT we.*, e.name, e.muscle_group, e.equipment, e.media_url, e.instructions FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.position`).all(w.id) as R[]).map((i) => ({
-    id: i.id, exerciseId: i.exercise_id, name: i.name, muscleGroup: i.muscle_group, equipment: i.equipment, mediaUrl: i.media_url, instructions: i.instructions,
+  const items = withItems ? (db.prepare(`SELECT we.*, e.name, e.muscle_group, e.equipment, e.media_url, e.media_url_2, e.instructions FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.position`).all(w.id) as R[]).map((i) => ({
+    id: i.id, exerciseId: i.exercise_id, name: i.name, muscleGroup: i.muscle_group, equipment: i.equipment, mediaUrl: i.media_url, mediaFrames: [i.media_url, i.media_url_2].filter(Boolean), instructions: i.instructions,
     position: i.position, sets: i.sets, reps: i.reps, restSeconds: i.rest_seconds, targetLoadKg: i.target_load_kg, notes: i.notes,
   })) : undefined;
   const lastDone = db.prepare(`SELECT MAX(substr(started_at, 1, 10)) AS d FROM activities WHERE user_id = ? AND workout_id = ?`).get(me, w.id) as R;

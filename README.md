@@ -74,12 +74,12 @@ Todas as telas do design, em **claro e escuro** (Configurações → Aparência:
 
 - **Onboarding do cliente (13 telas):** boas-vindas, entrar (valida e-mail e senha da conta de teste), cadastro, perfil de uso, modalidades, foco, nível por modalidade, objetivos e rotina, código do profissional (busca o profissional pelo código), aparelhos, dados do corpo, permissões (pede a localização de verdade) e “pronto”. Tudo é salvo no perfil.
 - **Onboarding do profissional (8 telas) e painel:** área de atuação, registro, especialidades, perfil público (com foto), serviços e preços (criar, editar, excluir, ativar), plano de assinatura, código de convite (copiar, WhatsApp, compartilhar) e painel com a turma do dia, alertas (parou de treinar, mensagem nova, recorde com “Dar Tá on”), treinos de hoje e lista de clientes.
-- **Início:** assistente em destaque, quem está on hoje, semana com meta e sequência, filtros do feed (seguindo, academia, desafios, corrida) e publicações com Tá on, comentários e compartilhamento.
+- **Início:** assistente em destaque, quem está on hoje, widget de sequência (semanas seguidas, os 7 dias da semana e um ponto quando o dia teve mais de um treino), filtros do feed (seguindo, academia, desafios, corrida) e publicações com Tá on, comentários e compartilhamento.
 - **Publicações:** criar (a partir do treino, com fotos e vídeos da galeria ou da câmera), editar título, texto e mídias, excluir, curtir/descurtir, comentar, editar e apagar comentário, copiar texto.
 - **Treino ao vivo:** corrida, caminhada e bike com **GPS real** (mapa do percurso, distância, pace atual, parciais por km, meta, pausa, bloqueio de tela). Musculação, funcional, natação, yoga e outros com cronômetro.
-- **Plano de treino:** divisão ABCD, semana híbrida, treino do dia, execução por exercício (séries, repetições, carga opcional, última vez, série extra), descanso com ajuste de −15 s, +15 s e +1 min até 5 min, finalizar e publicar.
+- **Plano de treino:** divisão em cards (A, B, C, D) com status e dia; ao tocar, uma folha mostra os exercícios com **Começar** e **Editar**. O treino em andamento tem um accordion por exercício com séries (carga e repetições editáveis), descanso automático com +15 s e pular, e **Concluir treino** leva ao resumo, à publicação e à **imagem sem fundo** (PNG transparente em três layouts: vertical, horizontal e compacto) para copiar e colar nos stories. Continua existindo a execução por exercício (séries, repetições, carga opcional, última vez, série extra), descanso com ajuste de −15 s, +15 s e +1 min até 5 min, finalizar e publicar.
 - **Montar treino:** criar, editar, reordenar, remover e excluir treinos; biblioteca com busca e grupos; criar, editar e excluir exercícios próprios.
-- **Dieta:** macros do dia, marcar refeições, adicionar, editar e excluir refeições próprias (as do nutricionista só ele altera), água com desfazer.
+- **Dieta:** macros do dia; cada refeição mostra horário, nome e seta e abre um fluxo em 3 passos: **escolher** entre as opções que o nutricionista liberou, **preparar** (ingredientes com medida caseira, gramas e kcal, e modo de preparo em accordions) e **concluir** (dá para concluir sem abrir a receita; os macros do dia usam a opção escolhida). **Receitas** com busca e categorias (crepioca, panqueca de banana, açaí proteico, café proteico, pão de mel fit, overnight oats). Também: adicionar, editar e excluir refeições próprias (as do nutricionista só ele altera), água com desfazer.
 - **Progresso:** semana, mês e ano; composição corporal, medidas (registrar, editar, excluir), pace e recordes, conquistas, nível, medalhas, desafios (participar, ranking, sair).
 - **Perfil de outra pessoa:** seguir e deixar de seguir, mensagem, abas Atividades, Galeria e Mais.
 - **Mensagens:** conversas com profissionais, amigos e grupo, enviar treino de hoje, apagar mensagem, nova conversa.
@@ -115,7 +115,9 @@ A chave fica só no servidor (no seu Mac). **Nunca** coloque a chave no app nem 
 | Pagamentos (assinatura Pro e serviços do profissional) | Telas prontas, sem cobrança | Gateway (Stripe, Mercado Pago ou Pagar.me) e a decisão dos **preços reais** (os da tela são exemplos) |
 | Verificação de CREF/CRN | Dados salvos, sem conferência | Processo manual ou consulta aos conselhos |
 | Fotos de progresso privadas e foto de início | Não disponível | Armazenamento privado e tela própria |
-| Fotos e vídeos de execução dos exercícios | Espaço reservado, sem mídia | Material próprio ou licenciado (nada foi inventado) |
+| Fotos de execução dos exercícios | 33 exercícios da biblioteca com 2 fotos (início e fim) do [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), em domínio público (Unlicense), animadas no app; os demais ficam sem imagem | Vídeos ou GIFs próprios ou licenciados para o restante (nada foi inventado) |
+| Fotos das receitas | Bloco colorido com ícone | Fotos próprias |
+| Valores nutricionais | Aproximados pela Tabela TACO, arredondados | Revisão por nutricionista antes do uso real |
 | Fotos da tela de boas-vindas | Espaços com o ícone de cada esporte | Fotos com direito de uso, trocadas em `apps/mobile/src/app/onboarding/index.tsx` |
 | Hospedagem | API e banco no seu Mac | Servidor (Render, Railway, Fly) e banco gerenciado (Postgres) para usar fora de casa |
 
@@ -129,6 +131,8 @@ A chave fica só no servidor (no seu Mac). **Nunca** coloque a chave no app nem 
 - Vídeos publicados abrem no player do iPhone (não tocam dentro do card).
 - Os dados de demonstração (histórico de 150 dias, percursos de GPS dos treinos antigos, pesagens) são gerados pelo `seed` para o app não abrir vazio. Treinos novos usam o GPS de verdade.
 - Em aparelhos Android, o app roda, mas foi conferido pensando no iPhone.
+- Opções de refeição e receitas novas entram no banco ao rodar `npm run db:reset` (o banco existente ganha as receitas e as fotos dos exercícios sozinho, mas as opções por refeição da Bia vêm do seed).
+- **Personalizar** treino (terceiro botão do design) ainda não existe: falta definir o que ele faz de diferente de Editar.
 
 ## Estrutura do código
 

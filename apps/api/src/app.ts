@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
-import { UPLOADS_DIR } from './db/paths.js';
+import { join } from 'node:path';
+import { API_ROOT, UPLOADS_DIR } from './db/paths.js';
 import { errorHandler } from './lib/http.js';
 import { currentUser } from './middleware/auth.js';
 import { pro } from './routes/pro.js';
@@ -18,6 +19,8 @@ export function createApp() {
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
   app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
+  // Bundled exercise photos (Free Exercise DB, public domain)
+  app.use('/static', express.static(join(API_ROOT, 'static'), { maxAge: '30d' }));
 
   app.get('/health', (_req, res) => res.json({ ok: true, name: 'StayOn API', aiProvider: process.env.AI_PROVIDER === 'anthropic' && process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'demo' }));
 

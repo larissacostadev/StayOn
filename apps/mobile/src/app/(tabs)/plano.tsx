@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
-import { useDeleteMeal, useNutrition, usePlan, useSaveMeal, useSession, useToggleMeal, useWater, useWorkout } from '@/api/hooks';
-import type { NutritionDay, Plan, Workout } from '@/api/types';
+import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { useDeleteMeal, useNutrition, usePlan, useRecipes, useSaveMeal, useWater, useWorkout } from '@/api/hooks';
+import type { NutritionDay, Workout } from '@/api/types';
 import { Button } from '@/components/Button';
 import { AskOnBanner, CoachNote, MessagesButton, OptionRow, ProCard, WEEKDAYS, firstName, useMessageTo } from '@/components/Common';
-import { CheckCircle, Field, Segmented } from '@/components/Controls';
+import { Field, Segmented } from '@/components/Controls';
 import { EmptyHero, ErrorState, Loading, Sheet, SheetOption, useToast } from '@/components/Feedback';
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { Card, GradientBox, H2, Hero, LinkMore, Row, Screen, TopBar } from '@/components/Layout';
+import { FoodTile } from '@/components/Nutrition';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { num } from '@/lib/format';
@@ -39,7 +41,6 @@ function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
   const plan = q.data!;
   if (!plan.workouts.length) return <PlanoVazio />;
   const letters = plan.workouts.map((w) => w.letter).filter(Boolean).join('');
-  const today = plan.workouts.find((w) => w.isToday) ?? plan.workouts.find((w) => !w.doneThisWeek);
   return (
     <>
       {plan.coach ? <ProCard pro={plan.coach} role={`${plan.coach.proTitle ?? 'Personal trainer'} · seu plano de treino`} /> : null}
@@ -58,10 +59,7 @@ function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
         ) : null}
       </Hero>
       <WeekLink />
-      <Card pad={16} gap={10}>
-        {plan.workouts.map((w, i) => <WorkoutRow key={w.id} w={w} last={i === plan.workouts.length - 1} />)}
-      </Card>
-      {today ? <TodayWorkout id={today.id} isToday={!!today.isToday} coach={plan.coach} /> : null}
+      <WorkoutGrid workouts={plan.workouts} />
       <OwnWorkoutLink />
     </>
   );
@@ -79,61 +77,91 @@ function WeekLink() {
   );
 }
 
-function WorkoutRow({ w, last }: { w: Workout; last: boolean }) {
+const CARD_TONES: { colors: readonly [string, string]; fg: string }[] = [
+  { colors: brand.ouro, fg: '#2E140A' }, { colors: brand.brasa, fg: '#FFFFFF' }, { colors: brand.cacau, fg: '#FFC23D' }, { colors: brand.damasco, fg: '#2E140A' },
+];
+const DAY_LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+
+function statusOf(w: Workout): string {
+  if (w.doneThisWeek) return 'Feito na semana';
+  if (w.isToday) return 'Hoje';
+  if (w.lastDoneAt) {
+    const days = Math.round((Date.now() - new Date(`${w.lastDoneAt}T12:00:00`).getTime()) / 86400000);
+    return days <= 0 ? 'Hoje' : days === 1 ? 'Ontem' : `Há ${days} dias`;
+  }
+  return w.weekday != null ? WEEKDAYS[w.weekday][0].toUpperCase() + WEEKDAYS[w.weekday].slice(1) : 'Ainda não feito';
+}
+
+/** Training split as cards (A, B, C…). Tapping a card opens the sheet with the exercises and the actions. */
+function WorkoutGrid({ workouts }: { workouts: Workout[] }) {
   const t = useTheme();
-  const state = w.doneThisWeek ? 'done' : w.isToday ? 'today' : 'next';
-  const sub = [`${w.exerciseCount} exercícios`, w.estMinutes ? `${w.estMinutes} min` : null, w.weekday != null ? WEEKDAYS[w.weekday] : null].filter(Boolean).join(' · ');
+  const [open, setOpen] = useState<Workout | null>(null);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Treino ${w.letter ?? ''} ${w.name}`} onPress={() => router.push(`/treino/${w.id}`)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingBottom: last ? 0 : 10, borderBottomWidth: last ? 0 : 1, borderBottomColor: t.divider }}>
-      {state === 'today' ? (
-        <GradientBox style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontFamily: fonts.display, fontSize: 26, color: '#2E140A' }}>{w.letter ?? '·'}</T></GradientBox>
-      ) : (
-        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontFamily: fonts.display, fontSize: 26 }}>{w.letter ?? '·'}</T></View>
-      )}
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <T style={{ fontFamily: fonts.semibold, fontSize: 16 }}>{w.name}</T>
-        <T v="caption" tone="muted">{sub}</T>
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {workouts.map((w, i) => {
+          const tone = CARD_TONES[i % CARD_TONES.length];
+          return (
+            <Pressable key={w.id} accessibilityRole="button" accessibilityLabel={`Treino ${w.letter ?? ''} ${w.name}, ${statusOf(w)}`} onPress={() => setOpen(w)}
+              style={({ pressed }) => ({ width: '48.5%', borderRadius: 22, overflow: 'hidden', backgroundColor: t.surface, borderWidth: 1, borderColor: w.isToday ? brand.ouroDeep : t.border, opacity: pressed ? 0.85 : 1 })}>
+              <GradientBox colors={tone.colors} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 9 }}>
+                <Row gap={5}><Icon name={w.doneThisWeek ? 'check' : 'clock'} size={14} color={tone.fg} strokeWidth={2.4} /><T style={{ fontSize: 12, fontFamily: fonts.bold, color: tone.fg }}>{statusOf(w)}</T></Row>
+                <T style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 20, color: tone.fg }}>{w.letter ?? '·'}</T>
+              </GradientBox>
+              <View style={{ padding: 12, paddingBottom: 14, gap: 8 }}>
+                <T style={{ fontFamily: fonts.display, fontSize: 21, lineHeight: 22 }} numberOfLines={2}>{w.name.toUpperCase()}</T>
+                <Row gap={6}><Icon name="dumbbell" size={15} color={t.text2} /><T v="caption" tone="text2">{w.exerciseCount} exercícios</T></Row>
+                {w.estMinutes ? <Row gap={6}><Icon name="clock" size={15} color={t.text2} /><T v="caption" tone="text2">~{w.estMinutes} min</T></Row> : null}
+                <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={w.weekday != null ? `Dia do treino: ${WEEKDAYS[w.weekday]}` : 'Sem dia fixo'}>
+                  {DAY_LETTERS.map((d, k) => (
+                    <View key={k} style={{ width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: w.weekday === k ? t.text : 'transparent', borderWidth: w.weekday === k ? 0 : 1, borderColor: t.border }}>
+                      <T style={{ fontSize: 9, fontFamily: fonts.bold, color: w.weekday === k ? t.bg : t.muted }}>{d}</T>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
-      {state === 'done' ? (
-        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.okBg, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={18} color={t.okText} strokeWidth={3} /></View>
-      ) : state === 'today' ? (
-        <GradientBox colors={brand.brasa} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}><T style={{ fontFamily: fonts.bold, fontSize: 12, color: '#FFF' }}>HOJE</T></GradientBox>
-      ) : <Icon name="chev-r" size={20} color={t.muted} />}
-    </Pressable>
+      {open ? <WorkoutSheet w={open} onClose={() => setOpen(null)} /> : null}
+    </>
   );
 }
 
-function TodayWorkout({ id, isToday, coach }: { id: number; isToday: boolean; coach: Plan['coach'] }) {
+function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
   const t = useTheme();
-  const w = useWorkout(id);
-  const s = useSession(id);
-  if (!w.data) return w.isLoading ? <Loading /> : null;
-  const items = w.data.items ?? [];
-  const doneItem = (itemId: number, sets: number) => (s.data ?? []).filter((l) => l.workoutItemId === itemId && l.done).length >= sets;
-  const doneCount = items.filter((i) => doneItem(i.id, i.sets)).length;
-  const label = `Treino ${w.data.letter ?? ''}`.trim();
+  const q = useWorkout(w.id);
+  const items = q.data?.items ?? [];
+  const go = (path: Parameters<typeof router.push>[0]) => { onClose(); router.push(path); };
   return (
-    <Card gap={18}>
-      <H2 right={<T style={{ fontFamily: fonts.semibold, fontSize: 13 }} tone="muted">{doneCount} de {items.length}</T>}>{isToday ? `${label} de hoje` : `Próximo: ${label}`}</H2>
-      {items.slice(0, 5).map((it, i) => (
-        <Row key={it.id} gap={10}>
-          <T style={{ width: 22, fontFamily: fonts.displayBold, fontSize: 18 }} tone="muted">{i + 1}</T>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{it.name}</T>
-            <T v="caption" tone="muted">{it.sets} × {it.reps}{it.targetLoadKg ? ` · ${num(it.targetLoadKg)} kg` : ''} · descanso {it.restSeconds} s</T>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Ver como fazer ${it.name}`} onPress={() => router.push({ pathname: '/exercicio/[itemId]', params: { itemId: String(it.id), workoutId: String(id) } })}
-            style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="video" size={18} color={t.text} />
-          </Pressable>
-          <CheckCircle on={doneItem(it.id, it.sets)} />
-        </Row>
-      ))}
-      {items.length > 5 ? <Pressable onPress={() => router.push(`/treino/${id}`)}><T style={{ fontFamily: fonts.semibold, fontSize: 14 }} tone="brasa">+ {items.length - 5} exercícios</T></Pressable> : null}
-      {w.data.notes ? <CoachNote name={firstName(w.data.author?.name ?? coach?.name) || 'Nota'} text={w.data.notes} /> : null}
-      <Button title={`Começar ${label.replace('Treino', 'treino')}`} icon="dumbbell" full onPress={() => router.push(`/treino/${id}`)} />
-    </Card>
+    <Sheet visible onClose={onClose}>
+      <View style={{ gap: 2, marginBottom: 6 }}>
+        <T v="label" tone="muted">TREINO {w.letter ?? ''}{w.estMinutes ? ` · ~${w.estMinutes} MIN` : ''}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{w.name.toUpperCase()}</T>
+      </View>
+      {q.isLoading ? <Loading /> : (
+        <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>
+          {items.map((it, i) => (
+            <Pressable key={it.id} accessibilityRole="button" accessibilityLabel={`Ver como fazer ${it.name}`}
+              onPress={() => go({ pathname: '/exercicio/[itemId]', params: { itemId: String(it.id), workoutId: String(w.id) } })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 18, backgroundColor: t.surface2 }}>
+              <ExerciseThumb url={it.mediaUrl} frames={it.mediaFrames} size={56} radius={14} name={it.name} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{i + 1}. {it.name}</T>
+                <T v="caption" tone="muted">{it.sets} × {it.reps}{it.targetLoadKg ? ` · ${num(it.targetLoadKg)} kg` : ''}</T>
+              </View>
+              <Icon name="chev-r" size={18} color={t.muted} />
+            </Pressable>
+          ))}
+          {!items.length ? <T v="bodyS" tone="muted">Este treino ainda não tem exercícios.</T> : null}
+        </ScrollView>
+      )}
+      <View style={{ gap: 8, marginTop: 10 }}>
+        <Button title="Começar treino" icon="dumbbell" full disabled={!items.length} onPress={() => go({ pathname: '/treino-andamento/[id]', params: { id: String(w.id) } })} />
+        <Button title="Editar exercícios" kind="ghost" icon="edit" full onPress={() => go({ pathname: '/montar-treino', params: { id: String(w.id) } })} />
+      </View>
+    </Sheet>
   );
 }
 
@@ -187,7 +215,6 @@ type Meal = NutritionDay['meals'][number];
 function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
   const t = useTheme();
   const toast = useToast();
-  const toggle = useToggleMeal();
   const del = useDeleteMeal();
   const msg = useMessageTo();
   const [menu, setMenu] = useState<Meal | null>(null);
@@ -227,27 +254,18 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
         {d.meals.map((m) => {
           const now = !m.done && m.id === d.nextMealId;
           return (
-            <Pressable key={m.id} onLongPress={() => setMenu(m)} delayLongPress={350} accessibilityHint="Toque e segure para mais opções"
-              style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: t.surface, borderWidth: now ? 2 : 1, borderColor: now ? brand.ouroSolid : t.border }}>
+            <Pressable key={m.id} onPress={() => router.push({ pathname: '/refeicao/[id]', params: { id: String(m.id) } })} onLongPress={() => setMenu(m)} delayLongPress={350}
+              accessibilityRole="button" accessibilityLabel={`${m.name}, ${m.time}${m.done ? ', concluída' : ''}`} accessibilityHint="Abre as opções. Toque e segure para editar."
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.surface, borderWidth: now ? 2 : 1, borderColor: now ? brand.ouroSolid : t.border, opacity: pressed ? 0.85 : 1 })}>
               <T style={{ width: 48, fontFamily: fonts.display, fontSize: 18 }} tone="muted">{m.time.replace(/^0/, '')}</T>
-              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                <T style={{ fontFamily: fonts.semibold, fontSize: 16 }}>{m.name}</T>
-                <T v="bodyS" tone="text2">{m.items}</T>
-              </View>
-              {now ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Marcar ${m.name} como feita`} onPress={() => toggle.mutate({ id: m.id, done: true })}>
-                  <GradientBox colors={brand.cacau} style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center' }}><T style={{ fontFamily: fonts.semibold, fontSize: 13, color: '#FFF3E3' }}>Marcar</T></GradientBox>
-                </Pressable>
-              ) : (
-                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: m.done }} accessibilityLabel={m.name} hitSlop={8} onPress={() => toggle.mutate({ id: m.id, done: !m.done })}>
-                  <CheckCircle on={m.done} size={32} />
-                </Pressable>
-              )}
+              <T style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 16 }}>{m.name}</T>
+              <Icon name="chev-r" size={20} color={t.muted} />
             </Pressable>
           );
         })}
         <Button title="Adicionar refeição" kind="ghost" size="m" icon="plus" onPress={() => setEditing({})} />
       </View>
+      <RecipesStrip />
       <WaterCard d={d} />
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
         {menu?.byMe ? (
@@ -261,6 +279,27 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
       </Sheet>
       <MealForm meal={editing} close={() => setEditing(null)} />
     </>
+  );
+}
+
+function RecipesStrip() {
+  const t = useTheme();
+  const q = useRecipes();
+  if (!q.data?.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <H2 right={<LinkMore label="Ver todas" onPress={() => router.push('/receitas')} />}>Receitas</H2>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
+        {q.data.slice(0, 6).map((r) => (
+          <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.kcal} quilocalorias`} onPress={() => router.push({ pathname: '/receita/[id]', params: { id: String(r.id) } })}
+            style={{ width: 160, gap: 8, padding: 8, paddingBottom: 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+            <FoodTile category={r.category} height={96} />
+            <T style={{ fontFamily: fonts.bold, fontSize: 15, paddingHorizontal: 4 }} numberOfLines={1}>{r.name}</T>
+            <T style={{ fontSize: 12, paddingHorizontal: 4 }} tone="muted">{r.kcal} kcal · P {r.proteinG} g · {r.minutes} min</T>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 

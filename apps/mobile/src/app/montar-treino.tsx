@@ -18,10 +18,10 @@ import { restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Draft = { key: string; itemId?: number; exerciseId: number; name: string; mediaUrl: string | null; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null };
+type Draft = { key: string; itemId?: number; exerciseId: number; name: string; mediaUrl: string | null; mediaFrames?: string[]; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null };
 const MODALITIES = [{ label: 'Musculação', icon: 'dumbbell' }, { label: 'Funcional', icon: 'kettle' }, { label: 'Corrida', icon: 'run' }] as const;
 let seq = 0;
-const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, sets: i.sets, reps: i.reps, restSeconds: i.restSeconds, targetLoadKg: i.targetLoadKg }));
+const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, mediaFrames: i.mediaFrames, sets: i.sets, reps: i.reps, restSeconds: i.restSeconds, targetLoadKg: i.targetLoadKg }));
 
 export default function MontarTreino() {
   const id = Number(useLocalSearchParams<{ id?: string }>().id ?? 0);
@@ -50,7 +50,7 @@ function Editor({ workout }: { workout: Workout | null }) {
   const patch = (key: string, p: Partial<Draft>) => setItems((l) => l.map((d) => (d.key === key ? { ...d, ...p } : d)));
   const add = (e: Exercise) => {
     const key = `n${++seq}`;
-    setItems((l) => [...l, { key, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, sets: 3, reps: '10', restSeconds: 60, targetLoadKg: null }]);
+    setItems((l) => [...l, { key, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, mediaFrames: e.mediaFrames, sets: 3, reps: '10', restSeconds: 60, targetLoadKg: null }]);
     setOpen(key); setLib(false);
     toast(`${e.name} adicionado.`);
   };
@@ -114,7 +114,7 @@ function Editor({ workout }: { workout: Workout | null }) {
         return (
           <View key={d.key} style={{ gap: 14, padding: isOpen ? 14 : 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: isOpen ? 2 : 1, borderColor: isOpen ? brand.ouroDeep : t.border }}>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? null : d.key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <ExerciseThumb url={d.mediaUrl} size={52} />
+              <ExerciseThumb url={d.mediaUrl} frames={d.mediaFrames} size={52} name={d.name} />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i + 1}. {d.name}</T>
                 <T v="caption" tone="muted">{d.sets} séries · {d.reps} reps · descanso {restLabel(d.restSeconds)}</T>

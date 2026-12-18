@@ -11,8 +11,9 @@ if (reset) {
   for (const suffix of ['', '-wal', '-shm']) rmSync(DB_PATH + suffix, { force: true });
 }
 
-const { db, tx } = await import('./index.js');
+const { db, tx, syncLibraryPhotos } = await import('./index.js');
 const { EXERCISE_LIBRARY } = await import('./exercise-library.js');
+const { MEAL_OPTIONS } = await import('./recipes.js');
 const { hashPassword, today, addDays, weekStart, initialsOf } = await import('../lib/util.js');
 
 const already = db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
@@ -74,6 +75,7 @@ tx(() => {
   const insEx = db.prepare(`INSERT INTO exercises (owner_id, name, muscle_group, category, equipment, description, instructions, difficulty) VALUES (NULL, @name, @muscle_group, @category, @equipment, @description, @instructions, @difficulty)`);
   const exId: Record<string, number> = {};
   for (const e of EXERCISE_LIBRARY) exId[e.name] = Number(insEx.run(e).lastInsertRowid);
+  syncLibraryPhotos();
 
   // ------------------------------------------------------------------ Bia's ABCD program (by Ana)
   const insW = db.prepare('INSERT INTO workouts (user_id, author_id, letter, name, modality, weekday, est_minutes, notes, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -208,7 +210,14 @@ tx(() => {
     ['20:00', 'Jantar', 'Omelete de legumes, batata-doce', 560, 45, 60, 15],
   ];
   const mealIds = meals.map((m, i) => Number(insMeal.run(bia, rafael, ...m, i).lastInsertRowid));
-  db.prepare('INSERT INTO meal_logs (meal_id, user_id, date) VALUES (?, ?, ?)').run(mealIds[0], bia, T);
+  // Options the nutritionist allows for each meal (recipes come from db/recipes.ts)
+  const recipeId = (slug: string) => (db.prepare('SELECT id FROM recipes WHERE slug = ?').get(slug) as { id: number } | undefined)?.id ?? null;
+  const insOpt = db.prepare('INSERT INTO meal_options (meal_id, position, title, recipe_id, extras, is_default) VALUES (?, ?, ?, ?, ?, ?)');
+  const optionIds: Record<string, number[]> = {};
+  meals.forEach((m, i) => {
+    optionIds[m[1]] = (MEAL_OPTIONS[m[1]] ?? []).map((o, k) => Number(insOpt.run(mealIds[i], k, o.title, o.recipe ? recipeId(o.recipe) : null, JSON.stringify(o.extras), o.isDefault ? 1 : 0).lastInsertRowid));
+  });
+  db.prepare('INSERT INTO meal_logs (meal_id, user_id, date, option_id) VALUES (?, ?, ?, ?)').run(mealIds[0], bia, T, optionIds['Café da manhã']?.[1] ?? null);
   db.prepare('INSERT INTO meal_logs (meal_id, user_id, date) VALUES (?, ?, ?)').run(mealIds[1], bia, T);
   for (let i = 0; i < 6; i++) db.prepare('INSERT INTO water_logs (user_id, date, ml) VALUES (?, ?, 250)').run(bia, T);
 

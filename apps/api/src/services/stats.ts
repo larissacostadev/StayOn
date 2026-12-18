@@ -45,7 +45,12 @@ export function weekSummary(userId: number) {
   const end = addDays(start, 7);
   const days = db.prepare(`SELECT COUNT(DISTINCT substr(started_at, 1, 10)) AS n FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ?`).get(userId, start, end) as { n: number };
   const goal = (db.prepare('SELECT weekly_goal FROM profiles WHERE user_id = ?').get(userId) as { weekly_goal: number } | undefined)?.weekly_goal ?? 5;
-  return { done: days.n, goal, start };
+  const counts = db.prepare(`SELECT substr(started_at, 1, 10) AS d, COUNT(*) AS n FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ? GROUP BY d`).all(userId, start, end) as { d: string; n: number }[];
+  const byDay = new Map(counts.map((c) => [c.d, c.n]));
+  const t = today();
+  // Monday..Sunday with how many activities were logged each day (more than one shows an extra dot in the app).
+  const daily = Array.from({ length: 7 }, (_, i) => { const date = addDays(start, i); return { date, count: byDay.get(date) ?? 0, isToday: date === t, isFuture: date > t }; });
+  return { done: days.n, goal, start, daily };
 }
 
 /** Per-modality summary for a date range, used on profile "Mais" and progress. */

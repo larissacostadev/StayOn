@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS exercises (
   description   TEXT NOT NULL DEFAULT '',
   instructions  TEXT NOT NULL DEFAULT '',
   media_url     TEXT,
+  media_url_2   TEXT,
   difficulty    TEXT NOT NULL DEFAULT 'Iniciante',
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -217,10 +218,37 @@ CREATE TABLE IF NOT EXISTS meals (
 );
 
 CREATE TABLE IF NOT EXISTS meal_logs (
-  meal_id INTEGER NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  date    TEXT NOT NULL,
+  meal_id   INTEGER NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date      TEXT NOT NULL,
+  option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL,
   PRIMARY KEY (meal_id, date)
+);
+
+-- Recipes (library when author_id is NULL). ingredients/steps are JSON arrays.
+CREATE TABLE IF NOT EXISTS recipes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  author_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  slug        TEXT UNIQUE,
+  name        TEXT NOT NULL,
+  category    TEXT NOT NULL,
+  minutes     INTEGER NOT NULL DEFAULT 10,
+  difficulty  TEXT NOT NULL DEFAULT 'Fácil',
+  portion     TEXT NOT NULL DEFAULT '',
+  ingredients TEXT NOT NULL DEFAULT '[]',
+  steps       TEXT NOT NULL DEFAULT '[]',
+  tip         TEXT NOT NULL DEFAULT ''
+);
+
+-- Equivalent options the nutritionist allows for a meal. extras is a JSON array of ingredients outside the recipe.
+CREATE TABLE IF NOT EXISTS meal_options (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  meal_id    INTEGER NOT NULL REFERENCES meals(id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL DEFAULT 0,
+  title      TEXT NOT NULL,
+  recipe_id  INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+  extras     TEXT NOT NULL DEFAULT '[]',
+  is_default INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS water_logs (

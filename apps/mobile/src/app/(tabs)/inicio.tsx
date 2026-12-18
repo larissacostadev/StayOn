@@ -53,25 +53,48 @@ function TodayOnRow() {
   );
 }
 
-function WeekCard() {
+const WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+
+/** Strava-like streak: weeks in a row with training, the 7 days of this week, and a dot when a day had more than one workout. */
+function StreakCard() {
   const me = useMe();
   if (!me.data) return null;
-  const { week, streakDays } = me.data;
+  const { week, weekStreak } = me.data;
   const left = Math.max(0, week.goal - week.done);
+  const weeks = weekStreak.current;
   return (
-    <Hero style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-      <Ring size={104} frac={week.goal ? week.done / week.goal : 0} track={brand.cacauLine} stroke={13} label={`${week.done} de ${week.goal} treinos da semana`}>
-        <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 30, color: '#FFF3E3' }}>{week.done}/{week.goal}</T>
-        <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: '#F2D9C2' }}>treinos</T>
-      </Ring>
-      <View style={{ flex: 1, minWidth: 0, gap: 8, alignItems: 'flex-start' }}>
-        <T v="label" color="#FFC23D">SUA SEMANA</T>
-        <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#FFF3E3' }}>{streakDays === 1 ? '1 DIA ON' : `${streakDays} DIAS ON SEGUIDOS`}</T>
-        <T v="bodyS" color="#F2D9C2">
-          {left === 0 ? 'Meta da semana fechada. Agora é manter.' : left === 1 ? 'Falta 1 treino para fechar a meta da semana.' : `Faltam ${left} treinos para fechar a meta da semana.`}
+    <Hero gap={16} pad={18}>
+      <Row gap={14}>
+        <View accessibilityLabel={`${weeks} ${weeks === 1 ? 'semana' : 'semanas'} seguidas com treino`} style={{ alignItems: 'center', width: 64 }}>
+          <Icon name="flame" size={40} color="#FFC23D" strokeWidth={2.2} />
+          <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#FFF3E3' }}>{weeks}</T>
+          <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#F2D9C2' }}>{weeks === 1 ? 'SEMANA' : 'SEMANAS'}</T>
+        </View>
+        <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }} accessibilityRole="summary" accessibilityLabel={`Esta semana: ${week.done} de ${week.goal} treinos`}>
+          {(week.daily ?? []).map((d, i) => {
+            const on = d.count > 0;
+            return (
+              <View key={d.date} style={{ alignItems: 'center', gap: 6 }}>
+                <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: d.isToday ? '#FFC23D' : '#F2D9C2' }}>{WEEKDAYS[i]}</T>
+                {on ? (
+                  <GradientBox style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name="check" size={15} strokeWidth={3} />
+                  </GradientBox>
+                ) : (
+                  <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: d.isToday ? 2 : 1.5, borderColor: d.isToday ? '#FFC23D' : brand.cacauLine, opacity: d.isFuture ? 0.6 : 1 }} />
+                )}
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: d.count > 1 ? '#FFC23D' : 'transparent' }} accessibilityLabel={d.count > 1 ? `${d.count} treinos` : undefined} />
+              </View>
+            );
+          })}
+        </View>
+      </Row>
+      <Row gap={12}>
+        <T v="bodyS" color="#F2D9C2" style={{ flex: 1 }}>
+          {left === 0 ? 'Meta da semana fechada. Agora é manter.' : left === 1 ? 'Falta 1 treino para fechar a semana.' : `Faltam ${left} treinos para fechar a semana.`}
         </T>
-        <Button title="Iniciar treino" icon="flame" size="m" onPress={() => router.push('/iniciar-treino')} />
-      </View>
+        <Button title="Treinar" icon="flame" size="m" onPress={() => router.push('/iniciar-treino')} />
+      </Row>
     </Hero>
   );
 }
@@ -103,7 +126,7 @@ export default function Inicio() {
       </Pressable>
 
       <TodayOnRow />
-      <WeekCard />
+      <StreakCard />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
         {FILTERS.map((f) => <Chip key={f.key} label={f.label} on={filter === f.key} onPress={() => setFilter(f.key)} />)}
