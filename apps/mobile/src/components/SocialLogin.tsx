@@ -14,10 +14,10 @@ export function OrDivider({ label = 'ou' }: { label?: string }) {
   );
 }
 
-/** Apple / Google buttons. Social sign-in needs real auth, so they explain that in the demo. */
+/** Apple / Google buttons. Not available yet: Apple needs a paid developer account and Google a native build of the app. */
 export function SocialButtons() {
   const t = useTheme();
-  const tap = (who: string) => Alert.alert(`Continuar com ${who}`, 'O login social chega junto com a autenticação real. Nesta demonstração, use o cadastro por e-mail.');
+  const tap = (who: string) => Alert.alert(`Continuar com ${who}`, 'Ainda não está disponível nesta versão do app. Use o cadastro por e-mail.');
   return (
     <View style={{ gap: 10 }}>
       {['Apple', 'Google'].map((w) => (

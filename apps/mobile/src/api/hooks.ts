@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { api, filePart } from './client';
+import { api, filePart, saveTokens } from './client';
+import { setSession, useSession as useAuthSession } from './session';
 import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
@@ -23,7 +24,50 @@ function useInvalidate() {
 }
 
 // ------------------------------------------------------------------ me / account
-export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<Me>('/me') });
+export const useMe = () => {
+  const { session } = useAuthSession();
+  const q = useQuery({ queryKey: qk.me, queryFn: () => api<Me>('/me'), enabled: !!session });
+  // Signed out, the query waits: screens keep showing "loading" while the app goes back to the start.
+  return session ? q : { ...q, isLoading: true };
+};
+
+// ------------------------------------------------------------------ sign in / sign up / sessions
+type AuthAnswer = { accessToken: string; refreshToken: string; user: { id: number; role: 'user' | 'pro' } };
+export type DeviceSession = { id: string; device: string; createdAt: string; lastUsedAt: string; current: boolean };
+
+/** Sign in or sign up: saves the session and starts with an empty cache (no data from another account). */
+function useAuthMutation<B>(path: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: B) => api<AuthAnswer>(path, { method: 'POST', json: b, auth: false }),
+    onSuccess: async (r) => { qc.clear(); await saveTokens(r); },
+  });
+}
+export const useLogin = () => useAuthMutation<{ email: string; password: string }>('/auth/login');
+export const useRegister = () => useAuthMutation<{ email: string; password: string; displayName: string; acceptTerms: true }>('/auth/register');
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>('/auth/logout', { method: 'POST' }).catch(() => undefined), // signing out always works on the phone
+    onSettled: async () => { await setSession(null); qc.clear(); },
+  });
+}
+export const useForgotPassword = () => useMutation({ mutationFn: (b: { email: string }) => api<{ ok: true; message: string }>('/auth/password/forgot', { method: 'POST', json: b, auth: false }) });
+export const useResetPassword = () => useMutation({ mutationFn: (b: { email: string; code: string; password: string }) => api<{ ok: true; message: string }>('/auth/password/reset', { method: 'POST', json: b, auth: false }) });
+export const useSessions = () => useQuery({ queryKey: ['sessions'], queryFn: () => api<DeviceSession[]>('/auth/sessions') });
+export function useRevokeSession() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => api<void>(`/auth/sessions/${id}`, { method: 'DELETE' }), onSuccess: () => inv(['sessions']) });
+}
+export function useRevokeOtherSessions() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: () => api<{ closed: number }>('/auth/sessions/revoke-others', { method: 'POST' }), onSuccess: () => inv(['sessions']) });
+}
+export const useSendEmailCode = () => useMutation({ mutationFn: () => api<{ ok: true; verified: boolean }>('/auth/email/send-code', { method: 'POST' }) });
+export function useVerifyEmail() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (code: string) => api<{ ok: true }>('/auth/email/verify', { method: 'POST', json: { code } }), onSuccess: () => inv(qk.me) });
+}
 
 export function useUpdateProfile() {
   const inv = useInvalidate();
@@ -60,7 +104,7 @@ export function useRemoveAvatar() {
   const inv = useInvalidate();
   return useMutation({ mutationFn: () => api<Profile>('/me/avatar', { method: 'DELETE' }), onSuccess: () => inv(qk.me, ['feed'], ['user']) });
 }
-export const useChangePassword = () => useMutation({ mutationFn: (b: { current: string; next: string; confirm: string; signOutOthers?: boolean }) => api<{ ok: true }>('/me/password', { method: 'POST', json: b }) });
+export const useChangePassword = () => useMutation({ mutationFn: (b: { current: string; next: string; confirm: string; signOutOthers?: boolean }) => api<{ ok: true; sessionsClosed: number }>('/me/password', { method: 'POST', json: b }) });
 export function useOnboarding() {
   const inv = useInvalidate();
   return useMutation({ mutationFn: (b: Record<string, unknown>) => api<Profile>('/me/onboarding', { method: 'POST', json: b }), onSuccess: () => inv(qk.me, qk.plan, qk.nutrition) });
@@ -275,7 +319,6 @@ export function useSaveProProfile() {
   const inv = useInvalidate();
   return useMutation({ mutationFn: (b: ProProfile) => api<ProProfile>('/me/pro-profile', { method: 'PATCH', json: b }), onSuccess: () => inv(qk.me) });
 }
-export const fetchDemoAccounts = () => api<{ id: number; name: string; role: 'user' | 'pro' }[]>('/demo/accounts');
 
 // ------------------------------------------------------------------ recipes and meal options
 export const useRecipes = (q = '', category = '', favorites = false) => useQuery({ queryKey: ['recipes', q, category, favorites], queryFn: () => api<Recipe[]>(`/recipes?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}${favorites ? '&favorites=1' : ''}`) });

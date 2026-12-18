@@ -1,10 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, setActingUser } from '@/api/client';
-import { useMe, useProDashboard } from '@/api/hooks';
+import { api } from '@/api/client';
+import { useLogout, useMe, useProDashboard } from '@/api/hooks';
 import type { ProAlert } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/Button';
@@ -26,7 +25,7 @@ export default function Painel() {
   const t = useTheme();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const qc = useQueryClient();
+  const logout = useLogout();
   const me = useMe();
   const q = useProDashboard();
   const msg = useMessageTo();
@@ -42,10 +41,10 @@ export default function Painel() {
     if (a.kind === 'record') return router.push(`/usuario/${a.client.id}`);
     msg(a.client.id);
   };
-  const leave = () => Alert.alert('Conta de profissional (demo)', 'Você está usando a conta de teste da Ana Prado. Quer voltar para a conta de cliente?', [
-    { text: 'Ficar aqui', style: 'cancel' },
+  const leave = () => Alert.alert(me.data?.profile.displayName ?? 'Sua conta', me.data?.profile.email, [
+    { text: 'Fechar', style: 'cancel' },
     { text: 'Minha conta', onPress: () => router.push('/conta') },
-    { text: 'Voltar para cliente', onPress: () => { setActingUser(null); qc.clear(); router.replace('/'); } },
+    { text: 'Sair da conta', style: 'destructive', onPress: () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }) },
   ]);
   const tab = (l: string) => {
     if (l === 'Clientes' || l === 'Planos') return router.push('/pro/clientes');

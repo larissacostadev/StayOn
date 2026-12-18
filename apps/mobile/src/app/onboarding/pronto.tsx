@@ -31,7 +31,7 @@ export default function Pronto() {
   const finish = () => {
     const w = Number(d.weightKg.replace(',', '.'));
     save.mutate({
-      role: 'user', displayName: d.displayName.trim() || undefined, email: d.email.trim() || undefined, modalities: d.modalities.length ? d.modalities : undefined,
+      role: 'user', displayName: d.displayName.trim() || undefined, modalities: d.modalities.length ? d.modalities : undefined,
       focusModality: d.focusModality ?? undefined, level: levelFrom(d.levelAnswers), goals: d.goals, trainingDays: d.trainingDays, reminderSlot: `${d.reminderSlot} · ${SLOT[d.reminderSlot]}`,
       inviteCode: d.coachMode === 'code' && d.coachName ? d.inviteCode.trim().toUpperCase() : undefined,
       heightCm: d.heightCm ? Number(d.heightCm) : undefined, weightKg: d.weightKg && Number.isFinite(w) ? w : undefined,

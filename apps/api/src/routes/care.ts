@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { docUpload } from '../lib/docUpload.js';
+import { docUpload } from '../lib/upload.js';
 import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { deleteUpload, publicUrl } from '../lib/upload.js';
 import { addDays, today } from '../lib/util.js';

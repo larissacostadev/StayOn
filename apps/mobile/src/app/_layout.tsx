@@ -1,22 +1,42 @@
 import { Doto_900Black } from '@expo-google-fonts/doto';
 import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ApiError } from '@/api/client';
+import { loadSession, useSession } from '@/api/session';
 import { ToastProvider } from '@/components/Feedback';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { brand } from '@/theme/tokens';
+
+/** When the session ends (sign out, expired, revoked on another device), clear the data and go to the start. */
+function AuthWatcher() {
+  const { ready, session } = useSession();
+  const qc = useQueryClient();
+  const had = useRef(false);
+  const segments = useSegments();
+  // Signed-out screens: the onboarding group (welcome, sign in, sign up, password recovery) and the gate.
+  const open = !segments.length || segments[0] === 'onboarding';
+  useEffect(() => {
+    if (!ready) return;
+    if (session) { had.current = true; return; }
+    if (had.current) { had.current = false; qc.clear(); router.replace('/onboarding'); }
+    else if (!open) router.replace('/onboarding');
+  }, [ready, session, qc, open]);
+  return null;
+}
 
 function Root() {
   const t = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
+      <AuthWatcher />
       <ToastProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
@@ -30,9 +50,17 @@ function Root() {
 }
 
 export default function RootLayout() {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } }));
+  const [client] = useState(() => new QueryClient({
+    defaultOptions: {
+      // Retry only network failures and server errors; a 4xx (no session, not found, invalid) won't change by retrying.
+      queries: { staleTime: 15_000, retry: (n, e) => n < 2 && (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) },
+      mutations: { retry: false },
+    },
+  }));
   const [loaded] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Doto_900Black });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: brand.creme }} />;
+  const { ready } = useSession();
+  useEffect(() => { void loadSession(); }, []);
+  if (!loaded || !ready) return <View style={{ flex: 1, backgroundColor: brand.creme }} />;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

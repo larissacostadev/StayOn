@@ -7,6 +7,7 @@
     "start": "tsx src/server.ts",
     "seed": "tsx src/db/seed.ts",
     "db:reset": "tsx src/db/seed.ts --reset",
+    "db:backup": "tsx src/db/backup.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/api.test.ts"
   },

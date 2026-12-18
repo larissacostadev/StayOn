@@ -8,26 +8,39 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 
 const dir = mkdtempSync(join(tmpdir(), 'stayon-test-'));
+process.env.NODE_ENV = 'test';
+process.env.STAYON_DATA_DIR = dir;
 process.env.STAYON_DB = join(dir, 'test.db');
 process.env.STAYON_UPLOADS = join(dir, 'uploads');
 execFileSync(process.execPath, ['--import', 'tsx', 'src/db/seed.ts', '--reset'], { env: process.env, stdio: 'ignore' });
 
 let server: Server;
 let base = '';
+/** Access tokens of the demo accounts, from a real sign-in. */
+const tokens: Record<string, string> = {};
 
 before(async () => {
   const { createApp } = await import('./app.js');
   await new Promise<void>((resolve) => { server = createApp().listen(0, () => resolve()); });
   const addr = server.address();
   base = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}/api/v1`;
+  for (const who of ['bia', 'camila', 'ana', 'rafael']) {
+    const r = await api('/auth/login', { as: null, json: { email: `${who}@email.com`, password: 'stayon123' } });
+    assert.equal(r.status, 200, `login ${who}`);
+    tokens[who] = r.data.accessToken;
+  }
 });
 after(() => server.close());
 
-async function api(path: string, init: RequestInit & { json?: unknown } = {}) {
+/** Calls the API as a demo account (Bia by default). `as: null` sends no session. */
+async function api(path: string, init: RequestInit & { json?: unknown; as?: string | null; token?: string } = {}) {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
+  const who = init.as === undefined ? 'bia' : init.as;
+  const tk = init.token ?? (who ? tokens[who] : undefined);
+  if (tk) headers.authorization = `Bearer ${tk}`;
   let body = init.body;
   if (init.json !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(init.json); }
-  const res = await fetch(base + path, { ...init, headers, body });
+  const res = await fetch(base + path, { ...init, method: init.method ?? (body ? "POST" : "GET"), headers, body });
   const text = await res.text();
   return { status: res.status, data: text ? JSON.parse(text) : null };
 }
@@ -51,9 +64,12 @@ test('perfil: ver, editar, foto (adicionar/remover) e senha', async () => {
   fd.append('photo', new Blob([PNG], { type: 'image/png' }), 'a.png');
   const up = await api('/me/avatar', { method: 'POST', body: fd });
   assert.equal(up.status, 200);
-  assert.match(up.data.avatarUrl, /^\/uploads\/.+\.png$/);
+  assert.match(up.data.avatarUrl, /^\/uploads\/[0-9a-f-]{36}\.png\?e=\d+&s=/);
   const img = await fetch(base.replace('/api/v1', '') + up.data.avatarUrl);
   assert.equal(img.status, 200);
+  // without the signature (or with a forged one) the file is not served
+  assert.equal((await fetch(base.replace('/api/v1', '') + up.data.avatarUrl.split('?')[0])).status, 404);
+  assert.equal((await fetch(base.replace('/api/v1', '') + up.data.avatarUrl.replace(/s=.{4}/, 's=AAAA'))).status, 404);
   const del = await api('/me/avatar', { method: 'DELETE' });
   assert.equal(del.data.avatarUrl, null);
 
@@ -216,25 +232,22 @@ test('percurso de GPS, privacidade, filtros do feed e exportação', async () =>
   const priv = await api('/activities', { method: 'POST', json: { type: 'walk', title: 'Caminhada privada', durationS: 600, distanceM: 1000, visibility: 'private' } });
   await api('/posts', { method: 'POST', headers: {}, body: (() => { const f = new FormData(); f.append('title', 'Privada'); f.append('activityId', String(priv.data.id)); return f; })() });
   const camila = (await api('/users?q=cami')).data[0];
-  const asCamila = await api('/feed', { headers: { 'x-user-id': String(camila.id) } });
+  assert.ok(camila);
+  const asCamila = await api('/feed', { as: 'camila' });
   assert.ok(!asCamila.data.some((p: { title: string }) => p.title === 'Privada'));
 
   for (const f of ['gym', 'challenges', 'run']) assert.equal((await api(`/feed?filter=${f}`)).status, 200);
   const exp = await api('/me/export');
   assert.equal(exp.status, 200);
   assert.ok(Array.isArray(exp.data.activities) && exp.data.profile.username);
-  assert.equal((await api('/me/check-login', { method: 'POST', json: { email: 'bia@email.com', password: 'errada' } })).status, 400);
 });
 
 test('lado profissional: perfil pro e painel', async () => {
-  const accounts = await api('/demo/accounts');
-  const ana = accounts.data.find((a: { role: string }) => a.role === 'pro');
-  const h = { 'x-user-id': String(ana.id) };
   assert.equal((await api('/pro/dashboard')).status, 403); // the client can't open it
-  const pp = await api('/me/pro-profile', { method: 'PATCH', headers: h, json: { areas: ['personal'], registry: { number: '012345-G', uf: 'RS' }, services: [{ title: 'Consultoria', priceCents: 18000, active: true }] } });
+  const pp = await api('/me/pro-profile', { method: 'PATCH', as: 'ana', json: { areas: ['personal'], registry: { number: '012345-G', uf: 'RS' }, services: [{ title: 'Consultoria', priceCents: 18000, active: true }] } });
   assert.equal(pp.status, 200);
   assert.equal(pp.data.registry.uf, 'RS');
-  const dash = await api('/pro/dashboard', { headers: h });
+  const dash = await api('/pro/dashboard', { as: 'ana' });
   assert.equal(dash.status, 200);
   assert.ok(dash.data.clients >= 1 && dash.data.invite);
   assert.ok(Array.isArray(dash.data.alerts) && Array.isArray(dash.data.clientList));
@@ -305,4 +318,136 @@ test('treino: recordes do treino concluído e evolução do exercício', async (
   const stats = await api(`/exercises/${squat.id}/stats`);
   assert.equal(stats.status, 200);
   assert.ok(Array.isArray(stats.data.weeks) && Array.isArray(stats.data.months));
+});
+
+// ============================================================== autenticação e segurança
+
+test('sem sessão nada abre, e o cabeçalho x-user-id não vale mais', async () => {
+  assert.equal((await api('/me', { as: null })).status, 401);
+  assert.equal((await api('/me', { as: null, headers: { 'x-user-id': '6' } })).status, 401);
+  assert.equal((await api('/me', { as: null, token: 'sa_inventado_inventado_inventado_123' })).status, 401);
+});
+
+test('cadastro, verificação de e-mail e regras de senha', async () => {
+  const { testOutbox } = await import('./lib/mailer.js');
+  const weak = await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: '12345678', displayName: 'Nova', acceptTerms: true } });
+  assert.equal(weak.status, 400);
+  const noTerms = await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: 'Treino2027', displayName: 'Nova' } });
+  assert.equal(noTerms.status, 400);
+  const ok = await api('/auth/register', { as: null, json: { email: 'Nova@Teste.com', password: 'Treino2027', displayName: 'Nova Atleta', acceptTerms: true } });
+  assert.equal(ok.status, 201);
+  assert.match(ok.data.accessToken, /^sa_/);
+  assert.match(ok.data.refreshToken, /^sr_/);
+  const me = await api('/me', { token: ok.data.accessToken });
+  assert.equal(me.data.profile.email, 'nova@teste.com');
+  assert.equal(me.data.profile.emailVerified, false);
+  assert.equal(me.data.profile.onboardingDone, false);
+  assert.equal((await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: 'Treino2027', displayName: 'Outra', acceptTerms: true } })).status, 409);
+
+  const mail = testOutbox.filter((m) => m.to === 'nova@teste.com').at(-1)!;
+  const code = /([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(mail.text)![1];
+  assert.equal((await api('/auth/email/verify', { token: ok.data.accessToken, json: { code: 'AAAA-AAAA' } })).status, 400);
+  assert.equal((await api('/auth/email/verify', { token: ok.data.accessToken, json: { code: code.toLowerCase() } })).status, 200);
+  assert.equal((await api('/me', { token: ok.data.accessToken })).data.profile.emailVerified, true);
+  // the database keeps only a hash of the password
+  const { db } = await import('./db/index.js');
+  const row = db.prepare('SELECT password_hash FROM users WHERE email = ?').get('nova@teste.com') as { password_hash: string };
+  assert.match(row.password_hash, /^scrypt2\$/);
+  assert.ok(!row.password_hash.includes('Treino2027'));
+});
+
+test('login: mesma resposta para e-mail inexistente e bloqueio após tentativas', async () => {
+  const wrong = await api('/auth/login', { as: null, json: { email: 'bia@email.com', password: 'errada' } });
+  const nobody = await api('/auth/login', { as: null, json: { email: 'ninguem@email.com', password: 'errada' } });
+  assert.equal(wrong.status, 401);
+  assert.equal(nobody.status, 401);
+  assert.equal(wrong.data.error, nobody.data.error);
+  for (let i = 0; i < 4; i++) await api('/auth/login', { as: null, json: { email: 'ninguem@email.com', password: 'errada' } });
+  assert.equal((await api('/auth/login', { as: null, json: { email: 'ninguem@email.com', password: 'errada' } })).status, 429);
+});
+
+test('sessão: renovação com rotação, reuso derruba a sessão, aparelhos e sair', async () => {
+  const a = await api('/auth/login', { as: null, json: { email: 'theo@email.com', password: 'stayon123' }, headers: { 'x-device-name': 'iPhone do Theo' } });
+  const b = await api('/auth/login', { as: null, json: { email: 'theo@email.com', password: 'stayon123' }, headers: { 'x-device-name': 'iPad' } });
+  const r1 = await api('/auth/refresh', { as: null, json: { refreshToken: a.data.refreshToken } });
+  assert.equal(r1.status, 200);
+  assert.notEqual(r1.data.refreshToken, a.data.refreshToken);
+  assert.equal((await api('/me', { token: a.data.accessToken })).status, 401); // old access token replaced
+  assert.equal((await api('/me', { token: r1.data.accessToken })).status, 200);
+  // the old refresh token shows up again: treated as stolen, the whole session ends
+  assert.equal((await api('/auth/refresh', { as: null, json: { refreshToken: a.data.refreshToken } })).status, 401);
+  assert.equal((await api('/me', { token: r1.data.accessToken })).status, 401);
+
+  const list = await api('/auth/sessions', { token: b.data.accessToken });
+  assert.equal(list.data.length, 1);
+  assert.equal(list.data[0].current, true);
+  assert.equal(list.data[0].device, 'iPad');
+  const c = await api('/auth/login', { as: null, json: { email: 'theo@email.com', password: 'stayon123' } });
+  assert.equal((await api('/auth/sessions/revoke-others', { method: 'POST', token: b.data.accessToken })).data.closed, 1);
+  assert.equal((await api('/me', { token: c.data.accessToken })).status, 401);
+  assert.equal((await api('/auth/logout', { method: 'POST', token: b.data.accessToken })).status, 204);
+  assert.equal((await api('/me', { token: b.data.accessToken })).status, 401);
+});
+
+test('esqueci a senha: código de uso único, tentativas limitadas e sessões encerradas', async () => {
+  const { testOutbox } = await import('./lib/mailer.js');
+  const lastCode = (to: string) => /([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(testOutbox.filter((m) => m.to === to).at(-1)!.text)![1];
+  const unknown = await api('/auth/password/forgot', { as: null, json: { email: 'ninguem@email.com' } });
+  const known = await api('/auth/password/forgot', { as: null, json: { email: 'julia@email.com' } });
+  assert.deepEqual(unknown.data, known.data); // same answer: doesn't reveal accounts
+  const first = lastCode('julia@email.com');
+  const session = await api('/auth/login', { as: null, json: { email: 'julia@email.com', password: 'stayon123' } });
+
+  // 5 wrong tries burn the code, even the right one stops working
+  for (let i = 0; i < 5; i++) assert.equal((await api('/auth/password/reset', { as: null, json: { email: 'julia@email.com', code: 'ZZZZ-ZZZZ', password: 'Caminhada2027' } })).status, 400);
+  assert.equal((await api('/auth/password/reset', { as: null, json: { email: 'julia@email.com', code: first, password: 'Caminhada2027' } })).status, 400);
+
+  await api('/auth/password/forgot', { as: null, json: { email: 'julia@email.com' } });
+  const code = lastCode('julia@email.com');
+  assert.equal((await api('/auth/password/reset', { as: null, json: { email: 'julia@email.com', code, password: '123' } })).status, 400);
+  // a weak password is refused before the code is checked, so the code still works
+  const code2 = code;
+  assert.equal((await api('/auth/password/reset', { as: null, json: { email: 'julia@email.com', code: code2, password: 'Caminhada2027' } })).status, 200);
+  assert.equal((await api('/auth/password/reset', { as: null, json: { email: 'julia@email.com', code: code2, password: 'Outra2027x' } })).status, 400); // single use
+  assert.equal((await api('/me', { token: session.data.accessToken })).status, 401); // old sessions closed
+  assert.equal((await api('/auth/login', { as: null, json: { email: 'julia@email.com', password: 'stayon123' } })).status, 401);
+  assert.equal((await api('/auth/login', { as: null, json: { email: 'julia@email.com', password: 'Caminhada2027' } })).status, 200);
+});
+
+test('uploads: conteúdo verificado e localização removida das fotos', async () => {
+  const fake = new FormData();
+  fake.append('photo', new Blob(['<html><script>alert(1)</script></html>'], { type: 'image/jpeg' }), 'foto.jpg');
+  assert.equal((await api('/me/avatar', { method: 'POST', body: fake })).status, 415);
+  const svg = new FormData();
+  svg.append('photo', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"/>'], { type: 'image/png' }), 'x.png');
+  assert.equal((await api('/me/avatar', { method: 'POST', body: svg })).status, 415);
+
+  // minimal JPEG with an EXIF (APP1) segment that carries "GPS"
+  const exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0x00, 0x0e]), Buffer.from('Exif\0\0GPS-LAT')]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), exif, Buffer.from([0xff, 0xda, 0x00, 0x02, 0x11, 0x22, 0xff, 0xd9])]);
+  const fd = new FormData();
+  fd.append('photo', new Blob([jpeg], { type: 'application/octet-stream' }), 'qualquer.exe');
+  const up = await api('/me/avatar', { method: 'POST', body: fd });
+  assert.equal(up.status, 200);
+  assert.match(up.data.avatarUrl, /\.jpg\?/);
+  const file = Buffer.from(await (await fetch(base.replace('/api/v1', '') + up.data.avatarUrl)).arrayBuffer());
+  assert.ok(!file.includes('GPS-LAT'));
+  assert.equal(file[0], 0xff);
+  await api('/me/avatar', { method: 'DELETE' });
+});
+
+test('isolamento: ninguém acessa dados de outra pessoa', async () => {
+  const camila = (await api('/users?q=cami')).data[0];
+  const bia = (await api('/me')).data.profile;
+  // a client is not a professional
+  assert.equal((await api(`/pro/clients/${camila.id}/progress`, { as: 'camila' })).status, 403);
+  // Rafael is Bia's nutritionist, not Camila's
+  assert.equal((await api(`/pro/clients/${bia.id}/progress`, { as: 'rafael' })).status, 200);
+  assert.equal((await api(`/pro/clients/${camila.id}/progress`, { as: 'rafael' })).status, 404);
+  assert.equal((await api(`/pro/clients/${camila.id}/files`, { as: 'rafael' })).status, 404);
+  // someone else's post can't be edited or deleted
+  const mine = await api('/posts', { method: 'POST', body: (() => { const f = new FormData(); f.append('title', 'Só minha'); return f; })() });
+  assert.equal(mine.status, 201);
+  assert.ok([403, 404].includes((await api(`/posts/${mine.data.id}`, { method: 'DELETE', as: 'camila' })).status));
+  assert.equal((await api(`/posts/${mine.data.id}`, { method: 'DELETE' })).status, 204);
 });

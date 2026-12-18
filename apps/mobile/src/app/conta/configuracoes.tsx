@@ -109,7 +109,7 @@ export default function Configuracoes() {
         <Row gap={10}><Icon name="trash" size={20} color={t.brasaText} /><T style={{ flex: 1, fontSize: 15, fontFamily: fonts.bold }} tone="brasa">Excluir conta</T></Row>
         <T v="caption" tone="text2">Apaga treinos, medidas, fotos e mensagens em 30 dias. Antes, dá para baixar uma cópia dos seus dados.</T>
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button title="Excluir minha conta" kind="outline" size="m" onPress={() => Alert.alert('Modo demonstração', 'A exclusão de conta depende do login, que ainda não está ligado. O usuário de demonstração não pode ser excluído.')} />
+          <Button title="Excluir minha conta" kind="outline" size="m" onPress={() => Alert.alert('Excluir conta', 'A exclusão da conta e de todos os seus dados chega na próxima atualização. Enquanto isso, você pode baixar os seus dados em Minha conta.')} />
         </View>
       </View>
     </Screen>

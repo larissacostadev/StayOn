@@ -3,15 +3,18 @@ import { Redirect } from 'expo-router';
 import { View } from 'react-native';
 import { API_URL } from '@/api/client';
 import { useMe } from '@/api/hooks';
+import { useSession } from '@/api/session';
 import { Button } from '@/components/Button';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { brand } from '@/theme/tokens';
 
-/** Entry gate: first run goes through onboarding; afterwards straight to Início. */
+/** Entry gate: without a session, the welcome screen; signed in, onboarding until it is done, then Início (or the pro panel). */
 export default function Index() {
+  const { session } = useSession();
   const me = useMe();
-  if (me.data) return <Redirect href={me.data.profile.onboardingDone ? (me.data.profile.role === 'pro' ? '/pro/painel' : '/inicio') : '/onboarding'} />;
+  if (!session) return <Redirect href="/onboarding" />;
+  if (me.data) return <Redirect href={me.data.profile.onboardingDone ? (me.data.profile.role === 'pro' ? '/pro/painel' : '/inicio') : '/onboarding/quem'} />;
   return (
     <LinearGradient colors={brand.cacau} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 18 }}>
       <Ring size={120} frac={0.75} track={brand.cacauLine} stroke={13} />

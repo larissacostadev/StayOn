@@ -1,9 +1,12 @@
+import { config } from './lib/config.js';
 import cors from 'cors';
 import express from 'express';
 import { join } from 'node:path';
-import { API_ROOT, UPLOADS_DIR } from './db/paths.js';
-import { errorHandler } from './lib/http.js';
-import { currentUser } from './middleware/auth.js';
+import { UPLOADS_DIR } from './db/paths.js';
+import { errorHandler, HttpError } from './lib/http.js';
+import { signUploadsInJson, verifySignedFile } from './lib/upload.js';
+import { requireAuth } from './middleware/auth.js';
+import { authPrivate, authPublic } from './routes/auth.js';
 import { pro } from './routes/pro.js';
 import { care } from './routes/care.js';
 import { ai } from './routes/ai.js';
@@ -17,16 +20,42 @@ import { users } from './routes/users.js';
 
 export function createApp() {
   const app = express();
-  app.use(cors());
-  app.use(express.json({ limit: '1mb' }));
-  app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
-  // Bundled exercise photos (Free Exercise DB, public domain)
-  app.use('/static', express.static(join(API_ROOT, 'static'), { maxAge: '30d' }));
+  app.disable('x-powered-by');
+  // Behind a proxy in production (Render, Fly…), so req.ip is the real client for rate limits.
+  if (config.isProdLike) app.set('trust proxy', 1);
 
-  app.get('/health', (_req, res) => res.json({ ok: true, name: 'StayOn API', aiProvider: process.env.AI_PROVIDER === 'anthropic' && process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'demo' }));
+  // Security headers: this API only serves JSON and files, never pages.
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; frame-ancestors 'none'");
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    if (config.isProdLike) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    next();
+  });
+  // The phone app sends no Origin header; browsers only from the listed web origins.
+  app.use(cors({ origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)) }));
+  app.use(express.json({ limit: '1mb' }));
+
+  // Private files: only with a valid, unexpired signature (the API hands out signed links).
+  app.get('/uploads/:name', (req, res, next) => {
+    if (!verifySignedFile(req.params.name, req.query.e, req.query.s)) return next(new HttpError(404, 'Arquivo não encontrado ou link expirado.'));
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    if (req.params.name.endsWith('.pdf')) res.setHeader('Content-Disposition', 'attachment');
+    res.sendFile(req.params.name, { root: UPLOADS_DIR, dotfiles: 'deny' }, (e) => { if (e) next(new HttpError(404, 'Arquivo não encontrado.')); });
+  });
+  // Bundled public assets (exercise photos from the Free Exercise DB, demo documents).
+  app.use('/static', express.static(join(config.apiRoot, 'static'), { maxAge: '30d' }));
+
+  app.get('/health', (_req, res) => res.json({ ok: true, name: 'StayOn API' }));
+
+  app.use(signUploadsInJson);
+  app.use('/api/v1/auth', authPublic);
 
   const api = express.Router();
-  api.use(currentUser);
+  api.use(requireAuth);
+  api.use(authPrivate);
   api.use('/me', me);
   api.use(users);
   api.use(posts);

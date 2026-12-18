@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXERCISE_LIBRARY, photosFor } from './exercise-library.js';
@@ -38,9 +38,27 @@ export function applySchema(): void {
   for (const [c, def] of [['chest_cm', 'REAL'], ['calf_cm', 'REAL'], ['visceral_fat', 'REAL'], ['bmr_kcal', 'REAL'], ['author_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL']]) if (!mscols.includes(c)) db.exec(`ALTER TABLE measurements ADD COLUMN ${c} ${def}`);
   const ntcols = (db.prepare('PRAGMA table_info(nutrition_targets)').all() as { name: string }[]).map((c) => c.name);
   if (!ntcols.includes('free_meals')) db.exec('ALTER TABLE nutrition_targets ADD COLUMN free_meals INTEGER NOT NULL DEFAULT 1');
+  runMigrations();
   syncLibraryPhotos();
   syncRecipes();
   syncFoods();
+}
+
+/**
+ * Versioned migrations: every file in db/migrations runs once, in name order, inside a transaction,
+ * and is recorded in schema_migrations. schema.sql above is the baseline; new changes go in a new file.
+ */
+export function runMigrations(): void {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime(\'now\')))');
+  const done = new Set((db.prepare('SELECT name FROM schema_migrations').all() as { name: string }[]).map((r) => r.name));
+  const dir = join(here, 'migrations');
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+    if (done.has(file)) continue;
+    db.transaction(() => {
+      db.exec(readFileSync(join(dir, file), 'utf8'));
+      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
+    })();
+  }
 }
 
 /** The StayOn food list lives in code (db/foods.ts); missing entries are added by name. */

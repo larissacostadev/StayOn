@@ -72,12 +72,6 @@ pro.get('/pro/dashboard', (req, res) => {
   res.json({ consultations, caps: proCaps(req.userId), clientList, clients: clients.length, active, trainedToday, plannedToday: Math.max(plannedToday, trainedToday), weekWorkouts, weekPrs, alerts, today: todayActs, invite });
 });
 
-/** Demo helper: lets the app act as the demo professional without login (multi-user is ready on the server). */
-pro.get('/demo/accounts', (_req, res) => {
-  const rows = db.prepare(`SELECT p.user_id AS id, p.display_name AS name, u.role FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.username IN ('biamartins', 'anaprado', 'rafaellima') ORDER BY u.role = 'pro', p.username = 'rafaellima'`).all();
-  res.json(rows);
-});
-
 // ============================================================ prescribing: clients, training and diet
 type Kind = 'training' | 'nutrition';
 export function requirePro(id: number) {

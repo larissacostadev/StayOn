@@ -151,7 +151,7 @@ nutrition.put('/meals/:id/done', (req, res) => {
 });
 
 /** Photo of the plate for a meal finished today; the nutritionist sees it in the follow-up. */
-nutrition.post('/meals/:id/photo', upload.single('photo'), (req, res) => {
+nutrition.post('/meals/:id/photo', upload.single('photo', 'image'), (req, res) => {
   const id = idParam(req);
   ownMeal(id, req.userId);
   if (!req.file) throw new HttpError(400, 'Envie uma foto.');

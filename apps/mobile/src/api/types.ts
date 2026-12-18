@@ -1,6 +1,7 @@
 export type UserCard = { id: number; name: string; username: string; initials: string; avatarUrl: string | null; avatarTone: string; level: string; proTitle: string | null; role: string };
 
 export type Profile = {
+  emailVerified: boolean;
   id: number; email: string; role: 'user' | 'pro'; displayName: string; fullName: string | null; username: string; initials: string; bio: string; city: string;
   avatarUrl: string | null; avatarTone: string; level: string; startLevel: string; focusModality: string | null; modalities: string[]; goals: string[]; trainingDays: number[]; reminderSlot: string | null;
   phone: string | null; birthDate: string | null; sex: string | null; heightCm: number | null; address: Record<string, string>;

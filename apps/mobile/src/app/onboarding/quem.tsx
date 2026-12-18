@@ -2,9 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
-import { setActingUser } from '@/api/client';
-import { fetchDemoAccounts } from '@/api/hooks';
+import { useOnboarding } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Feedback';
 import { Icon, type IconName } from '@/components/Icon';
@@ -40,26 +38,18 @@ function Big({ icon, title, sub, on, onPress }: { icon: IconName; title: string;
 export default function Quem() {
   const { d } = useDraft();
   const toast = useToast();
-  const qc = useQueryClient();
+  const save = useOnboarding();
   const [role, setRole] = useState<'user' | 'pro'>('user');
-  const [busy, setBusy] = useState(false);
-  const next = async () => {
+  const next = () => {
     if (role === 'user') return router.push('/onboarding/modalidades');
-    setBusy(true);
-    try {
-      const pro = (await fetchDemoAccounts()).find((a) => a.role === 'pro');
-      if (!pro) throw new Error('Conta de profissional de demonstração não encontrada. Rode npm run seed.');
-      setActingUser(pro.id);
-      qc.clear();
-      router.push('/pro/profissao');
-    } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(false); }
+    // The account becomes a professional account; the pro steps fill in the rest.
+    save.mutate({ role: 'pro', done: true }, { onSuccess: () => router.push('/pro/profissao'), onError: (e) => toast(e.message, 'error') });
   };
   return (
-    <OB step={1} footer={<Button title="Continuar" full loading={busy} onPress={next} />}>
+    <OB step={1} footer={<Button title="Continuar" full loading={save.isPending} onPress={next} />}>
       <Title sub="Dá para mudar depois nos ajustes.">{`OI${d.displayName ? `, ${d.displayName.trim()}` : ''}.\nCOMO VOCÊ VAI USAR O StayOn?`}</Title>
       <Big icon="flame" title="QUERO TREINAR" sub="Registrar treinos, seguir um plano, acompanhar meu progresso e treinar com a minha turma." on={role === 'user'} onPress={() => setRole('user')} />
       <Big icon="users" title="SOU PROFISSIONAL" sub="Personal, treinador ou nutricionista. Quero montar planos e acompanhar as pessoas que atendo." on={role === 'pro'} onPress={() => setRole('pro')} />
-      {role === 'pro' ? <T v="caption" tone="muted">Na demonstração, o lado profissional abre com a conta de teste da Ana Prado.</T> : null}
     </OB>
   );
 }

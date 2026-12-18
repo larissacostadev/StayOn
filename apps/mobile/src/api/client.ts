@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { getSession, setSession } from './session';
 
 /**
  * Where the API lives. In development the phone talks to the same computer that runs Metro:
@@ -26,32 +27,56 @@ export class ApiError extends Error {
 /** Absolute URL for a file served by the API (avatars, post photos). */
 export const fileUrl = (path?: string | null) => (path ? (path.startsWith('http') ? path : `${API_URL}${path}`) : null);
 
-/**
- * Demo identity switch. The server already supports many users; without login the app acts as the demo
- * client (Bia) and, in the professional flow, as the demo professional (Ana) through the x-user-id header.
- */
-let actingUserId: number | null = null;
-export const setActingUser = (id: number | null) => { actingUserId = id; };
-export const getActingUser = () => actingUserId;
+const DEVICE = String(Constants.deviceName ?? (Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Navegador')).slice(0, 80);
 
-type Opts = { method?: string; json?: unknown; form?: FormData; query?: Record<string, string | number | undefined> };
+type Opts = { method?: string; json?: unknown; form?: FormData; query?: Record<string, string | number | undefined>; auth?: boolean };
+type Tokens = { accessToken: string; refreshToken: string; user: { id: number; role: 'user' | 'pro' } };
 
-export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
+/** Saves the tokens of a sign-in, sign-up or refresh. */
+export const saveTokens = (t: Tokens) => setSession({ accessToken: t.accessToken, refreshToken: t.refreshToken, userId: t.user.id, role: t.user.role });
+
+let refreshing: Promise<boolean> | null = null;
+/** One refresh at a time, even when several requests get 401 together. */
+function refreshSession(): Promise<boolean> {
+  const s = getSession();
+  if (!s) return Promise.resolve(false);
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-device-name': DEVICE }, body: JSON.stringify({ refreshToken: s.refreshToken }) });
+      if (!res.ok) { if (res.status === 401) await setSession(null); return false; }
+      await saveTokens(await res.json());
+      return true;
+    } catch { return false; } finally { refreshing = null; }
+  })();
+  return refreshing;
+}
+
+async function request(path: string, opts: Opts): Promise<Response> {
   const qs = opts.query ? `?${Object.entries(opts.query).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')}` : '';
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (actingUserId) headers['x-user-id'] = String(actingUserId);
+  const headers: Record<string, string> = { Accept: 'application/json', 'x-device-name': DEVICE };
+  const token = opts.auth === false ? null : getSession()?.accessToken;
+  if (token) headers.Authorization = `Bearer ${token}`;
   let body: BodyInit | undefined;
   if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.json); }
   if (opts.form) body = opts.form;
-  let res: Response;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), opts.form ? 120_000 : 30_000);
   try {
-    res = await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body });
+    return await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctrl.signal });
   } catch {
+    if (ctrl.signal.aborted) throw new ApiError(0, 'A API demorou demais para responder. Tente de novo.');
     throw new ApiError(0, `Não consegui falar com a API em ${API_URL}. Confira se ela está rodando no seu Mac (npm run api, na pasta do projeto) e se o celular está no mesmo Wi‑Fi.`);
-  }
+  } finally { clearTimeout(timer); }
+}
+
+export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
+  let res = await request(path, opts);
+  // Access tokens last 15 minutes: renew once and repeat the request.
+  if (res.status === 401 && opts.auth !== false && getSession() && (await refreshSession())) res = await request(path, opts);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: { error?: string; details?: unknown } | null = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) throw new ApiError(res.status, data?.error ?? 'Algo deu errado.', Array.isArray(data?.details) ? data.details : undefined);
   return data as T;
 }

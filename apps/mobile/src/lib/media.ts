@@ -1,4 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { Alert, Linking } from 'react-native';
 
 export type PickedMedia = { uri: string; mimeType?: string | null; fileName?: string | null; type: 'image' | 'video' };
@@ -10,7 +11,20 @@ function denied(what: string) {
   ]);
 }
 
-const toPicked = (a: ImagePicker.ImagePickerAsset): PickedMedia => ({ uri: a.uri, mimeType: a.mimeType, fileName: a.fileName, type: a.type === 'video' ? 'video' : 'image' });
+/**
+ * Photos are re-saved as JPEG before upload: HEIC becomes JPEG, the size is capped and the
+ * metadata (location, camera) is left behind, with the rotation already applied to the pixels.
+ */
+async function toPicked(a: ImagePicker.ImagePickerAsset): Promise<PickedMedia> {
+  if (a.type === 'video') return { uri: a.uri, mimeType: a.mimeType, fileName: a.fileName, type: 'video' };
+  try {
+    const big = Math.max(a.width ?? 0, a.height ?? 0) > 2048;
+    const r = await manipulateAsync(a.uri, big ? [{ resize: (a.width ?? 0) >= (a.height ?? 0) ? { width: 2048 } : { height: 2048 } }] : [], { compress: 0.82, format: SaveFormat.JPEG });
+    return { uri: r.uri, mimeType: 'image/jpeg', fileName: 'foto.jpg', type: 'image' };
+  } catch {
+    return { uri: a.uri, mimeType: a.mimeType, fileName: a.fileName, type: 'image' };
+  }
+}
 
 /** Camera capture (photo or short video). Returns null when cancelled or not allowed. */
 export async function fromCamera(kind: 'images' | 'videos', opts: { square?: boolean } = {}): Promise<PickedMedia | null> {
@@ -29,5 +43,5 @@ export async function fromLibrary(kinds: ImagePicker.MediaType[], opts: { limit?
     mediaTypes: kinds, quality: 0.8, allowsMultipleSelection: multiple, selectionLimit: opts.limit ?? 1,
     allowsEditing: !multiple && !!opts.square, aspect: opts.square ? [1, 1] : undefined,
   });
-  return r.canceled ? [] : r.assets.map(toPicked);
+  return r.canceled ? [] : Promise.all(r.assets.map(toPicked));
 }

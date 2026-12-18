@@ -14,7 +14,8 @@ if (reset) {
 const { db, tx, syncLibraryPhotos } = await import('./index.js');
 const { EXERCISE_LIBRARY } = await import('./exercise-library.js');
 const { MEAL_OPTIONS } = await import('./recipes.js');
-const { hashPassword, today, addDays, weekStart, initialsOf } = await import('../lib/util.js');
+const { today, addDays, weekStart, initialsOf } = await import('../lib/util.js');
+const { hashPasswordSync } = await import('../lib/passwords.js');
 
 const already = db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
 if (already.n > 0 && !reset) {
@@ -32,14 +33,15 @@ const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
 
 tx(() => {
   // ------------------------------------------------------------------ users
-  const insUser = db.prepare('INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)');
+  const insUser = db.prepare("INSERT INTO users (email, password_hash, role, email_verified_at) VALUES (?, ?, ?, datetime('now'))");
+  const seedHash = hashPasswordSync('stayon123'); // same test password for every demo account
   const insProfile = db.prepare(`INSERT INTO profiles (user_id, display_name, full_name, username, initials, bio, city, avatar_tone, level, focus_modality, modalities, goals,
       training_days, reminder_slot, phone, birth_date, sex, height_cm, address, weekly_goal, pro_title, onboarding_done, password_changed_at)
     VALUES (@user_id, @display_name, @full_name, @username, @initials, @bio, @city, @avatar_tone, @level, @focus, @modalities, @goals, @days, @slot, @phone, @birth, @sex, @height, @address, @weekly, @pro_title, @done, @pwd)`);
 
   const people: Record<string, number> = {};
   const mk = (key: string, email: string, role: 'user' | 'pro', p: Partial<Record<string, unknown>> & { display_name: string; username: string }) => {
-    const id = Number(insUser.run(email, hashPassword('stayon123'), role).lastInsertRowid);
+    const id = Number(insUser.run(email, seedHash, role).lastInsertRowid);
     insProfile.run({
       user_id: id, full_name: p.display_name, initials: initialsOf(p.display_name), bio: '', city: 'Porto Alegre, RS', avatar_tone: 'damasco', level: 'Intermediário',
       focus: null, modalities: '[]', goals: '[]', days: '[]', slot: null, phone: null, birth: null, sex: null, height: null, address: '{}', weekly: 5, pro_title: null, done: 1, pwd: null,
@@ -54,7 +56,7 @@ tx(() => {
     focus: 'run', modalities: JSON.stringify(['run', 'gym', 'hyrox']), goals: JSON.stringify(['Melhorar meu pace', 'Completar uma prova', 'Perder gordura']),
     days: JSON.stringify([0, 1, 3, 4, 5]), slot: 'Fim do dia', phone: '(51) 98765-4321', birth: '1996-04-12', sex: 'Feminino', height: 168,
     address: JSON.stringify({ cep: '90040-060', street: 'Av. João Pessoa', number: '420', complement: 'Apto 302', city: 'Porto Alegre, RS' }),
-    done: 0, pwd: addDays(T, -92),
+    done: 1, pwd: addDays(T, -92),
   });
   const camila = mk('camila', 'camila@email.com', 'user', { display_name: 'Camila Rocha', username: 'camirocha', level: 'Avançado', focus: 'run', modalities: JSON.stringify(['run', 'bike']), bio: 'Corredora de rua desde 2019. Rumo à primeira maratona em abril.' });
   const lucas = mk('lucas', 'lucas@email.com', 'user', { display_name: 'Lucas Ferreira', username: 'lucasf', avatar_tone: 'ouro', level: 'Intermediário', focus: 'gym', modalities: JSON.stringify(['gym']), bio: 'Treino de força 4x por semana.' });

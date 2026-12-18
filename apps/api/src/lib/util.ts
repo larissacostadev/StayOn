@@ -1,19 +1,3 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-
-export function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 32).toString('hex');
-  return `scrypt:${salt}:${hash}`;
-}
-
-export function verifyPassword(password: string, stored: string | null | undefined): boolean {
-  if (!stored) return false;
-  const [, salt, hash] = stored.split(':');
-  if (!salt || !hash) return false;
-  const candidate = scryptSync(password, salt, 32);
-  return timingSafeEqual(candidate, Buffer.from(hash, 'hex'));
-}
-
 /** Local date (YYYY-MM-DD) in America/Sao_Paulo, so "today" matches the user. */
 export function today(d = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: process.env.TZ_APP ?? 'America/Sao_Paulo' }).format(d);

@@ -1,11 +1,16 @@
+import { config } from './lib/config.js';
 import { networkInterfaces } from 'node:os';
 import { createApp } from './app.js';
 import { db } from './db/index.js';
+import { pruneEvents } from './lib/rateLimit.js';
+import { pruneSessions } from './services/auth.js';
 
-// Load apps/api/.env if present (Node 22 built-in).
-try { process.loadEnvFile?.(new URL('../.env', import.meta.url).pathname); } catch { /* no .env: fine */ }
+const PORT = config.PORT;
 
-const PORT = Number(process.env.PORT ?? 4000);
+// Housekeeping: expired sessions, codes and throttling counters.
+const prune = () => { try { pruneSessions(); pruneEvents(); } catch (e) { console.error(e); } };
+prune();
+setInterval(prune, 3600_000).unref();
 
 const seeded = (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n > 0;
 if (!seeded) {

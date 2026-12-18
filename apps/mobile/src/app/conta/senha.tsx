@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError } from '@/api/client';
-import { useChangePassword } from '@/api/hooks';
+import { useChangePassword, useMe } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { Field, Switch } from '@/components/Controls';
 import { useToast } from '@/components/Feedback';
@@ -14,9 +14,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const RULES: [string, (s: string) => boolean][] = [
   ['Pelo menos 8 caracteres', (s) => s.length >= 8],
-  ['Uma letra maiúscula', (s) => /[A-Z]/.test(s)],
-  ['Um número', (s) => /\d/.test(s)],
-  ['Um símbolo (!@#…)', (s) => /[^A-Za-z0-9]/.test(s)],
+  ['Pelo menos uma letra', (s) => /\p{L}/u.test(s)],
+  ['Pelo menos um número', (s) => /\d/.test(s)],
+  ['Maiúsculas e um símbolo (!@#…)', (s) => /[A-Z]/.test(s) && /[^A-Za-z0-9]/.test(s)],
 ];
 const STRENGTH = ['Fraca', 'Fraca', 'Razoável', 'Boa', 'Forte'];
 
@@ -24,6 +24,7 @@ export default function AlterarSenha() {
   const t = useTheme();
   const toast = useToast();
   const change = useChangePassword();
+  const me = useMe();
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [conf, setConf] = useState('');
@@ -47,7 +48,7 @@ export default function AlterarSenha() {
     setErrors(e);
     if (Object.keys(e).length) return;
     change.mutate({ current: cur, next, confirm: conf, signOutOthers: others }, {
-      onSuccess: () => { toast('Senha alterada.'); router.back(); },
+      onSuccess: (r) => { toast(r.sessionsClosed ? `Senha alterada. ${r.sessionsClosed} ${r.sessionsClosed === 1 ? 'outro aparelho saiu' : 'outros aparelhos saíram'} da conta.` : 'Senha alterada.'); router.back(); },
       onError: (err) => {
         if (err instanceof ApiError && err.details?.length) setErrors(Object.fromEntries(err.details.map((d) => [d.path ?? '', d.message])));
         else toast(err.message, 'error');
@@ -59,7 +60,7 @@ export default function AlterarSenha() {
       <TopBar title="ALTERAR SENHA" />
       <Note icon="shield">Por segurança, confirme a senha atual antes de criar uma nova.</Note>
       <Field label="Senha atual" value={cur} onChangeText={setCur} secureTextEntry={!show.cur} autoCapitalize="none" textContentType="password" right={eye('cur', 'senha atual')} error={errors.current} />
-      <Pressable style={{ alignSelf: 'flex-end', marginTop: -8 }} onPress={() => toast('A recuperação por e-mail chega junto com o login. Nesta demonstração a senha inicial é stayon123.')}>
+      <Pressable style={{ alignSelf: 'flex-end', marginTop: -8 }} onPress={() => router.push({ pathname: '/onboarding/esqueci', params: { email: me.data?.profile.email ?? '' } })}>
         <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="brasa">Esqueci minha senha atual</T>
       </Pressable>
       <Field label="Nova senha" value={next} onChangeText={setNext} secureTextEntry={!show.next} autoCapitalize="none" textContentType="newPassword" right={eye('next', 'nova senha')} error={errors.next} />

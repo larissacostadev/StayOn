@@ -3,7 +3,10 @@ import { z } from 'zod';
 import { db, parseJson } from '../db/index.js';
 import { HttpError, parse } from '../lib/http.js';
 import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
-import { hashPassword, initialsOf, today, verifyPassword } from '../lib/util.js';
+import { initialsOf, today } from '../lib/util.js';
+import { hashPassword, passwordProblem, verifyPassword } from '../lib/passwords.js';
+import { clientIp } from '../lib/rateLimit.js';
+import { audit, issueCode, revokeAll } from '../services/auth.js';
 import { achievementsOf, dayStreak, levelOf, followCounts, weekStreak, weekSummary } from '../services/stats.js';
 
 export const me = Router();
@@ -11,10 +14,10 @@ export const me = Router();
 type P = Record<string, any>;
 
 export function serializeProfile(userId: number) {
-  const p = db.prepare(`SELECT p.*, u.email, u.role FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?`).get(userId) as P | undefined;
+  const p = db.prepare(`SELECT p.*, u.email, u.role, u.email_verified_at FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?`).get(userId) as P | undefined;
   if (!p) throw new HttpError(404, 'Perfil não encontrado.');
   return {
-    id: userId, email: p.email, role: p.role,
+    id: userId, email: p.email, emailVerified: !!p.email_verified_at, role: p.role,
     displayName: p.display_name, fullName: p.full_name, username: p.username, initials: p.initials, bio: p.bio, city: p.city,
     avatarUrl: p.avatar_url, avatarTone: p.avatar_tone, level: levelOf(userId).label, startLevel: p.level, focusModality: p.focus_modality,
     modalities: parseJson<string[]>(p.modalities, []), goals: parseJson<string[]>(p.goals, []), trainingDays: parseJson<number[]>(p.training_days, []), reminderSlot: p.reminder_slot,
@@ -79,9 +82,14 @@ const personalSchema = z.object({
 me.patch('/personal', (req, res) => {
   const b = parse(personalSchema, req.body);
   if (b.email) {
-    const taken = db.prepare('SELECT 1 FROM users WHERE email = ? AND id != ?').get(b.email, req.userId);
+    const taken = db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?) AND id != ?').get(b.email, req.userId);
     if (taken) throw new HttpError(409, 'Esse e-mail já está em uso.');
-    db.prepare('UPDATE users SET email = ? WHERE id = ?').run(b.email, req.userId);
+    const cur = (db.prepare('SELECT email FROM users WHERE id = ?').get(req.userId) as P).email as string;
+    if (cur.toLowerCase() !== b.email.toLowerCase()) {
+      db.prepare('UPDATE users SET email = ?, email_verified_at = NULL WHERE id = ?').run(b.email.toLowerCase(), req.userId);
+      audit(req.userId, 'email_changed', clientIp(req));
+      issueCode(req.userId, b.email.toLowerCase(), 'verify');
+    }
   }
   update(req.userId, { full_name: b.fullName, phone: b.phone, birth_date: b.birthDate, sex: b.sex, height_cm: b.heightCm, address: b.address && JSON.stringify(b.address) });
   res.json(serializeProfile(req.userId));
@@ -112,7 +120,7 @@ me.patch('/settings', (req, res) => {
   res.json(serializeProfile(req.userId));
 });
 
-me.post('/avatar', upload.single('photo'), (req, res) => {
+me.post('/avatar', upload.single('photo', 'image'), (req, res) => {
   if (!req.file) throw new HttpError(400, 'Envie uma foto.');
   if (!req.file.mimetype.startsWith('image/')) throw new HttpError(415, 'A foto de perfil precisa ser uma imagem.');
   const old = (db.prepare('SELECT avatar_url FROM profiles WHERE user_id = ?').get(req.userId) as P).avatar_url;
@@ -130,24 +138,28 @@ me.delete('/avatar', (req, res) => {
 
 const passwordSchema = z.object({
   current: z.string().min(1, 'Digite a senha atual'),
-  next: z.string().min(8, 'Mínimo de 8 caracteres').regex(/[A-Z]/, 'Inclua uma letra maiúscula').regex(/\d/, 'Inclua um número'),
+  next: z.string(),
   confirm: z.string(),
   signOutOthers: z.boolean().optional(),
 }).refine((v) => v.next === v.confirm, { message: 'As senhas não são iguais', path: ['confirm'] });
 
-me.post('/password', (req, res) => {
+me.post('/password', async (req, res) => {
   const b = parse(passwordSchema, req.body);
-  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.userId) as P;
-  if (!verifyPassword(b.current, row.password_hash)) throw new HttpError(400, 'A senha atual está incorreta.', [{ path: 'current', message: 'Senha atual incorreta' }]);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(b.next), req.userId);
+  const row = db.prepare('SELECT email, password_hash FROM users WHERE id = ?').get(req.userId) as P;
+  if (!(await verifyPassword(b.current, row.password_hash))) throw new HttpError(400, 'A senha atual está incorreta.', [{ path: 'current', message: 'Senha atual incorreta' }]);
+  const problem = passwordProblem(b.next, row.email);
+  if (problem) throw new HttpError(400, problem, [{ path: 'next', message: problem }]);
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(b.next), req.userId);
   db.prepare('UPDATE profiles SET password_changed_at = ? WHERE user_id = ?').run(today(), req.userId);
-  res.json({ ok: true });
+  // Other devices are signed out unless the person chose to keep them.
+  const closed = b.signOutOthers === false ? 0 : revokeAll(req.userId, req.sessionId);
+  audit(req.userId, 'password_changed', clientIp(req), { sessionsClosed: closed });
+  res.json({ ok: true, sessionsClosed: closed });
 });
 
 const onboardingSchema = z.object({
   role: z.enum(['user', 'pro']).default('user'),
   displayName: z.string().trim().min(2).max(40).optional(),
-  email: z.string().email().optional(),
   modalities: z.array(z.string()).min(1).optional(),
   focusModality: z.string().optional(),
   level: z.enum(['Iniciante', 'Intermediário', 'Avançado', 'Performance']).optional(),
@@ -165,7 +177,6 @@ const onboardingSchema = z.object({
 
 me.post('/onboarding', (req, res) => {
   const b = parse(onboardingSchema, req.body);
-  if (b.email) db.prepare('UPDATE users SET email = ? WHERE id = ?').run(b.email, req.userId);
   db.prepare('UPDATE users SET role = ? WHERE id = ?').run(b.role, req.userId);
   update(req.userId, {
     display_name: b.displayName, initials: b.displayName ? initialsOf(b.displayName) : undefined, modalities: b.modalities && JSON.stringify(b.modalities), focus_modality: b.focusModality,
@@ -211,13 +222,4 @@ me.get('/export', (req, res) => {
     posts: all('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at'),
     comments: all('SELECT * FROM comments WHERE user_id = ? ORDER BY created_at'),
   });
-});
-
-/** Demo sign-in check: validates e-mail and password of the demo account (real sessions arrive with auth). */
-me.post('/check-login', (req, res) => {
-  const b = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
-  // Demo login: any seeded account can sign in; the app then acts as that account through x-user-id.
-  const row = db.prepare('SELECT id, role, password_hash FROM users WHERE lower(email) = ?').get(b.email) as P | undefined;
-  if (!row || !verifyPassword(b.password, row.password_hash)) throw new HttpError(400, 'E-mail ou senha incorretos.');
-  res.json({ ok: true, id: row.id, role: row.role });
 });

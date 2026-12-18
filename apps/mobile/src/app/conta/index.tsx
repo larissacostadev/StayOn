@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Alert, Pressable, Share, View } from 'react-native';
 import { api } from '@/api/client';
-import { useMe } from '@/api/hooks';
+import { useLogout, useMe, useSessions } from '@/api/hooks';
 import { Avatar } from '@/components/Avatar';
 import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { Icon } from '@/components/Icon';
@@ -24,6 +24,8 @@ export default function MinhaConta() {
   const t = useTheme();
   const toast = useToast();
   const me = useMe();
+  const sessions = useSessions();
+  const logout = useLogout();
   if (me.isLoading) return <Screen><TopBar title="MINHA CONTA" /><Loading /></Screen>;
   if (me.isError) return <Screen><TopBar title="MINHA CONTA" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const { profile: p, subscription, week } = me.data!;
@@ -35,7 +37,11 @@ export default function MinhaConta() {
       await Share.share({ message: JSON.stringify(data, null, 2), title: 'Meus dados do StayOn' });
     } catch (e) { toast((e as Error).message, 'error'); }
   };
-  const demoOnly = (what: string) => Alert.alert('Modo demonstração', `${what} depende do login, que ainda não está ligado nesta versão. O app usa um usuário de demonstração fixo.`);
+  const signOut = () => Alert.alert('Sair da conta?', 'Você vai precisar do e-mail e da senha para entrar de novo neste aparelho.', [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Sair', style: 'destructive', onPress: () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }) },
+  ]);
+  const devices = sessions.data?.length;
 
   return (
     <Screen>
@@ -55,9 +61,9 @@ export default function MinhaConta() {
         <ListItem icon="edit" title="Dados pessoais" sub="E-mail, telefone, nascimento, endereço" onPress={() => router.push('/conta/dados')} last />
       </Group>
       <Group title="SEGURANÇA">
+        {!p.emailVerified ? <ListItem icon="mail" title="Confirmar e-mail" sub={`${p.email} ainda não foi confirmado`} onPress={() => router.push('/conta/verificar-email')} /> : null}
         <ListItem icon="key" title="Alterar senha" sub={since(p.passwordChangedAt)} onPress={() => router.push('/conta/senha')} />
-        <ListItem icon="shield" title="Entrar com Apple ou Google" sub="Não conectado" onPress={() => demoOnly('Entrar com Apple ou Google')} />
-        <ListItem icon="phone" title="Aparelhos conectados" sub="Este iPhone" onPress={() => demoOnly('A lista de aparelhos')} last />
+        <ListItem icon="phone" title="Aparelhos conectados" sub={devices ? `${devices} ${devices === 1 ? 'aparelho' : 'aparelhos'} com a sua conta aberta` : 'Ver onde a sua conta está aberta'} onPress={() => router.push('/conta/sessoes')} last />
       </Group>
       <Group title="CONFIGURAÇÕES">
         <ListItem icon="moon" title="Aparência" sub={{ light: 'Claro', dark: 'Escuro', auto: 'Automático' }[p.theme]} onPress={() => router.push('/conta/configuracoes')} />
@@ -68,7 +74,7 @@ export default function MinhaConta() {
       <Group title="CONTA">
         <ListItem icon="card" title="Assinatura" sub={subscription.trialEndsAt ? `StayOn Pro · teste grátis até ${brDate(subscription.trialEndsAt)}` : subscription.plan} onPress={() => toast('Pagamentos ainda não estão ligados nesta versão de demonstração.')} />
         <ListItem icon="download" title="Baixar meus dados" sub="Treinos, medidas e perfil em um arquivo" onPress={exportData} />
-        <ListItem icon="logout" title="Sair da conta" danger last right={<View />} onPress={() => demoOnly('Sair da conta')} />
+        <ListItem icon="logout" title={logout.isPending ? 'Saindo…' : 'Sair da conta'} danger last right={<View />} onPress={signOut} />
       </Group>
       <Pressable accessibilityRole="button" onPress={() => router.push('/conta/configuracoes')} style={{ alignSelf: 'center', padding: 8 }}>
         <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="muted">Excluir conta</T>
