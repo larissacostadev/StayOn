@@ -1,31 +1,63 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "StayOn",
+    "slug": "stayon",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "app.stayon.mvp"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFB21F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "app.stayon.mvp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
-      "expo-status-bar",
       "expo-font",
-      "expo-image"
-    ]
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O StayOn usa suas fotos para a foto de perfil e para as publicações dos seus treinos.",
+          "cameraPermission": "O StayOn usa a câmera para você tirar a foto de perfil e fotos dos treinos."
+        }
+      ],
+      "expo-image",
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O StayOn usa a sua localização só durante o treino, para desenhar o percurso e medir distância e pace."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "O StayOn salva o card do seu treino na sua galeria.",
+          "savePhotosPermission": "O StayOn salva o card do seu treino na sua galeria.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
+    ],
+    "scheme": "stayon",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#200D06"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

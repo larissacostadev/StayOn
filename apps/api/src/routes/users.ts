@@ -56,11 +56,15 @@ users.delete('/users/:id/follow', (req, res) => {
 
 /** Activities tab: the person's posts (activity posts first). */
 users.get('/users/:id/posts', (req, res) => {
-  const rows = db.prepare('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at DESC LIMIT 30').all(idParam(req)) as R[];
+  const id = idParam(req);
+  if (!canSee(id, req.userId)) { res.json([]); return; }
+  const rows = db.prepare(`SELECT p.* FROM posts p WHERE p.user_id = ? AND (p.user_id = ? OR p.activity_id IS NULL OR (SELECT visibility FROM activities WHERE id = p.activity_id) = 'followers')
+    ORDER BY p.created_at DESC LIMIT 30`).all(id, req.userId) as R[];
   res.json(rows.map((p) => postDto(p, req.userId)));
 });
 
 users.get('/users/:id/media', (req, res) => {
+  if (!canSee(idParam(req), req.userId)) { res.json([]); return; }
   const rows = db.prepare(`SELECT m.id, m.url, m.type, m.post_id AS postId FROM post_media m JOIN posts p ON p.id = m.post_id WHERE p.user_id = ? ORDER BY p.created_at DESC, m.position`).all(idParam(req));
   res.json(rows);
 });
@@ -84,3 +88,11 @@ users.get('/users/:id/activities', (req, res) => {
   const rows = db.prepare('SELECT * FROM activities WHERE user_id = ? ORDER BY started_at DESC LIMIT 50').all(idParam(req)) as R[];
   res.json(rows.map(activityDto));
 });
+
+/** Profiles set to "só seguidores" only show content to followers (and to the owner). */
+function canSee(ownerId: number, viewerId: number) {
+  if (ownerId === viewerId) return true;
+  const p = db.prepare('SELECT privacy FROM profiles WHERE user_id = ?').get(ownerId) as R | undefined;
+  if (!p || p.privacy !== 'followers') return true;
+  return !!db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?').get(viewerId, ownerId);
+}

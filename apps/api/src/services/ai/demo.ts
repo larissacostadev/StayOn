@@ -31,7 +31,7 @@ export class DemoProvider implements AiProvider {
       if (!f.todaySessions.length) return { provider: this.name, content: 'Hoje não tem sessão no seu plano. Dia de descanso também conta. Se quiser se mexer, uma caminhada leve vai bem.', cards: [] };
       const items = f.todaySessions.map((s: R, i: number) => ({
         icon: s.modality === 'gym' ? 'dumbbell' : s.modality === 'swim' ? 'swim' : s.modality === 'hyrox' ? 'zap' : 'run',
-        title: s.title, subtitle: `${s.est_minutes ? `~${s.est_minutes} min · ` : ''}${i + 1}º`, route: s.workout_id ? `/treino/${s.workout_id}` : '/plano/semana',
+        title: s.title, subtitle: `${s.est_minutes ? `~${s.est_minutes} min · ` : ''}${i + 1}º`, route: s.workout_id ? `/treino/${s.workout_id}` : '/plano-semana',
       }));
       return { provider: this.name, content: `Hoje ${f.coachName ? `a ${coach} passou` : 'seu plano tem'} ${f.todaySessions.length === 1 ? 'uma sessão' : `${f.todaySessions.length} sessões`}${f.todaySessions.length > 1 ? ', nesta ordem' : ''}:`, cards: [{ type: 'links', items }] };
     }
@@ -62,7 +62,7 @@ export class DemoProvider implements AiProvider {
 
     if (has(q, 'comer', 'refeic', 'dieta', 'antes do treino', 'pre-treino', 'pre treino', 'agua')) {
       const next = db.prepare(`SELECT m.name, m.time, m.items FROM meals m WHERE m.user_id = ? AND NOT EXISTS (SELECT 1 FROM meal_logs l WHERE l.meal_id = m.id AND l.date = date('now','localtime')) ORDER BY m.time LIMIT 1`).get(ctx.userId) as R | undefined;
-      return { provider: this.name, content: next ? `Pelo seu plano alimentar, a próxima refeição é ${next.name.toLowerCase()} às ${next.time}: ${next.items}. Eu não monto nem troco dieta; para mudanças, fale com o seu nutricionista.` : 'Você já marcou todas as refeições de hoje. Para mudanças no plano, fale com o seu nutricionista.', cards: [{ type: 'link', label: 'Abrir meu plano alimentar', route: '/dieta' }] };
+      return { provider: this.name, content: next ? `Pelo seu plano alimentar, a próxima refeição é ${next.name.toLowerCase()} às ${next.time}: ${next.items}. Eu não monto nem troco dieta; para mudanças, fale com o seu nutricionista.` : 'Você já marcou todas as refeições de hoje. Para mudanças no plano, fale com o seu nutricionista.', cards: [{ type: 'link', label: 'Abrir meu plano alimentar', route: '/plano?tab=dieta' }] };
     }
 
     return {

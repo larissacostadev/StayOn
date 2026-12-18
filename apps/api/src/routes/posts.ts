@@ -8,17 +8,26 @@ import { commentDto, postDto } from '../services/serialize.js';
 export const posts = Router();
 type R = Record<string, any>;
 
-/** Feed: people you follow + you. `filter=following|mine|run`. */
+/** Feed: people you follow + you. `filter=following|gym|challenges|run`. */
 posts.get('/feed', (req, res) => {
   const filter = String(req.query.filter ?? 'following');
   const limit = Math.min(Number(req.query.limit ?? 20), 50);
   const before = req.query.before ? String(req.query.before) : '9999';
   let rows: R[];
-  if (filter === 'run') {
-    rows = db.prepare(`SELECT p.* FROM posts p JOIN activities a ON a.id = p.activity_id WHERE a.type IN ('run','walk') AND p.created_at < @before
-      AND (p.user_id = @me OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = @me)) ORDER BY p.created_at DESC LIMIT @limit`).all({ me: req.userId, limit, before }) as R[];
+  const types: Record<string, string> = { run: "('run','walk')", gym: "('gym','functional','hyrox')" };
+  if (types[filter]) {
+    rows = db.prepare(`SELECT p.* FROM posts p JOIN activities a ON a.id = p.activity_id WHERE a.type IN ${types[filter]} AND p.created_at < @before
+      AND (p.user_id = @me OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = @me))
+      AND (p.user_id = @me OR p.activity_id IS NULL OR (SELECT visibility FROM activities WHERE id = p.activity_id) = 'followers') ORDER BY p.created_at DESC LIMIT @limit`).all({ me: req.userId, limit, before }) as R[];
+  } else if (filter === 'challenges') {
+    // Achievements and runs that count for a challenge the user joined
+    rows = db.prepare(`SELECT p.* FROM posts p LEFT JOIN activities a ON a.id = p.activity_id WHERE p.created_at < @before
+      AND (p.kind = 'achievement' OR a.type IN (SELECT DISTINCT c.modality FROM challenges c JOIN challenge_participants cp ON cp.challenge_id = c.id WHERE cp.user_id = @me))
+      AND (p.user_id = @me OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = @me))
+      AND (p.user_id = @me OR p.activity_id IS NULL OR (SELECT visibility FROM activities WHERE id = p.activity_id) = 'followers') ORDER BY p.created_at DESC LIMIT @limit`).all({ me: req.userId, limit, before }) as R[];
   } else {
     rows = db.prepare(`SELECT p.* FROM posts p WHERE p.created_at < @before AND (p.user_id = @me OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = @me))
+      AND (p.user_id = @me OR p.activity_id IS NULL OR (SELECT visibility FROM activities WHERE id = p.activity_id) = 'followers')
       ORDER BY p.created_at DESC LIMIT @limit`).all({ me: req.userId, limit, before }) as R[];
   }
   res.json(rows.map((p) => postDto(p, req.userId)));

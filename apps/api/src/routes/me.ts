@@ -22,6 +22,7 @@ export function serializeProfile(userId: number) {
     showLevel: !!p.show_level, showStreak: !!p.show_streak, theme: p.theme, unitsDistance: p.units_distance, unitsWeight: p.units_weight,
     notifications: parseJson<Record<string, boolean>>(p.notifications, {}), privacy: p.privacy, hideRouteEnds: !!p.hide_route_ends,
     weeklyGoal: p.weekly_goal, proTitle: p.pro_title, onboardingDone: !!p.onboarding_done, passwordChangedAt: p.password_changed_at,
+    proProfile: parseJson<Record<string, unknown>>(p.pro_profile, {}),
   };
 }
 
@@ -193,3 +194,28 @@ function update(userId: number, fields: Record<string, unknown>) {
   if (!entries.length) return;
   db.prepare(`UPDATE profiles SET ${entries.map(([k]) => `${k} = ?`).join(', ')} WHERE user_id = ?`).run(...entries.map(([, v]) => v as never), userId);
 }
+
+/** Data portability: everything the user created, as JSON. */
+me.get('/export', (req, res) => {
+  const u = req.userId;
+  const all = (sql: string) => db.prepare(sql).all(u);
+  res.json({
+    exportedAt: new Date().toISOString(),
+    profile: serializeProfile(u),
+    activities: all('SELECT * FROM activities WHERE user_id = ? ORDER BY started_at'),
+    sets: all('SELECT * FROM set_logs WHERE user_id = ? ORDER BY session_date, set_number'),
+    workouts: all('SELECT * FROM workouts WHERE user_id = ?'),
+    measurements: all('SELECT * FROM measurements WHERE user_id = ? ORDER BY date'),
+    meals: all('SELECT * FROM meals WHERE user_id = ?'),
+    posts: all('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at'),
+    comments: all('SELECT * FROM comments WHERE user_id = ? ORDER BY created_at'),
+  });
+});
+
+/** Demo sign-in check: validates e-mail and password of the demo account (real sessions arrive with auth). */
+me.post('/check-login', (req, res) => {
+  const b = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
+  const row = db.prepare('SELECT email, password_hash FROM users WHERE id = ?').get(req.userId) as P;
+  if (row.email.toLowerCase() !== b.email || !verifyPassword(b.password, row.password_hash)) throw new HttpError(400, 'E-mail ou senha incorretos.');
+  res.json({ ok: true });
+});

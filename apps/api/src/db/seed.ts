@@ -67,6 +67,8 @@ tx(() => {
 
   db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(ana, bia, 'training', 'ANA-4821');
   db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(rafael, bia, 'nutrition', 'RAF-1180');
+  // Ana's other clients (professional dashboard)
+  for (const c of [camila, lucas, julia, theo]) db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(ana, c, 'training', 'ANA-4821');
 
   // ------------------------------------------------------------------ exercise library
   const insEx = db.prepare(`INSERT INTO exercises (owner_id, name, muscle_group, category, equipment, description, instructions, difficulty) VALUES (NULL, @name, @muscle_group, @category, @equipment, @description, @instructions, @difficulty)`);
@@ -261,6 +263,23 @@ tx(() => {
   insMsg.run(cRaf, bia, 'Posso trocar a batata-doce por arroz?', null, at(addDays(T, -1), '21:15'));
   const cGrp = conv('Turma da Redenção', [bia, camila, lucas, julia, theo], true);
   insMsg.run(cGrp, camila, 'Sábado 7h no parcão?', null, at(addDays(T, -1), '18:00'));
+
+  // Demo GPS tracks for recent outdoor activities (loops around Porto Alegre parks), so maps have a path.
+  const recent = db.prepare(`SELECT id, distance_m FROM activities WHERE type IN ('run', 'walk', 'bike') AND distance_m > 0 AND started_at >= ?`).all(addDays(T, -45)) as { id: number; distance_m: number }[];
+  const centers: [number, number][] = [[-30.0385, -51.2135], [-30.0560, -51.2350], [-30.0280, -51.1990]];
+  const setRoute = db.prepare('UPDATE activities SET route = ? WHERE id = ?');
+  recent.forEach((a, k) => {
+    const [clat, clng] = centers[k % centers.length];
+    const laps = Math.max(1, Math.round(a.distance_m / 2600));
+    const pts: [number, number][] = [];
+    const n = 90 * laps, ph = rnd() * Math.PI * 2;
+    for (let i = 0; i <= n; i++) {
+      const th = ph + (i / 90) * Math.PI * 2;
+      const r = 1 + 0.18 * Math.sin(3 * th + k) + 0.06 * Math.sin(7 * th);
+      pts.push([+(clat + 0.0042 * r * Math.sin(th)).toFixed(5), +(clng + 0.0055 * r * Math.cos(th) * (1 + 0.04 * (i / n))).toFixed(5)]);
+    }
+    setRoute.run(JSON.stringify(pts), a.id);
+  });
 });
 
 console.log(`Banco criado em ${DB_PATH} com a usuária demo Bia Martins (senha de teste: stayon123).`);

@@ -1,0 +1,256 @@
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { api, filePart } from './client';
+import type {
+  Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
+  ProDashboard, ProProfile, PublicProfile, SetLog, Thread, TodayOn, UserSummary, Workout,
+} from './types';
+
+// ------------------------------------------------------------------ keys
+export const qk = {
+  me: ['me'] as const, feed: (f: string) => ['feed', f] as const, post: (id: number) => ['post', id] as const, comments: (id: number) => ['comments', id] as const,
+  todayOn: ['todayOn'] as const, user: (id: number) => ['user', id] as const, userPosts: (id: number) => ['userPosts', id] as const, userMedia: (id: number) => ['userMedia', id] as const,
+  userSummary: (id: number) => ['userSummary', id] as const, plan: ['plan'] as const, week: (s?: string) => ['week', s ?? 'now'] as const, workout: (id: number) => ['workout', id] as const,
+  session: (id: number) => ['session', id] as const, last: (exId: number) => ['last', exId] as const, exercises: (q: string, g?: string) => ['exercises', q, g ?? ''] as const,
+  exercise: (id: number) => ['exercise', id] as const, activities: (t?: string) => ['activities', t ?? 'all'] as const, activity: (id: number) => ['activity', id] as const,
+  nutrition: ['nutrition'] as const, progress: (p: string) => ['progress', p] as const, measurements: ['measurements'] as const, achievements: ['achievements'] as const,
+  challenges: ['challenges'] as const, conversations: ['conversations'] as const, unread: ['unread'] as const, thread: (id: number) => ['thread', id] as const, ai: ['ai'] as const,
+};
+
+function useInvalidate() {
+  const qc = useQueryClient();
+  return (...keys: QueryKey[]) => Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: k })));
+}
+
+// ------------------------------------------------------------------ me / account
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: () => api<Me>('/me') });
+
+export function useUpdateProfile() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Partial<Pick<Profile, 'displayName' | 'username' | 'bio' | 'city' | 'modalities' | 'showLevel' | 'showStreak'>>) => api<Profile>('/me/profile', { method: 'PATCH', json: b }), onSuccess: () => inv(qk.me, ['feed'], ['user']) });
+}
+export function useUpdatePersonal() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Record<string, unknown>) => api<Profile>('/me/personal', { method: 'PATCH', json: b }), onSuccess: () => inv(qk.me) });
+}
+export function useUpdateSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: Record<string, unknown>) => api<Profile>('/me/settings', { method: 'PATCH', json: b }),
+    onSuccess: (profile) => qc.setQueryData<Me>(qk.me, (old) => (old ? { ...old, profile } : old)),
+  });
+}
+export function useUploadAvatar() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (a: { uri: string; mimeType?: string | null; fileName?: string | null }) => {
+      const form = new FormData();
+      form.append('photo', filePart(a.uri, a.fileName ?? 'avatar.jpg', a.mimeType ?? 'image/jpeg'));
+      return api<Profile>('/me/avatar', { method: 'POST', form });
+    },
+    onSuccess: () => inv(qk.me, ['feed'], ['user'], qk.todayOn),
+  });
+}
+export function useRemoveAvatar() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: () => api<Profile>('/me/avatar', { method: 'DELETE' }), onSuccess: () => inv(qk.me, ['feed'], ['user']) });
+}
+export const useChangePassword = () => useMutation({ mutationFn: (b: { current: string; next: string; confirm: string; signOutOthers?: boolean }) => api<{ ok: true }>('/me/password', { method: 'POST', json: b }) });
+export function useOnboarding() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Record<string, unknown>) => api<Profile>('/me/onboarding', { method: 'POST', json: b }), onSuccess: () => inv(qk.me, qk.plan, qk.nutrition) });
+}
+export const useInvite = (code: string) => useQuery({ queryKey: ['invite', code], queryFn: () => api<{ pro_id: number; name: string; initials: string; tone: string; title: string }>(`/me/invite/${code}`), enabled: code.length >= 6, retry: false });
+export const useUsernameAvailable = (u: string, enabled: boolean) => useQuery({ queryKey: ['username', u], queryFn: () => api<{ available: boolean }>('/me/username-available', { query: { u } }), enabled });
+
+// ------------------------------------------------------------------ feed & posts
+export const useFeed = (filter = 'following') => useQuery({ queryKey: qk.feed(filter), queryFn: () => api<Post[]>('/feed', { query: { filter } }) });
+export const usePost = (id: number) => useQuery({ queryKey: qk.post(id), queryFn: () => api<Post>(`/posts/${id}`) });
+export const useTodayOn = () => useQuery({ queryKey: qk.todayOn, queryFn: () => api<TodayOn[]>('/today-on') });
+
+function postForm(b: { title?: string; body?: string; activityId?: number; media?: { uri: string; mimeType?: string | null; fileName?: string | null }[]; removeMediaIds?: number[] }) {
+  const form = new FormData();
+  if (b.title !== undefined) form.append('title', b.title);
+  if (b.body !== undefined) form.append('body', b.body);
+  if (b.activityId) form.append('activityId', String(b.activityId));
+  if (b.removeMediaIds) form.append('removeMediaIds', JSON.stringify(b.removeMediaIds));
+  (b.media ?? []).forEach((m, i) => form.append('media', filePart(m.uri, m.fileName ?? `foto-${i}.jpg`, m.mimeType ?? 'image/jpeg')));
+  return form;
+}
+export function useCreatePost() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Parameters<typeof postForm>[0]) => api<Post>('/posts', { method: 'POST', form: postForm(b) }), onSuccess: () => inv(['feed'], ['userPosts'], ['userMedia']) });
+}
+export function useEditPost(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Parameters<typeof postForm>[0]) => api<Post>(`/posts/${id}`, { method: 'PATCH', form: postForm(b) }), onSuccess: () => inv(['feed'], qk.post(id), ['userPosts'], ['userMedia']) });
+}
+export function useDeletePost() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/posts/${id}`, { method: 'DELETE' }), onSuccess: () => inv(['feed'], ['userPosts'], ['userMedia']) });
+}
+/** "Tá on" toggle with optimistic update across every feed list. */
+export function useToggleLike() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { id: number; liked: boolean }) => api<Post>(`/posts/${p.id}/like`, { method: p.liked ? 'DELETE' : 'POST' }),
+    onMutate: async (p) => {
+      const patch = (post: Post) => (post.id === p.id ? { ...post, liked: !p.liked, likes: post.likes + (p.liked ? -1 : 1) } : post);
+      qc.setQueriesData<Post[]>({ queryKey: ['feed'] }, (l) => l?.map(patch));
+      qc.setQueriesData<Post[]>({ queryKey: ['userPosts'] }, (l) => l?.map(patch));
+      qc.setQueryData<Post>(qk.post(p.id), (x) => (x ? patch(x) : x));
+    },
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['feed'] }); qc.invalidateQueries({ queryKey: ['userPosts'] }); },
+  });
+}
+export const useComments = (postId: number) => useQuery({ queryKey: qk.comments(postId), queryFn: () => api<Comment[]>(`/posts/${postId}/comments`) });
+export function useAddComment(postId: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (body: string) => api<Comment>(`/posts/${postId}/comments`, { method: 'POST', json: { body } }), onSuccess: () => inv(qk.comments(postId), ['feed'], qk.post(postId)) });
+}
+export function useEditComment(postId: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (c: { id: number; body: string }) => api<Comment>(`/comments/${c.id}`, { method: 'PATCH', json: { body: c.body } }), onSuccess: () => inv(qk.comments(postId)) });
+}
+export function useDeleteComment(postId: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/comments/${id}`, { method: 'DELETE' }), onSuccess: () => inv(qk.comments(postId), ['feed'], qk.post(postId)) });
+}
+
+// ------------------------------------------------------------------ people
+export const useUser = (id: number) => useQuery({ queryKey: qk.user(id), queryFn: () => api<PublicProfile>(`/users/${id}`) });
+export const useUserPosts = (id: number) => useQuery({ queryKey: qk.userPosts(id), queryFn: () => api<Post[]>(`/users/${id}/posts`) });
+export const useUserMedia = (id: number) => useQuery({ queryKey: qk.userMedia(id), queryFn: () => api<{ id: number; url: string; type: string; postId: number }[]>(`/users/${id}/media`) });
+export const useUserSummary = (id: number) => useQuery({ queryKey: qk.userSummary(id), queryFn: () => api<UserSummary>(`/users/${id}/summary`) });
+export function useFollow(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (following: boolean) => api(`/users/${id}/follow`, { method: following ? 'DELETE' : 'POST' }), onSuccess: () => inv(qk.user(id), qk.me, ['feed'], qk.todayOn) });
+}
+
+// ------------------------------------------------------------------ training
+export const usePlan = () => useQuery({ queryKey: qk.plan, queryFn: () => api<Plan>('/plan') });
+export const usePlanWeek = (start?: string) => useQuery({ queryKey: qk.week(start), queryFn: () => api<PlanWeek>('/plan/week', { query: { start } }) });
+export const useWorkout = (id: number) => useQuery({ queryKey: qk.workout(id), queryFn: () => api<Workout>(`/workouts/${id}`), enabled: id > 0 });
+export const useSession = (workoutId: number) => useQuery({ queryKey: qk.session(workoutId), queryFn: () => api<SetLog[]>(`/workouts/${workoutId}/session`), enabled: workoutId > 0 });
+export const useLastSets = (exerciseId: number) => useQuery({ queryKey: qk.last(exerciseId), queryFn: () => api<LastSets>(`/exercises/${exerciseId}/last`), enabled: exerciseId > 0 });
+export function useLogSet(workoutId: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: { workoutItemId: number; setNumber: number; reps?: number | null; loadKg?: number | null; done: boolean }) => api('/sets', { method: 'PUT', json: b }), onSuccess: () => inv(qk.session(workoutId), qk.workout(workoutId), qk.plan) });
+}
+export const useExercises = (q = '', group?: string) => useQuery({ queryKey: qk.exercises(q, group), queryFn: () => api<Exercise[]>('/exercises', { query: { q, group } }) });
+export const useExerciseGroups = () => useQuery({ queryKey: ['exerciseGroups'], queryFn: () => api<string[]>('/exercises/groups') });
+export const useExercise = (id: number) => useQuery({ queryKey: qk.exercise(id), queryFn: () => api<Exercise>(`/exercises/${id}`), enabled: id > 0 });
+export function useSaveExercise() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Partial<Exercise> & { id?: number }) => (b.id ? api<Exercise>(`/exercises/${b.id}`, { method: 'PATCH', json: b }) : api<Exercise>('/exercises', { method: 'POST', json: b })), onSuccess: () => inv(['exercises']) });
+}
+export function useDeleteExercise() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (p: { id: number; force?: boolean }) => api<void>(`/exercises/${p.id}`, { method: 'DELETE', query: { force: p.force ? 1 : undefined } }), onSuccess: () => inv(['exercises'], ['workout'], qk.plan) });
+}
+export function useSaveWorkout() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Record<string, unknown> & { id?: number }) => (b.id ? api<Workout>(`/workouts/${b.id}`, { method: 'PATCH', json: b }) : api<Workout>('/workouts', { method: 'POST', json: b })), onSuccess: (w) => inv(qk.plan, qk.workout(w.id)) });
+}
+export function useDeleteWorkout() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/workouts/${id}`, { method: 'DELETE' }), onSuccess: () => inv(qk.plan) });
+}
+export function useWorkoutItems(workoutId: number) {
+  const qc = useQueryClient();
+  const set = (w: Workout) => { qc.setQueryData(qk.workout(workoutId), w); qc.invalidateQueries({ queryKey: qk.plan }); };
+  return {
+    add: useMutation({ mutationFn: (b: { exerciseId: number; sets?: number; reps?: string; restSeconds?: number; targetLoadKg?: number | null }) => api<Workout>(`/workouts/${workoutId}/items`, { method: 'POST', json: b }), onSuccess: set }),
+    update: useMutation({ mutationFn: (b: { id: number; sets?: number; reps?: string; restSeconds?: number; targetLoadKg?: number | null }) => api<Workout>(`/workout-items/${b.id}`, { method: 'PATCH', json: b }), onSuccess: set }),
+    remove: useMutation({ mutationFn: (id: number) => api<Workout>(`/workout-items/${id}`, { method: 'DELETE' }), onSuccess: set }),
+    reorder: useMutation({ mutationFn: (itemIds: number[]) => api<Workout>(`/workouts/${workoutId}/reorder`, { method: 'POST', json: { itemIds } }), onSuccess: set }),
+  };
+}
+export const useActivities = (type?: string) => useQuery({ queryKey: qk.activities(type), queryFn: () => api<Activity[]>('/activities', { query: { type } }) });
+export const useActivity = (id: number) => useQuery({ queryKey: qk.activity(id), queryFn: () => api<Activity>(`/activities/${id}`), enabled: id > 0 });
+export function useCreateActivity() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Record<string, unknown>) => api<Activity>('/activities', { method: 'POST', json: b }), onSuccess: () => inv(['activities'], ['progress'], qk.me, qk.plan, ['week'], qk.challenges, qk.achievements) });
+}
+export function useUpdateActivity(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Record<string, unknown>) => api<Activity>(`/activities/${id}`, { method: 'PATCH', json: b }), onSuccess: () => inv(qk.activity(id), ['activities']) });
+}
+export function useDeleteActivity() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/activities/${id}`, { method: 'DELETE' }), onSuccess: () => inv(['activities'], ['progress'], qk.me, ['feed']) });
+}
+
+// ------------------------------------------------------------------ nutrition
+export const useNutrition = () => useQuery({ queryKey: qk.nutrition, queryFn: () => api<NutritionDay>('/nutrition/day') });
+export function useToggleMeal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (p: { id: number; done: boolean }) => api(`/meals/${p.id}/done`, { method: 'PUT', json: { done: p.done } }),
+    onMutate: (p) => qc.setQueryData<NutritionDay>(qk.nutrition, (d) => (d ? { ...d, meals: d.meals.map((m) => (m.id === p.id ? { ...m, done: p.done } : m)) } : d)),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.nutrition }),
+  });
+}
+export function useSaveMeal() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Record<string, unknown> & { id?: number }) => (b.id ? api(`/meals/${b.id}`, { method: 'PATCH', json: b }) : api('/meals', { method: 'POST', json: b })), onSuccess: () => inv(qk.nutrition) });
+}
+export function useDeleteMeal() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/meals/${id}`, { method: 'DELETE' }), onSuccess: () => inv(qk.nutrition) });
+}
+export function useWater() {
+  const inv = useInvalidate();
+  return {
+    add: useMutation({ mutationFn: (ml: number) => api('/water', { method: 'POST', json: { ml } }), onSuccess: () => inv(qk.nutrition) }),
+    undo: useMutation({ mutationFn: () => api<void>('/water/last', { method: 'DELETE' }), onSuccess: () => inv(qk.nutrition) }),
+  };
+}
+
+// ------------------------------------------------------------------ progress & gamification
+export const useProgress = (period: 'week' | 'month' | 'year') => useQuery({ queryKey: qk.progress(period), queryFn: () => api<Progress>('/progress', { query: { period } }) });
+export const useMeasurements = () => useQuery({ queryKey: qk.measurements, queryFn: () => api<Measurement[]>('/measurements') });
+export function useSaveMeasurement() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Partial<Measurement> & { id?: number }) => (b.id ? api<Measurement>(`/measurements/${b.id}`, { method: 'PATCH', json: b }) : api<Measurement>('/measurements', { method: 'POST', json: b })), onSuccess: () => inv(qk.measurements, ['progress']) });
+}
+export function useDeleteMeasurement() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/measurements/${id}`, { method: 'DELETE' }), onSuccess: () => inv(qk.measurements, ['progress']) });
+}
+export const useAchievements = () => useQuery({ queryKey: qk.achievements, queryFn: () => api<Achievements>('/achievements') });
+export const useChallenges = () => useQuery({ queryKey: qk.challenges, queryFn: () => api<Challenge[]>('/challenges') });
+export function useJoinChallenge() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (p: { id: number; join: boolean }) => api(`/challenges/${p.id}/join`, { method: p.join ? 'POST' : 'DELETE' }), onSuccess: () => inv(qk.challenges) });
+}
+export const useRanking = (id: number) => useQuery({ queryKey: ['ranking', id], queryFn: () => api<{ position: number; name: string; progressKm: number; me: boolean }[]>(`/challenges/${id}/ranking`), enabled: id > 0 });
+
+// ------------------------------------------------------------------ messages & AI
+export const useConversations = () => useQuery({ queryKey: qk.conversations, queryFn: () => api<Conversation[]>('/conversations') });
+export const useUnread = () => useQuery({ queryKey: qk.unread, queryFn: () => api<{ unread: number }>('/unread-count'), refetchInterval: 30_000 });
+export const useThread = (id: number) => useQuery({ queryKey: qk.thread(id), queryFn: () => api<Thread>(`/conversations/${id}`), enabled: id > 0, refetchInterval: 10_000 });
+export function useSendMessage(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: { body: string; attachment?: Record<string, unknown> }) => api(`/conversations/${id}/messages`, { method: 'POST', json: b }), onSuccess: () => inv(qk.thread(id), qk.conversations) });
+}
+export const useOpenConversation = () => useMutation({ mutationFn: (userId: number) => api<{ id: number }>(`/conversations/with/${userId}`, { method: 'POST' }) });
+export const useAiConversation = () => useQuery({ queryKey: qk.ai, queryFn: () => api<{ id: number; provider: string; messages: AiMessage[] }>('/ai/conversation') });
+export function useAskAi() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (content: string) => api<{ user: AiMessage; assistant: AiMessage }>('/ai/messages', { method: 'POST', json: { content } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.ai }),
+  });
+}
+export function useClearAi() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: () => api<void>('/ai/conversation', { method: 'DELETE' }), onSuccess: () => inv(qk.ai) });
+}
+
+// ------------------------------------------------------------------ professional
+export const useProDashboard = () => useQuery({ queryKey: ['proDashboard'], queryFn: () => api<ProDashboard>('/pro/dashboard') });
+export function useSaveProProfile() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: ProProfile) => api<ProProfile>('/me/pro-profile', { method: 'PATCH', json: b }), onSuccess: () => inv(qk.me) });
+}
+export const fetchDemoAccounts = () => api<{ id: number; name: string; role: 'user' | 'pro' }[]>('/demo/accounts');

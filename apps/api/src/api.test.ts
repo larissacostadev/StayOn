@@ -202,3 +202,40 @@ test('social, mensagens e assistente em modo demonstração', async () => {
   const conv = await api('/ai/conversation');
   assert.equal(conv.data.messages.length, 4);
 });
+
+test('percurso de GPS, privacidade, filtros do feed e exportação', async () => {
+  const route = Array.from({ length: 40 }, (_, i) => [-30.04 + i * 0.0004, -51.21 + Math.sin(i / 5) * 0.001]);
+  const run = await api('/activities', { method: 'POST', json: { type: 'run', title: 'Corrida com GPS', durationS: 1500, distanceM: 5000, route } });
+  assert.equal(run.status, 201);
+  // hide_route_ends is on by default: the first and last 200 m are cut
+  assert.ok(run.data.route.length > 0 && run.data.route.length < route.length);
+  await api('/me/settings', { method: 'PATCH', json: { hideRouteEnds: false } });
+  const full = await api(`/activities/${run.data.id}`);
+  assert.equal(full.data.route.length, route.length);
+
+  const priv = await api('/activities', { method: 'POST', json: { type: 'walk', title: 'Caminhada privada', durationS: 600, distanceM: 1000, visibility: 'private' } });
+  await api('/posts', { method: 'POST', headers: {}, body: (() => { const f = new FormData(); f.append('title', 'Privada'); f.append('activityId', String(priv.data.id)); return f; })() });
+  const camila = (await api('/users?q=cami')).data[0];
+  const asCamila = await api('/feed', { headers: { 'x-user-id': String(camila.id) } });
+  assert.ok(!asCamila.data.some((p: { title: string }) => p.title === 'Privada'));
+
+  for (const f of ['gym', 'challenges', 'run']) assert.equal((await api(`/feed?filter=${f}`)).status, 200);
+  const exp = await api('/me/export');
+  assert.equal(exp.status, 200);
+  assert.ok(Array.isArray(exp.data.activities) && exp.data.profile.username);
+  assert.equal((await api('/me/check-login', { method: 'POST', json: { email: 'bia@email.com', password: 'errada' } })).status, 400);
+});
+
+test('lado profissional: perfil pro e painel', async () => {
+  const accounts = await api('/demo/accounts');
+  const ana = accounts.data.find((a: { role: string }) => a.role === 'pro');
+  const h = { 'x-user-id': String(ana.id) };
+  assert.equal((await api('/pro/dashboard')).status, 403); // the client can't open it
+  const pp = await api('/me/pro-profile', { method: 'PATCH', headers: h, json: { areas: ['personal'], registry: { number: '012345-G', uf: 'RS' }, services: [{ title: 'Consultoria', priceCents: 18000, active: true }] } });
+  assert.equal(pp.status, 200);
+  assert.equal(pp.data.registry.uf, 'RS');
+  const dash = await api('/pro/dashboard', { headers: h });
+  assert.equal(dash.status, 200);
+  assert.ok(dash.data.clients >= 1 && dash.data.invite);
+  assert.ok(Array.isArray(dash.data.alerts) && Array.isArray(dash.data.clientList));
+});

@@ -1,0 +1,154 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
+import { api } from '@/api/client';
+import { qk, useDeleteWorkout, useSaveWorkout, useWorkout } from '@/api/hooks';
+import type { Exercise, Workout } from '@/api/types';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, IconButton } from '@/components/Button';
+import { Chip, Field, Stepper } from '@/components/Controls';
+import { ErrorState, Loading, Sheet, SheetOption, useToast } from '@/components/Feedback';
+import { ExerciseLibrary } from '@/components/ExerciseLibrary';
+import { ExerciseThumb } from '@/components/ExerciseThumb';
+import { Icon } from '@/components/Icon';
+import { Note, Row, Screen, TopBar } from '@/components/Layout';
+import { T } from '@/components/Text';
+import { num } from '@/lib/format';
+import { restLabel } from '@/lib/workout';
+import { brand, fonts } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeProvider';
+
+type Draft = { key: string; itemId?: number; exerciseId: number; name: string; mediaUrl: string | null; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null };
+const MODALITIES = [{ label: 'Musculação', icon: 'dumbbell' }, { label: 'Funcional', icon: 'kettle' }, { label: 'Corrida', icon: 'run' }] as const;
+let seq = 0;
+const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, sets: i.sets, reps: i.reps, restSeconds: i.restSeconds, targetLoadKg: i.targetLoadKg }));
+
+export default function MontarTreino() {
+  const id = Number(useLocalSearchParams<{ id?: string }>().id ?? 0);
+  const w = useWorkout(id);
+  if (id && w.isLoading) return <Screen><TopBar title="EDITAR TREINO" /><Loading /></Screen>;
+  if (id && w.isError) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
+  return <Editor workout={id ? w.data! : null} />;
+}
+
+function Editor({ workout }: { workout: Workout | null }) {
+  const t = useTheme();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const saveW = useSaveWorkout();
+  const delW = useDeleteWorkout();
+  const [name, setName] = useState(workout?.name ?? '');
+  const [modality, setModality] = useState(workout?.modality ?? 'Musculação');
+  const [items, setItems] = useState<Draft[]>(workout ? fromWorkout(workout) : []);
+  const [open, setOpen] = useState<string | null>(null);
+  const [lib, setLib] = useState(false);
+  const [menu, setMenu] = useState<Draft | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (items.length && !open) setOpen(items[0].key); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patch = (key: string, p: Partial<Draft>) => setItems((l) => l.map((d) => (d.key === key ? { ...d, ...p } : d)));
+  const add = (e: Exercise) => {
+    const key = `n${++seq}`;
+    setItems((l) => [...l, { key, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, sets: 3, reps: '10', restSeconds: 60, targetLoadKg: null }]);
+    setOpen(key); setLib(false);
+    toast(`${e.name} adicionado.`);
+  };
+  const move = (key: string, dir: -1 | 1) => setItems((l) => {
+    const i = l.findIndex((d) => d.key === key); const j = i + dir;
+    if (j < 0 || j >= l.length) return l;
+    const c = [...l]; [c[i], c[j]] = [c[j], c[i]]; return c;
+  });
+
+  const save = async () => {
+    if (name.trim().length < 2) return setErr('Dê um nome ao treino.');
+    if (!items.length) return setErr('Adicione pelo menos um exercício.');
+    setErr(null); setSaving(true);
+    try {
+      const body = (d: Draft) => ({ sets: d.sets, reps: d.reps, restSeconds: d.restSeconds, targetLoadKg: d.targetLoadKg });
+      if (!workout) {
+        const created = await saveW.mutateAsync({ name: name.trim(), modality, items: items.map((d) => ({ exerciseId: d.exerciseId, ...body(d) })) });
+        toast('Treino salvo.');
+        router.replace(`/treino/${created.id}`);
+        return;
+      }
+      await saveW.mutateAsync({ id: workout.id, name: name.trim(), modality });
+      const before = fromWorkout(workout);
+      for (const b of before) if (!items.some((d) => d.itemId === b.itemId)) await api(`/workout-items/${b.itemId}`, { method: 'DELETE' });
+      const ids: number[] = [];
+      for (const d of items) {
+        if (d.itemId) {
+          const b = before.find((x) => x.itemId === d.itemId)!;
+          if (b.sets !== d.sets || b.reps !== d.reps || b.restSeconds !== d.restSeconds || b.targetLoadKg !== d.targetLoadKg) await api(`/workout-items/${d.itemId}`, { method: 'PATCH', json: body(d) });
+          ids.push(d.itemId);
+        } else {
+          const w2 = await api<Workout>(`/workouts/${workout.id}/items`, { method: 'POST', json: { exerciseId: d.exerciseId, ...body(d) } });
+          ids.push(w2.items![w2.items!.length - 1].id);
+        }
+      }
+      await api(`/workouts/${workout.id}/reorder`, { method: 'POST', json: { itemIds: ids } });
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.workout(workout.id) }), qc.invalidateQueries({ queryKey: qk.plan })]);
+      toast('Treino atualizado.');
+      router.back();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally { setSaving(false); }
+  };
+  const remove = () => Alert.alert('Excluir treino?', 'O treino sai do seu plano. O histórico de treinos feitos continua salvo.', [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Excluir', style: 'destructive', onPress: () => delW.mutate(workout!.id, { onSuccess: () => { toast('Treino excluído.'); router.replace('/plano'); }, onError: (e) => toast(e.message, 'error') }) },
+  ]);
+
+  return (
+    <Screen bottom={<Button title="Salvar treino" icon="check" full loading={saving} onPress={save} />}>
+      <TopBar title={workout ? 'EDITAR TREINO' : 'NOVO TREINO'} right={workout ? <IconButton name="trash" label="Excluir treino" color={t.brasaText} onPress={remove} /> : undefined} />
+      <Field label="Nome do treino" value={name} onChangeText={setName} placeholder="Treino E · Pernas em casa" />
+      <View style={{ gap: 8 }}>
+        <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="text2">Modalidade</T>
+        <Row gap={8} wrap>
+          {MODALITIES.map((m) => <Chip key={m.label} label={m.label} icon={m.icon} on={modality === m.label} onPress={() => setModality(m.label)} />)}
+        </Row>
+      </View>
+      {items.map((d, i) => {
+        const isOpen = open === d.key;
+        return (
+          <View key={d.key} style={{ gap: 14, padding: isOpen ? 14 : 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: isOpen ? 2 : 1, borderColor: isOpen ? brand.ouroDeep : t.border }}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? null : d.key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <ExerciseThumb url={d.mediaUrl} size={52} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i + 1}. {d.name}</T>
+                <T v="caption" tone="muted">{d.sets} séries · {d.reps} reps · descanso {restLabel(d.restSeconds)}</T>
+              </View>
+              <IconButton name="more" label={`Opções de ${d.name}`} bordered={false} bg="transparent" color={t.muted} onPress={() => setMenu(d)} />
+            </Pressable>
+            {isOpen ? (
+              <>
+                <Row gap={10}>
+                  <Stepper label="SÉRIES" value={String(d.sets)} onMinus={() => patch(d.key, { sets: Math.max(1, d.sets - 1) })} onPlus={() => patch(d.key, { sets: Math.min(12, d.sets + 1) })} />
+                  <Stepper label="REPS" value={d.reps} onMinus={() => { const n = parseInt(d.reps, 10); if (n > 1) patch(d.key, { reps: String(n - 1) }); }} onPlus={() => { const n = parseInt(d.reps, 10) || 0; patch(d.key, { reps: String(Math.min(100, n + 1)) }); }} />
+                </Row>
+                <Row gap={10}>
+                  <Stepper label="DESCANSO" value={restLabel(d.restSeconds)} onMinus={() => patch(d.key, { restSeconds: Math.max(15, d.restSeconds - 15) })} onPlus={() => patch(d.key, { restSeconds: Math.min(300, d.restSeconds + 15) })} />
+                  <Stepper label="CARGA" value={d.targetLoadKg ? `${num(d.targetLoadKg, d.targetLoadKg % 1 ? 1 : 0)} kg` : '—'} onMinus={() => patch(d.key, { targetLoadKg: d.targetLoadKg && d.targetLoadKg > 2.5 ? d.targetLoadKg - 2.5 : null })} onPlus={() => patch(d.key, { targetLoadKg: Math.min(500, (d.targetLoadKg ?? 0) + 2.5) })} />
+                </Row>
+                <T style={{ fontSize: 12 }} tone="muted">Descanso de 15 s a 5 min · carga opcional</T>
+              </>
+            ) : null}
+          </View>
+        );
+      })}
+      <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: 20, borderWidth: 1.5, borderColor: t.borderStrong }}>
+        <Icon name="search" size={20} color={t.text} />
+        <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>Adicionar exercício da biblioteca</T>
+      </Pressable>
+      {err ? <T v="bodyS" tone="brasa">{err}</T> : null}
+      <Note icon="users">Treinos que você monta ficam marcados como “por você”. Se contratar um personal, ele pode revisar.</Note>
+      <ExerciseLibrary visible={lib} onClose={() => setLib(false)} onPick={add} />
+      <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
+        <SheetOption icon="chev-d" title="Mover para cima" onPress={() => { move(menu!.key, -1); setMenu(null); }} />
+        <SheetOption icon="chev-d" title="Mover para baixo" onPress={() => { move(menu!.key, 1); setMenu(null); }} />
+        <SheetOption icon="trash" title="Remover do treino" danger onPress={() => { setItems((l) => l.filter((x) => x.key !== menu!.key)); setMenu(null); }} />
+      </Sheet>
+    </Screen>
+  );
+}

@@ -4,9 +4,29 @@ import { userCard } from './stats.js';
 
 type R = Record<string, any>;
 
+type Pt = [number, number];
+const dist = (a: Pt, b: Pt) => {
+  const R = 6371000, toR = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * toR, dLng = (b[1] - a[1]) * toR;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toR) * Math.cos(b[0] * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+/** Route points; when the owner hides route ends, the first and last 200 m are cut (protects home address). */
+export function routeOf(a: R): Pt[] | null {
+  if (!a.route) return null;
+  let pts: Pt[];
+  try { pts = JSON.parse(a.route); } catch { return null; }
+  const hide = (db.prepare('SELECT hide_route_ends FROM profiles WHERE user_id = ?').get(a.user_id) as R | undefined)?.hide_route_ends;
+  if (!hide || pts.length < 3) return pts;
+  const cut = (list: Pt[]) => { let d = 0, i = 1; for (; i < list.length && d < 200; i++) d += dist(list[i - 1], list[i]); return i - 1; };
+  const s = cut(pts), e = pts.length - cut([...pts].reverse());
+  return e - s >= 2 ? pts.slice(s, e) : [];
+}
+
 export function activityDto(a: R | undefined | null) {
   if (!a) return null;
   return {
+    route: routeOf(a),
     id: a.id, userId: a.user_id, type: a.type, title: a.title, description: a.description, place: a.place, startedAt: a.started_at,
     durationS: a.duration_s, distanceM: a.distance_m, paceSPerKm: paceSecondsPerKm(a.distance_m, a.duration_s),
     speedKmh: a.distance_m && a.duration_s ? Math.round((a.distance_m / 1000) / (a.duration_s / 3600) * 10) / 10 : null,

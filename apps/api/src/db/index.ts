@@ -15,6 +15,11 @@ db.pragma('foreign_keys = ON');
 
 export function applySchema(): void {
   db.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
+  // Lightweight migrations for databases created by older versions
+  const cols = (db.prepare('PRAGMA table_info(activities)').all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('route')) db.exec('ALTER TABLE activities ADD COLUMN route TEXT');
+  const pcols = (db.prepare('PRAGMA table_info(profiles)').all() as { name: string }[]).map((c) => c.name);
+  if (!pcols.includes('pro_profile')) db.exec("ALTER TABLE profiles ADD COLUMN pro_profile TEXT NOT NULL DEFAULT '{}'");
 }
 
 applySchema();

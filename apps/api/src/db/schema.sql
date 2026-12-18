@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS activities (
   visibility         TEXT NOT NULL DEFAULT 'followers' CHECK (visibility IN ('followers', 'coach', 'private')),
   is_pr              INTEGER NOT NULL DEFAULT 0,
   pr_label           TEXT,
+  route              TEXT,                      -- JSON [[lat, lng], …] recorded by the phone GPS
   created_at         TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

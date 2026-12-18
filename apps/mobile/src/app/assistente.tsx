@@ -1,0 +1,178 @@
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAiConversation, useAskAi, useClearAi } from '@/api/hooks';
+import type { AiCard, AiMessage } from '@/api/types';
+import { Button, IconButton } from '@/components/Button';
+import { Chip } from '@/components/Controls';
+import { ErrorState, Loading, Sheet, SheetOption, useToast } from '@/components/Feedback';
+import { Icon, type IconName } from '@/components/Icon';
+import { Delta, GradientBox, Label, Row } from '@/components/Layout';
+import { Ring } from '@/components/Ring';
+import { T } from '@/components/Text';
+import { brand, fonts } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeProvider';
+
+const SUGGESTIONS = ['Como foi a minha semana?', 'Qual é o meu treino de hoje?', 'Quanto falta para o 10 km?', 'O que comer antes do treino?'];
+
+function Cards({ cards }: { cards: AiCard[] }) {
+  const t = useTheme();
+  return (
+    <>
+      {cards.map((c, i) => {
+        if (c.type === 'stats') return (
+          <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+            {c.items.map((s) => (
+              <View key={s.label} style={{ flex: 1, gap: 4, padding: 10, borderRadius: 14, backgroundColor: t.surfaceSunk }}>
+                <Label>{s.label}</Label>
+                <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 23 }} numberOfLines={1} adjustsFontSizeToFit>{s.value}</T>
+                {s.delta ? <Delta text={s.delta} good={!s.delta.startsWith('+') || s.label === 'TREINOS' || s.label === 'MÚSCULO'} /> : null}
+              </View>
+            ))}
+          </View>
+        );
+        if (c.type === 'links') return (
+          <View key={i} style={{ gap: 8 }}>
+            {c.items.map((l) => (
+              <Pressable key={l.title} accessibilityRole="link" onPress={() => router.push(l.route as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: t.surfaceSunk }}>
+                <GradientBox style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name={(l.icon as IconName) ?? 'run'} size={18} /></GradientBox>
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontSize: 14, fontFamily: fonts.bold }}>{l.title}</T>
+                  <T style={{ fontSize: 12 }} tone="muted">{l.subtitle}</T>
+                </View>
+                <Icon name="chev-r" size={18} color={t.text} />
+              </Pressable>
+            ))}
+          </View>
+        );
+        if (c.type === 'actions') return (
+          <Row key={i} gap={8} wrap>
+            {c.items.map((a) => <Button key={a.label} title={a.label} kind={a.kind === 'primary' ? 'primary' : 'ghost'} size="m" onPress={() => (a.route ? router.push(a.route as never) : undefined)} />)}
+          </Row>
+        );
+        return (
+          <Pressable key={i} accessibilityRole="link" onPress={() => router.push(c.route as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <T style={{ fontSize: 13, fontFamily: fonts.bold }} tone="brasa">{c.label}</T>
+            <Icon name="chev-r" size={14} color={t.brasaText} />
+          </Pressable>
+        );
+      })}
+    </>
+  );
+}
+
+function Msg({ m }: { m: AiMessage }) {
+  const t = useTheme();
+  if (m.role === 'user') return (
+    <GradientBox style={{ alignSelf: 'flex-end', maxWidth: 290, paddingHorizontal: 14, paddingVertical: 12, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 6 }}>
+      <T style={{ fontSize: 15, lineHeight: 22, color: '#2E140A' }}>{m.content}</T>
+    </GradientBox>
+  );
+  return (
+    <View style={{ alignSelf: 'flex-start', maxWidth: 320, gap: 10, padding: 14, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomRightRadius: 20, borderBottomLeftRadius: 6 }}>
+      <T style={{ fontSize: 15, lineHeight: 22 }}>{m.content}</T>
+      <Cards cards={m.cards} />
+    </View>
+  );
+}
+
+export default function Assistente() {
+  const t = useTheme();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const q = useAiConversation();
+  const ask = useAskAi();
+  const clear = useClearAi();
+  const [text, setText] = useState('');
+  const [pending, setPending] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ text: string; error: string } | null>(null);
+  const [menu, setMenu] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const demo = q.data?.provider === 'demo';
+  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60); }, [q.data?.messages.length, pending, failed]);
+
+  const send = (content: string) => {
+    const c = content.trim();
+    if (!c || ask.isPending) return;
+    setText(''); setPending(c); setFailed(null);
+    ask.mutate(c, {
+      onSuccess: () => setPending(null),
+      onError: (e) => { setPending(null); setFailed({ text: c, error: e.message }); },
+    });
+  };
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.bg }}>
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 10, gap: 10 }}>
+        <Row gap={10}>
+          <IconButton name="chev-l" label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/inicio'))} />
+          <Ring size={44} frac={0.75} stroke={14} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <T style={{ fontFamily: fonts.bold, fontSize: 17 }}>On</T>
+            <T style={{ fontSize: 13 }} tone="muted">Seu assistente no StayOn</T>
+          </View>
+          <IconButton name="more" label="Opções" bordered={false} bg="transparent" onPress={() => setMenu(true)} />
+        </Row>
+        {demo ? (
+          <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 16, backgroundColor: t.okBg }}>
+            <Icon name="spark" size={20} color={t.okText} />
+            <T style={{ flex: 1, fontSize: 13, lineHeight: 18, color: t.okText }}>
+              <T style={{ fontSize: 13, fontFamily: fonts.bold, color: t.okText }}>Modo demonstração. </T>
+              As respostas vêm de regras simples sobre os seus dados, sem inteligência artificial ligada.
+            </T>
+          </View>
+        ) : null}
+      </View>
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+        {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
+          <>
+            {!q.data!.messages.length && !pending ? (
+              <View style={{ alignItems: 'center', gap: 10, paddingVertical: 30 }}>
+                <Ring size={84} frac={0.75} stroke={12} />
+                <T v="h2" center>OI, EU SOU O ON</T>
+                <T v="bodyS" tone="text2" center style={{ maxWidth: 300 }}>Pergunte sobre seus treinos, sua evolução e a sua rotina. Eu uso os seus dados do StayOn.</T>
+              </View>
+            ) : null}
+            {q.data!.messages.map((m) => <Msg key={m.id} m={m} />)}
+            {pending ? (
+              <>
+                <Msg m={{ id: -1, role: 'user', content: pending, cards: [], provider: 'user', createdAt: '' }} />
+                <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }} accessibilityLiveRegion="polite">
+                  <ActivityIndicator color={brand.ouroDeep} size="small" />
+                  <T v="bodyS" tone="muted">On está pensando…</T>
+                </View>
+              </>
+            ) : null}
+            {failed ? (
+              <View style={{ alignSelf: 'flex-start', maxWidth: 320, gap: 10, padding: 14, borderRadius: 20, backgroundColor: t.dangerBg }}>
+                <T v="bodyS" tone="brasa">Não consegui responder agora: {failed.error}</T>
+                <Button title="Tentar de novo" kind="ghost" size="m" icon="refresh" onPress={() => send(failed.text)} />
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+      <View style={{ paddingTop: 10, paddingBottom: insets.bottom + 12, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border, gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} keyboardShouldPersistTaps="handled">
+          {SUGGESTIONS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
+        </ScrollView>
+        <T style={{ fontSize: 12, textAlign: 'center' }} tone="muted">O On usa seus dados do StayOn. Ele não prescreve treino nem dieta.</T>
+        <Row gap={8} style={{ paddingHorizontal: 16 }}>
+          <TextInput value={text} onChangeText={setText} placeholder="Pergunte ao On" placeholderTextColor={t.faint} accessibilityLabel="Pergunta" onSubmitEditing={() => send(text)} returnKeyType="send" maxLength={1000}
+            style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: t.surface, borderWidth: 1, borderColor: t.borderStrong, paddingHorizontal: 18, fontFamily: fonts.body, fontSize: 15, color: t.text }} />
+          <IconButton name="target" label="Falar por voz" size={50} bordered={false} bg={t.surface2} onPress={() => toast('Entrada por voz ainda não está disponível. Use o teclado ou o ditado do iPhone.')} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim() || ask.isPending} onPress={() => send(text)} style={{ opacity: text.trim() ? 1 : 0.5 }}>
+            <GradientBox style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }}><Icon name="nav" size={22} /></GradientBox>
+          </Pressable>
+        </Row>
+      </View>
+      <Sheet visible={menu} onClose={() => setMenu(false)} title="ON">
+        <SheetOption icon="trash" title="Limpar conversa" danger onPress={() => {
+          setMenu(false);
+          Alert.alert('Limpar conversa?', 'O histórico com o On será apagado.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: () => clear.mutate(undefined, { onSuccess: () => toast('Conversa apagada.') }) }]);
+        }} />
+      </Sheet>
+    </KeyboardAvoidingView>
+  );
+}

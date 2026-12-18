@@ -1,0 +1,94 @@
+export type UserCard = { id: number; name: string; username: string; initials: string; avatarUrl: string | null; avatarTone: string; level: string; proTitle: string | null; role: string };
+
+export type Profile = {
+  id: number; email: string; role: 'user' | 'pro'; displayName: string; fullName: string | null; username: string; initials: string; bio: string; city: string;
+  avatarUrl: string | null; avatarTone: string; level: string; focusModality: string | null; modalities: string[]; goals: string[]; trainingDays: number[]; reminderSlot: string | null;
+  phone: string | null; birthDate: string | null; sex: string | null; heightCm: number | null; address: Record<string, string>;
+  showLevel: boolean; showStreak: boolean; theme: 'light' | 'dark' | 'auto'; unitsDistance: 'km' | 'mi'; unitsWeight: 'kg' | 'lb';
+  notifications: { reminders?: boolean; messages?: boolean; reactions?: boolean; news?: boolean }; privacy: 'public' | 'followers'; hideRouteEnds: boolean;
+  weeklyGoal: number; proTitle: string | null; onboardingDone: boolean; passwordChangedAt: string | null; proProfile: ProProfile;
+};
+
+export type Me = {
+  profile: Profile; counts: { followers: number; following: number; activities: number }; streakDays: number; weekStreak: { current: number; best: number };
+  week: { done: number; goal: number; start: string }; medals: number;
+  coaches: { kind: 'training' | 'nutrition'; id: number; name: string; initials: string; tone: string; avatarUrl: string | null; title: string }[];
+  subscription: { plan: string; status: string; trialEndsAt: string | null };
+};
+
+export type Activity = {
+  id: number; userId: number; type: string; title: string; description: string; place: string; startedAt: string; durationS: number; distanceM: number | null;
+  paceSPerKm: number | null; speedKmh: number | null; calories: number | null; elevationGainM: number | null; elevationMaxM: number | null; avgHr: number | null;
+  setsCount: number | null; volumeKg: number | null; workoutId: number | null; visibility: string; isPr: boolean; prLabel: string | null; route: [number, number][] | null;
+};
+
+export type Post = {
+  id: number; kind: 'activity' | 'text' | 'achievement'; title: string; body: string; createdAt: string; updatedAt: string | null; author: UserCard; mine: boolean;
+  activity: Activity | null; media: { id: number; url: string; type: string }[]; likes: number; liked: boolean; comments: number; achievement: { code: string; title: string; icon: string } | null;
+};
+
+export type Comment = { id: number; postId: number; body: string; createdAt: string; edited: boolean; mine: boolean; author: UserCard };
+
+export type Exercise = { id: number; name: string; muscleGroup: string; category: string; equipment: string; description: string; instructions: string; mediaUrl: string | null; difficulty: string; mine: boolean; isLibrary: boolean };
+
+export type WorkoutItem = { id: number; exerciseId: number; name: string; muscleGroup: string; equipment: string; mediaUrl: string | null; instructions: string; position: number; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null; notes: string };
+
+export type Workout = {
+  id: number; letter: string | null; name: string; modality: string; weekday: number | null; estMinutes: number | null; notes: string; position: number; author: UserCard | null; byMe: boolean;
+  exerciseCount: number; lastDoneAt: string | null; exercisesDoneToday: number; items?: WorkoutItem[]; doneThisWeek?: boolean; isToday?: boolean;
+};
+
+export type Plan = { coach: UserCard | null; weekNumber: number | null; totalWeeks: number; workouts: Workout[]; todayWeekday: number };
+
+export type PlanSession = { id: number; modality: string; title: string; workoutId: number | null; blocks: { tag: string; title: string; detail: string; tone: string }[]; notes: string; estMinutes: number | null; done: boolean; status: 'done' | 'today' | 'missed' | 'next' };
+export type PlanWeek = { start: string; days: { date: string; weekday: number; isToday: boolean; sessions: PlanSession[] }[]; coach: UserCard | null };
+
+export type SetLog = { workoutItemId: number; setNumber: number; reps: number | null; loadKg: number | null; done: number };
+export type LastSets = { date: string | null; sets: { setNumber: number; reps: number | null; loadKg: number | null }[]; previousWeekMaxKg?: number | null };
+
+export type NutritionDay = {
+  date: string; coach: UserCard | null; note: string; target: { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number } | null;
+  eaten: { kcal: number; proteinG: number; carbsG: number; fatG: number }; waterMl: number; nextMealId: number | null;
+  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean }[];
+};
+
+export type Measurement = { id: number; date: string; source: string; weightKg: number | null; bodyFatPct: number | null; muscleKg: number | null; fatKg: number | null; waterPct: number | null; waistCm: number | null; hipCm: number | null; armCm: number | null; thighCm: number | null };
+
+export type Records = { k1: { time: number; date: string } | null; k5: { time: number; date: string; id: number } | null; k10: { time: number; date: string } | null; half: { time: number; date: string } | null; longest: { m: number; date: string } | null };
+
+export type Progress = {
+  period: 'week' | 'month' | 'year'; from: string; to: string; total: number; delta: number; activeSeconds: number; streakDays: number; week: { done: number; goal: number };
+  byType: { type: string; n: number }[]; buckets: { label: string; count: number; current: boolean }[]; measurements: Measurement[];
+  pace: { series: { date: string; paceSPerKm: number | null }[]; avgNow: number | null; avgPrev: number | null }; records: Records; lastPr: { activityId: number; date: string; label: string } | null; level: string;
+};
+
+export type Achievement = { code: string; title: string; icon: string; kind: 'medal' | 'badge'; earned: number; earned_at: string | null };
+export type Achievements = { level: string; levelIndex: number; levels: string[]; points: number; nextLevelAt: number; all: Achievement[] };
+export type Challenge = { id: number; title: string; description: string; modality: string; goalKm: number; maxSessions: number | null; endsAt: string; physicalMedal: boolean; joined: boolean; progressKm: number; participants: number };
+
+export type PublicProfile = UserCard & { bio: string; city: string; modalities: string[]; counts: { followers: number; following: number; activities: number }; isFollowing: boolean; isMe: boolean; mutual: UserCard[]; mutualCount: number; private: boolean };
+export type UserSummary = { weekStart: string; weekEnd: string; week: { type: string; n: number; dist: number; dur: number; kcal: number; gain: number }[]; year: { type: string; n: number; dist: number; dur: number }[]; weekStreak: { current: number; best: number }; trophies: Achievement[]; records: Records };
+
+export type Conversation = { id: number; isGroup: boolean; title: string; subtitle: string; isPro: boolean; other: UserCard | null; memberCount: number; unread: number; last: { body: string; mine: boolean; senderName?: string; createdAt: string } | null };
+export type Message = { id: number; body: string; createdAt: string; mine: boolean; sender: UserCard; attachment: { type: 'workout' | 'link'; title: string; subtitle?: string; activityId?: number; workoutId?: number } | null };
+export type Thread = { id: number; isGroup: boolean; title: string; others: UserCard[]; messages: Message[] };
+
+export type AiCard =
+  | { type: 'stats'; items: { label: string; value: string; delta?: string }[] }
+  | { type: 'links'; items: { icon: string; title: string; subtitle: string; route: string }[] }
+  | { type: 'actions'; items: { label: string; route?: string; kind: 'primary' | 'ghost' }[] }
+  | { type: 'link'; label: string; route: string };
+export type AiMessage = { id: number; role: 'user' | 'assistant'; content: string; cards: AiCard[]; provider: string; createdAt: string };
+
+export type TodayOn = UserCard & { weekFrac: number; onToday: boolean };
+
+export type ProService = { title: string; detail: string; priceCents: number; active: boolean; icons: string[] };
+export type ProProfile = {
+  areas?: string[]; registry?: { number?: string; uf?: string; fullName?: string; documentSent?: boolean }; specialties?: string[]; format?: 'online' | 'presencial' | 'ambos';
+  city?: string; place?: string; slots?: number; years?: number; about?: string; services?: ProService[]; plan?: 'start' | 'pro' | 'equipe';
+};
+export type ProAlert = { client: UserCard; kind: 'stopped' | 'message' | 'record'; text: string; action: string; conversationId?: number; activityId?: number; postId?: number; liked?: boolean };
+export type ProDashboard = {
+  clientList: (UserCard & { lastActivity: string | null })[]; clients: number; active: number; trainedToday: number; plannedToday: number; weekWorkouts: number; weekPrs: number; alerts: ProAlert[];
+  today: { id: number; type: string; title: string; who: string; time: string; durationS: number; distanceM: number | null; setsCount: number | null }[]; invite: string | null;
+};
