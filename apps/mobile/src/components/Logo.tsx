@@ -13,7 +13,7 @@ export function Logo({ height = 30, color, track }: { height?: number; color?: s
   return (
     <View accessible accessibilityRole="image" accessibilityLabel="StayOn" style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       <T style={style}>Stay</T>
-      <View style={{ marginHorizontal: 1, marginBottom: height * 0.14 }}><Ring size={o} frac={0.75} stroke={17} track={track} /></View>
+      <View style={{ marginHorizontal: 1, marginBottom: height * 0.16 }}><Ring size={o} frac={0.75} stroke={17} track={track} /></View>
       <T style={style}>n</T>
     </View>
   );
