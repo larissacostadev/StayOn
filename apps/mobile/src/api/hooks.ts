@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { api, filePart } from './client';
 import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
-  MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
+  CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -249,6 +249,21 @@ export function useClearAi() {
 }
 
 // ------------------------------------------------------------------ professional
+export const useProClients = () => useQuery({ queryKey: ['proClients'], queryFn: () => api<ProClient[]>('/pro/clients') });
+export const useProClient = (id: number) => useQuery({ queryKey: ['proClient', id], queryFn: () => api<ProClientDetail>(`/pro/clients/${id}`), enabled: id > 0 });
+export function useAddCoachKind(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (kind: CoachKind) => api<ProClientDetail>(`/pro/clients/${id}/kinds`, { method: 'POST', json: { kind } }), onSuccess: () => inv(['proClient', id], ['proClients']) });
+}
+export function useSaveDiet(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: { targets: DietTargets; meals: { id?: number; time: string; name: string; foods: MealFood[] }[] }) => api<ProClientDetail>(`/pro/clients/${id}/diet`, { method: 'PUT', json: b }), onSuccess: () => inv(['proClient', id], ['proClients'], qk.nutrition) });
+}
+export const useFoods = (q: string) => useQuery({ queryKey: ['foods', q], queryFn: () => api<Food[]>(`/foods?q=${encodeURIComponent(q)}`) });
+export function useCreateFood() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Omit<Food, 'id' | 'mine'>) => api<Food>('/foods', { method: 'POST', json: b }), onSuccess: () => inv(['foods']) });
+}
 export const useProDashboard = () => useQuery({ queryKey: ['proDashboard'], queryFn: () => api<ProDashboard>('/pro/dashboard') });
 export function useSaveProProfile() {
   const inv = useInvalidate();

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
+import { HAS_STREET_MAP, StreetMap } from './StreetMap';
 
 /** Bar chart with values on top (design: "barras com valor em cima"). */
 export function Bars({ values, labels, height = 120, highlight, label }: { values: number[]; labels: string[]; height?: number; highlight?: number[]; label: string }) {
@@ -103,6 +104,10 @@ export function Spark({ values, color, width = 60, height = 24 }: { values: numb
 export function RouteMap({ height = 170, points, dark, radius = 18, label = 'Mapa do percurso' }: { height?: number; points?: { lat: number; lng: number }[]; dark?: boolean; radius?: number; label?: string }) {
   const t = useTheme();
   const [w, setW] = useState(0);
+  // On the phone a route with GPS points is shown on a real street map.
+  if (HAS_STREET_MAP && points && points.length > 1) {
+    return <View style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: '#1f1a24' }} accessible accessibilityLabel={label}><StreetMap points={points} height={height} /></View>;
+  }
   const isDark = dark ?? t.mode === 'dark';
   const bg = isDark ? '#24131D' : '#F8ECEE', st = isDark ? '#3A2132' : '#EED9E0', park = isDark ? '#2E1A28' : '#EFE3EC';
   let path = '';

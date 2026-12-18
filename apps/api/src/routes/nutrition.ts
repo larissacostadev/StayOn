@@ -34,7 +34,9 @@ function optionDto(o: R) {
 function optionsOf(m: R) {
   const rows = db.prepare('SELECT * FROM meal_options WHERE meal_id = ? ORDER BY position, id').all(m.id) as R[];
   if (rows.length) return rows.map(optionDto);
-  return [{ id: null, title: m.items, isDefault: true, recipeId: null, minutes: null, difficulty: null, items: m.items, ingredients: [] as Ingredient[], steps: [] as string[], kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g }];
+  const foods = parseJson<{ name: string; measure: string; grams: string; qty: number; kcal: number; proteinG: number; carbsG: number; fatG: number }[]>(m.foods, []);
+  const ingredients: Ingredient[] = foods.map((f) => ({ name: f.name, measure: f.qty === 1 ? f.measure : `${String(f.qty).replace('.', ',')} × ${f.measure}`, grams: f.grams, kcal: Math.round(f.kcal * f.qty), proteinG: Math.round(f.proteinG * f.qty * 10) / 10, carbsG: Math.round(f.carbsG * f.qty * 10) / 10, fatG: Math.round(f.fatG * f.qty * 10) / 10 }));
+  return [{ id: null, title: m.items, isDefault: true, recipeId: null, minutes: null, difficulty: null, items: m.items, ingredients, steps: [] as string[], kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g }];
 }
 
 /** Per-person extras on a recipe: in the plan (and by whom), and marked with the heart. */

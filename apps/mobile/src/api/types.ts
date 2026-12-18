@@ -92,7 +92,9 @@ export type ProProfile = {
   city?: string; place?: string; slots?: number; years?: number; about?: string; services?: ProService[]; plan?: 'start' | 'pro' | 'equipe';
 };
 export type ProAlert = { client: UserCard; kind: 'stopped' | 'message' | 'record'; text: string; action: string; conversationId?: number; activityId?: number; postId?: number; liked?: boolean };
+export type ProCaps = { training: boolean; nutrition: boolean };
 export type ProDashboard = {
+  caps: ProCaps;
   clientList: (UserCard & { lastActivity: string | null })[]; clients: number; active: number; trainedToday: number; plannedToday: number; weekWorkouts: number; weekPrs: number; alerts: ProAlert[];
   today: { id: number; type: string; title: string; who: string; time: string; durationS: number; distanceM: number | null; setsCount: number | null }[]; invite: string | null;
 };
@@ -105,3 +107,16 @@ export type Recipe = Macros & { id: number; name: string; category: string; minu
 export type RecipeSuggestion = { recipe: Recipe; meal: string; coach: UserCard; swapFor: string | null } | null;
 export type MealOption = Macros & { id: number | null; title: string; isDefault: boolean; recipeId: number | null; minutes: number | null; difficulty: string | null; items: string; ingredients: Ingredient[]; steps: string[] };
 export type MealOptions = { meal: Macros & { id: number; time: string; name: string }; coach: UserCard | null; options: MealOption[]; done: boolean; chosenOptionId: number | null };
+
+// ------------------------------------------------------------------ professional: prescribing
+export type CoachKind = 'training' | 'nutrition';
+export type ProClient = UserCard & { kinds: CoachKind[]; lastActivity: string | null; workouts: number; meals: number };
+export type Food = { id: number; name: string; measure: string; grams: string; kcal: number; proteinG: number; carbsG: number; fatG: number; mine: boolean };
+/** A food in a prescribed meal: values per portion, times qty portions. */
+export type MealFood = { foodId: number | null; name: string; measure: string; grams: string; qty: number; kcal: number; proteinG: number; carbsG: number; fatG: number };
+export type DietTargets = { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number; note: string };
+export type ProClientDetail = {
+  client: UserCard; kinds: CoachKind[]; caps: ProCaps; lastActivity: string | null;
+  workouts: { id: number; letter: string | null; name: string; modality: string; weekday: number | null; byMe: boolean; authorName: string | null; exerciseCount: number; setCount: number; lastDoneAt: string | null }[];
+  diet: { targets: DietTargets | null; authorName: string | null; byMe: boolean; meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byClient: boolean; foods: MealFood[]; optionsCount: number }[] };
+};

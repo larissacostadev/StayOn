@@ -215,7 +215,22 @@ CREATE TABLE IF NOT EXISTS meals (
   protein_g INTEGER NOT NULL DEFAULT 0,
   carbs_g   INTEGER NOT NULL DEFAULT 0,
   fat_g     INTEGER NOT NULL DEFAULT 0,
+  foods     TEXT,                       -- JSON [{foodId, name, measure, grams, qty, kcal, proteinG, carbsG, fatG}] set by the nutritionist
   position  INTEGER NOT NULL DEFAULT 0
+);
+
+-- Food list for diets. owner_id NULL = StayOn list; otherwise registered by a professional. Values are per portion (measure / grams).
+CREATE TABLE IF NOT EXISTS foods (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id   INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  measure    TEXT NOT NULL,
+  grams      TEXT NOT NULL DEFAULT '',
+  kcal       REAL NOT NULL,
+  protein_g  REAL NOT NULL DEFAULT 0,
+  carbs_g    REAL NOT NULL DEFAULT 0,
+  fat_g      REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS meal_logs (

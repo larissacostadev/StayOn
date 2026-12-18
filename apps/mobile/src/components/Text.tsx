@@ -81,6 +81,13 @@ export function T({ v = 'body', color, tone = 'text', center, size, style, ...re
   const nested = useContext(InText);
   const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: '#FFF4F0' }[tone];
   let flat = StyleSheet.flatten([V[v], { color: c }, center && { textAlign: 'center' as const }, size ? { fontSize: size, lineHeight: Math.round(size * (v === 'body' || v === 'bodyS' || v === 'caption' ? 1.45 : 1.05)) } : null, style]) as TextStyle;
+  // A custom fontSize without its own lineHeight kept the variant's (24 for body): on iOS the extra space goes
+  // above the glyphs, so small labels in chips and day dots sat low. Scale the line height with the size.
+  const own = StyleSheet.flatten(style) as TextStyle | undefined;
+  if (own?.fontSize && own.lineHeight == null && !size && !nested) {
+    const base = V[v] as TextStyle;
+    flat = { ...flat, lineHeight: Math.round(own.fontSize * ((base.lineHeight ?? 24) / (base.fontSize ?? 16))) };
+  }
   let children = rest.children;
   // "SUGESTÃO DO {name}" arrives as several strings: read it as one line.
   if (Array.isArray(children) && children.length > 1 && children.every((c) => typeof c === 'string' || typeof c === 'number')) children = children.join('');

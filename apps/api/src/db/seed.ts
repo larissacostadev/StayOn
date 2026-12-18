@@ -60,7 +60,7 @@ tx(() => {
   const lucas = mk('lucas', 'lucas@email.com', 'user', { display_name: 'Lucas Ferreira', username: 'lucasf', avatar_tone: 'ouro', level: 'Intermediário', focus: 'gym', modalities: JSON.stringify(['gym']), bio: 'Treino de força 4x por semana.' });
   const julia = mk('julia', 'julia@email.com', 'user', { display_name: 'Júlia Martins', username: 'juliam', avatar_tone: 'brasa', level: 'Iniciante', focus: 'walk', modalities: JSON.stringify(['walk', 'yoga']), bio: 'Um dia de cada vez.' });
   const theo = mk('theo', 'theo@email.com', 'user', { display_name: 'Theo Souza', username: 'theos', level: 'Iniciante', focus: 'bike', modalities: JSON.stringify(['bike']), bio: 'Pedal no fim de semana.' });
-  const ana = mk('ana', 'ana@email.com', 'pro', { display_name: 'Ana Prado', full_name: 'Ana Paula Prado', username: 'anaprado', avatar_tone: 'ouro', level: 'Avançado', pro_title: 'Personal trainer', bio: 'Personal e treinadora de corrida há 8 anos.' });
+  const ana = mk('ana', 'ana@email.com', 'pro', { display_name: 'Ana Prado', full_name: 'Ana Paula Prado', username: 'anaprado', avatar_tone: 'ouro', level: 'Avançado', pro_title: 'Personal e nutricionista', bio: 'Personal, treinadora de corrida e nutricionista há 8 anos.' });
   const rafael = mk('rafael', 'rafael@email.com', 'pro', { display_name: 'Rafael Lima', username: 'rafaellima', avatar_tone: 'brasa', level: 'Intermediário', pro_title: 'Nutricionista', bio: 'Nutrição esportiva.' });
 
   const follow = db.prepare('INSERT INTO follows (follower_id, following_id) VALUES (?, ?)');
@@ -70,6 +70,10 @@ tx(() => {
   db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(rafael, bia, 'nutrition', 'RAF-1180');
   // Ana's other clients (professional dashboard)
   for (const c of [camila, lucas, julia, theo]) db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(ana, c, 'training', 'ANA-4821');
+  // Ana is personal and nutritionist (she prescribes diet for Camila); Rafael is only a nutritionist.
+  db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(ana, camila, 'nutrition', 'ANA-4821');
+  db.prepare('UPDATE profiles SET pro_profile = ? WHERE user_id = ?').run(JSON.stringify({ areas: ['personal', 'endurance', 'nutri'] }), ana);
+  db.prepare('UPDATE profiles SET pro_profile = ? WHERE user_id = ?').run(JSON.stringify({ areas: ['nutri'] }), rafael);
 
   // ------------------------------------------------------------------ exercise library
   const insEx = db.prepare(`INSERT INTO exercises (owner_id, name, muscle_group, category, equipment, description, instructions, difficulty) VALUES (NULL, @name, @muscle_group, @category, @equipment, @description, @instructions, @difficulty)`);

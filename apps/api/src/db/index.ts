@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXERCISE_LIBRARY, photosFor } from './exercise-library.js';
 import { DB_PATH } from './paths.js';
+import { FOOD_LIBRARY } from './foods.js';
 import { RECIPES } from './recipes.js';
 
 export { API_ROOT, DATA_DIR, DB_PATH, UPLOADS_DIR } from './paths.js';
@@ -26,10 +27,20 @@ export function applySchema(): void {
   const ecols = (db.prepare('PRAGMA table_info(exercises)').all() as { name: string }[]).map((c) => c.name);
   if (!ecols.includes('media_url_2')) db.exec('ALTER TABLE exercises ADD COLUMN media_url_2 TEXT');
   const mlcols = (db.prepare('PRAGMA table_info(meal_logs)').all() as { name: string }[]).map((c) => c.name);
+  const mcols = (db.prepare('PRAGMA table_info(meals)').all() as { name: string }[]).map((c) => c.name);
+  if (!mcols.includes('foods')) db.exec('ALTER TABLE meals ADD COLUMN foods TEXT');
   if (!mlcols.includes('option_id')) db.exec('ALTER TABLE meal_logs ADD COLUMN option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL');
   if (!mlcols.includes('photo_url')) db.exec('ALTER TABLE meal_logs ADD COLUMN photo_url TEXT');
   syncLibraryPhotos();
   syncRecipes();
+  syncFoods();
+}
+
+/** The StayOn food list lives in code (db/foods.ts); missing entries are added by name. */
+export function syncFoods(): void {
+  const has = db.prepare('SELECT 1 FROM foods WHERE owner_id IS NULL AND name = ?');
+  const ins = db.prepare('INSERT INTO foods (owner_id, name, measure, grams, kcal, protein_g, carbs_g, fat_g) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?)');
+  for (const f of FOOD_LIBRARY) if (!has.get(f.name)) ins.run(f.name, f.measure, f.grams, f.kcal, f.proteinG, f.carbsG, f.fatG);
 }
 
 /** Library recipes are kept in code (db/recipes.ts) and upserted by slug. */

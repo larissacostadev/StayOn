@@ -24,14 +24,17 @@ let seq = 0;
 const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, mediaFrames: i.mediaFrames, sets: i.sets, reps: i.reps, restSeconds: i.restSeconds, targetLoadKg: i.targetLoadKg }));
 
 export default function MontarTreino() {
-  const id = Number(useLocalSearchParams<{ id?: string }>().id ?? 0);
+  const p = useLocalSearchParams<{ id?: string; clientId?: string }>();
+  const id = Number(p.id ?? 0);
+  const clientId = Number(p.clientId ?? 0);
   const w = useWorkout(id);
   if (id && w.isLoading) return <Screen><TopBar title="EDITAR TREINO" /><Loading /></Screen>;
   if (id && w.isError) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
-  return <Editor workout={id ? w.data! : null} />;
+  return <Editor workout={id ? w.data! : null} clientId={clientId} />;
 }
 
-function Editor({ workout }: { workout: Workout | null }) {
+/** Builds a workout for yourself, or, with clientId, a professional prescribes it for a client. */
+function Editor({ workout, clientId }: { workout: Workout | null; clientId: number }) {
   const t = useTheme();
   const toast = useToast();
   const qc = useQueryClient();
@@ -39,6 +42,8 @@ function Editor({ workout }: { workout: Workout | null }) {
   const delW = useDeleteWorkout();
   const [name, setName] = useState(workout?.name ?? '');
   const [modality, setModality] = useState(workout?.modality ?? 'Musculação');
+  const [letter, setLetter] = useState(workout?.letter ?? '');
+  const [weekday, setWeekday] = useState<number | null>(workout?.weekday ?? null);
   const [items, setItems] = useState<Draft[]>(workout ? fromWorkout(workout) : []);
   const [open, setOpen] = useState<string | null>(null);
   const [lib, setLib] = useState(false);
@@ -67,12 +72,18 @@ function Editor({ workout }: { workout: Workout | null }) {
     try {
       const body = (d: Draft) => ({ sets: d.sets, reps: d.reps, restSeconds: d.restSeconds, targetLoadKg: d.targetLoadKg });
       if (!workout) {
-        const created = await saveW.mutateAsync({ name: name.trim(), modality, items: items.map((d) => ({ exerciseId: d.exerciseId, ...body(d) })) });
+        const created = await saveW.mutateAsync({ name: name.trim(), modality, clientId: clientId || undefined, letter: letter || null, weekday, items: items.map((d) => ({ exerciseId: d.exerciseId, ...body(d) })) });
+        if (clientId) {
+          await Promise.all([qc.invalidateQueries({ queryKey: ['proClient', clientId] }), qc.invalidateQueries({ queryKey: ['proClients'] })]);
+          toast('Treino receitado. Já aparece no plano do cliente.');
+          router.back();
+          return;
+        }
         toast('Treino salvo.');
         router.replace(`/treino/${created.id}`);
         return;
       }
-      await saveW.mutateAsync({ id: workout.id, name: name.trim(), modality });
+      await saveW.mutateAsync({ id: workout.id, name: name.trim(), modality, letter: letter || null, weekday });
       const before = fromWorkout(workout);
       for (const b of before) if (!items.some((d) => d.itemId === b.itemId)) await api(`/workout-items/${b.itemId}`, { method: 'DELETE' });
       const ids: number[] = [];
@@ -87,21 +98,21 @@ function Editor({ workout }: { workout: Workout | null }) {
         }
       }
       await api(`/workouts/${workout.id}/reorder`, { method: 'POST', json: { itemIds: ids } });
-      await Promise.all([qc.invalidateQueries({ queryKey: qk.workout(workout.id) }), qc.invalidateQueries({ queryKey: qk.plan })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.workout(workout.id) }), qc.invalidateQueries({ queryKey: qk.plan }), qc.invalidateQueries({ queryKey: ['proClient'] })]);
       toast('Treino atualizado.');
       router.back();
     } catch (e) {
       setErr((e as Error).message);
     } finally { setSaving(false); }
   };
-  const remove = () => Alert.alert('Excluir treino?', 'O treino sai do seu plano. O histórico de treinos feitos continua salvo.', [
+  const remove = () => Alert.alert('Excluir treino?', clientId ? 'O treino sai do plano do cliente. Os treinos já feitos continuam no histórico.' : 'O treino sai do seu plano. O histórico de treinos feitos continua salvo.', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Excluir', style: 'destructive', onPress: () => delW.mutate(workout!.id, { onSuccess: () => { toast('Treino excluído.'); router.replace('/plano'); }, onError: (e) => toast(e.message, 'error') }) },
+    { text: 'Excluir', style: 'destructive', onPress: () => delW.mutate(workout!.id, { onSuccess: () => { toast('Treino excluído.'); if (clientId) { qc.invalidateQueries({ queryKey: ['proClient', clientId] }); router.back(); } else router.replace('/plano'); }, onError: (e) => toast(e.message, 'error') }) },
   ]);
 
   return (
     <Screen bottom={<Button title="Salvar treino" icon="check" full loading={saving} onPress={save} />}>
-      <TopBar title={workout ? 'EDITAR TREINO' : 'NOVO TREINO'} right={workout ? <IconButton name="trash" label="Excluir treino" color={t.brasaText} onPress={remove} /> : undefined} />
+      <TopBar title={clientId ? (workout ? 'Editar treino do cliente' : 'Receitar treino') : workout ? 'EDITAR TREINO' : 'NOVO TREINO'} right={workout ? <IconButton name="trash" label="Excluir treino" color={t.brasaText} onPress={remove} /> : undefined} />
       <Field label="Nome do treino" value={name} onChangeText={setName} placeholder="Treino E · Pernas em casa" />
       <View style={{ gap: 8 }}>
         <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="text2">Modalidade</T>
@@ -109,6 +120,18 @@ function Editor({ workout }: { workout: Workout | null }) {
           {MODALITIES.map((m) => <Chip key={m.label} label={m.label} icon={m.icon} on={modality === m.label} onPress={() => setModality(m.label)} />)}
         </Row>
       </View>
+      {clientId ? (
+        <>
+          <View style={{ gap: 8 }}>
+            <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="text2">Letra do treino</T>
+            <Row gap={8} wrap>{['A', 'B', 'C', 'D', 'E', 'F'].map((l) => <Chip key={l} label={l} on={letter === l} onPress={() => setLetter(letter === l ? '' : l)} />)}</Row>
+          </View>
+          <View style={{ gap: 8 }}>
+            <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="text2">Dia da semana</T>
+            <Row gap={8} wrap>{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((l, i) => <Chip key={l} label={l} on={weekday === i} onPress={() => setWeekday(weekday === i ? null : i)} />)}</Row>
+          </View>
+        </>
+      ) : null}
       {items.map((d, i) => {
         const isOpen = open === d.key;
         return (
@@ -142,7 +165,7 @@ function Editor({ workout }: { workout: Workout | null }) {
         <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>Adicionar exercício da biblioteca</T>
       </Pressable>
       {err ? <T v="bodyS" tone="brasa">{err}</T> : null}
-      <Note icon="users">Treinos que você monta ficam marcados como “por você”. Se contratar um personal, ele pode revisar.</Note>
+      <Note icon="users">{clientId ? 'Não achou um exercício na lista? Toque em “Criar meu exercício” e cadastre o seu.' : 'Treinos que você monta ficam marcados como “por você”. Se contratar um personal, ele pode revisar.'}</Note>
       <ExerciseLibrary visible={lib} onClose={() => setLib(false)} onPick={add} />
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
         <SheetOption icon="chev-d" title="Mover para cima" onPress={() => { move(menu!.key, -1); setMenu(null); }} />

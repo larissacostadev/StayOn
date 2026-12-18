@@ -47,8 +47,7 @@ export default function Painel() {
     { text: 'Voltar para cliente', onPress: () => { setActingUser(null); qc.clear(); router.replace('/'); } },
   ]);
   const tab = (l: string) => {
-    if (l === 'Clientes') return setClients(true);
-    if (l === 'Planos') return toast('A montagem de planos para clientes chega na próxima etapa do projeto.');
+    if (l === 'Clientes' || l === 'Planos') return router.push('/pro/clientes');
     if (l === 'Mensagens') return router.push('/mensagens');
     if (l === 'Perfil') return leave();
   };
@@ -83,8 +82,8 @@ export default function Painel() {
               </Row>
             </Hero>
             <Row gap={10}>
-              <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => toast('A montagem de planos para clientes chega na próxima etapa do projeto.')}>
-                <GradientBox style={{ height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}><Icon name="plus" size={22} /><T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#2A1720' }}>Novo plano de treino</T></GradientBox>
+              <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => router.push('/pro/clientes')}>
+                <GradientBox style={{ height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}><Icon name="plus" size={22} color="#2A1720" /><T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#2A1720' }}>{d.caps.training && d.caps.nutrition ? 'Receitar treino ou dieta' : d.caps.nutrition ? 'Receitar dieta' : 'Receitar treino'}</T></GradientBox>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => router.push('/pro/convite')} style={{ flex: 1, height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
                 <Icon name="users" size={22} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.bold }}>Convidar cliente</T>
@@ -97,7 +96,7 @@ export default function Painel() {
                 const [bg, fg] = tagColors(tone);
                 return (
                   <Row key={`${a.client.id}${a.kind}`} gap={10} style={{ minHeight: 62, paddingVertical: 8, borderBottomWidth: i === d.alerts.length - 1 ? 0 : 1, borderBottomColor: t.divider }}>
-                    <Pressable onPress={() => router.push(`/usuario/${a.client.id}`)}><Avatar initials={a.client.initials} url={a.client.avatarUrl} tone={a.client.avatarTone} size={42} /></Pressable>
+                    <Pressable onPress={() => router.push(`/pro/cliente/${a.client.id}`)}><Avatar initials={a.client.initials} url={a.client.avatarUrl} tone={a.client.avatarTone} size={42} /></Pressable>
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Row gap={6}>
                         <T style={{ fontSize: 15, fontFamily: fonts.bold }} numberOfLines={1}>{a.client.name.split(' ')[0]} {a.client.name.split(' ')[1]?.[0] ?? ''}.</T>
@@ -142,7 +141,7 @@ export default function Painel() {
       </View>
       <Sheet visible={clients} onClose={() => setClients(false)} title="CLIENTES">
         {d?.clientList.length ? d.clientList.map((c) => (
-          <Pressable key={c.id} onPress={() => { setClients(false); router.push(`/usuario/${c.id}`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, borderBottomWidth: 1, borderBottomColor: t.divider }}>
+          <Pressable key={c.id} onPress={() => { setClients(false); router.push(`/pro/cliente/${c.id}`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, borderBottomWidth: 1, borderBottomColor: t.divider }}>
             <Avatar initials={c.initials} url={c.avatarUrl} tone={c.avatarTone} size={40} />
             <View style={{ flex: 1 }}>
               <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>{c.name}</T>

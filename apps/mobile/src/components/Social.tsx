@@ -153,7 +153,7 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
           {post.body ? <T v="body" style={{ fontSize: 15 }}>{post.body}</T> : null}
           {post.media.length > 0 && <MediaCarousel media={post.media} />}
           {a ? <Stats3 items={activityStats(a)} /> : null}
-          {showMap ? <View style={{ marginHorizontal: -20 }}><RouteMap height={170} radius={0} points={a?.route?.map(([lat, lng]) => ({ lat, lng }))} label={`Mapa de ${post.title}`} /></View> : null}
+          {showMap ? <View style={{ marginHorizontal: -20 }}><RouteMap height={240} radius={0} points={a?.route?.map(([lat, lng]) => ({ lat, lng }))} label={`Mapa de ${post.title}`} /></View> : null}
           {a?.completion && a.completion.done < a.completion.total ? (
             <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.surface2 }}>
               <T style={{ fontFamily: fonts.medium, fontSize: 13, color: t.text2 }}>{`Treino parcial · ${a.completion.done} de ${a.completion.total} exercícios`}</T>

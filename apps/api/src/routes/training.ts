@@ -5,6 +5,7 @@ import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { addDays, today, weekStart, weekdayIndex } from '../lib/util.js';
 import { activityDto } from '../services/serialize.js';
 import { personalRecords, userCard } from '../services/stats.js';
+import { coaches, proCaps } from './pro.js';
 
 export const training = Router();
 type R = Record<string, any>;
@@ -29,7 +30,9 @@ training.get('/exercises/groups', (_req, res) => {
 
 training.get('/exercises/:id', (req, res) => {
   const e = db.prepare('SELECT * FROM exercises WHERE id = ?').get(idParam(req)) as R | undefined;
-  if (!e || (e.owner_id && e.owner_id !== req.userId)) throw notFound('Exercício');
+  // Exercises a professional registered are visible to the clients whose workouts use them.
+  const inMyPlan = () => !!db.prepare('SELECT 1 FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE we.exercise_id = ? AND w.user_id = ?').get(e!.id, req.userId);
+  if (!e || (e.owner_id && e.owner_id !== req.userId && !inMyPlan())) throw notFound('Exercício');
   res.json(exDto(e, req.userId));
 });
 
@@ -160,15 +163,22 @@ const workoutSchema = z.object({
   weekday: z.number().int().min(0).max(6).optional().nullable(),
   estMinutes: z.number().int().min(5).max(300).optional().nullable(),
   notes: z.string().max(500).optional(),
+  clientId: z.number().int().optional(),
   items: z.array(z.object({ exerciseId: z.number().int(), sets: z.number().int().min(1).max(12), reps: z.string().max(12), restSeconds: z.number().int().min(15).max(300), targetLoadKg: z.number().min(0).max(500).nullable().optional() })).optional(),
 });
 
 training.post('/workouts', (req, res) => {
   const b = parse(workoutSchema, req.body);
+  // A professional prescribes for a client they follow in training.
+  const owner = b.clientId && b.clientId !== req.userId ? b.clientId : req.userId;
+  if (owner !== req.userId) {
+    if (!proCaps(req.userId).training) throw new HttpError(403, 'Só profissionais de educação física podem receitar treino.');
+    if (!coaches(req.userId, owner, 'training')) throw new HttpError(403, 'Comece o acompanhamento de treino desse cliente antes.');
+  }
   const id = tx(() => {
-    const pos = (db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM workouts WHERE user_id = ?').get(req.userId) as R).n;
+    const pos = (db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM workouts WHERE user_id = ?').get(owner) as R).n;
     const wid = Number(db.prepare('INSERT INTO workouts (user_id, author_id, letter, name, modality, weekday, est_minutes, notes, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(req.userId, req.userId, b.letter ?? null, b.name, b.modality, b.weekday ?? null, b.estMinutes ?? null, b.notes ?? '', pos).lastInsertRowid);
+      .run(owner, req.userId, b.letter ?? null, b.name, b.modality, b.weekday ?? null, b.estMinutes ?? null, b.notes ?? '', pos).lastInsertRowid);
     (b.items ?? []).forEach((it, i) => insertItem(wid, it, i));
     return wid;
   });
@@ -235,13 +245,13 @@ training.post('/workouts/:id/reorder', (req, res) => {
 function ownWorkout(id: number, me: number) {
   const w = db.prepare('SELECT * FROM workouts WHERE id = ?').get(id) as R | undefined;
   if (!w) throw notFound('Treino');
-  if (w.user_id !== me) throw forbidden();
+  if (w.user_id !== me && !coaches(me, w.user_id, 'training')) throw forbidden();
   return w;
 }
 function ownItem(id: number, me: number) {
   const it = db.prepare('SELECT we.*, w.user_id FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE we.id = ?').get(id) as R | undefined;
   if (!it) throw notFound('Exercício do treino');
-  if (it.user_id !== me) throw forbidden();
+  if (it.user_id !== me && !coaches(me, it.user_id, 'training')) throw forbidden();
   return it;
 }
 
