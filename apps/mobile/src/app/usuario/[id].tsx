@@ -149,12 +149,12 @@ function Mais({ p }: { p: PublicProfile }) {
     <>
       <Hero radius={22} pad={14} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Ring size={64} frac={1} track={brand.cacauLine} stroke={12} label={`${d.weekStreak.current} semanas seguidas`}>
-          <T style={{ fontFamily: fonts.display, fontSize: 22, color: '#F7F3FF' }}>{d.weekStreak.current}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 22, color: brand.creme }}>{d.weekStreak.current}</T>
         </Ring>
         <View style={{ flex: 1, gap: 3 }}>
-          <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.7, color: '#FFB070' }}>SEMANAS SEGUIDAS ON</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 21, color: '#F7F3FF' }}>{d.weekStreak.current} {d.weekStreak.current === 1 ? 'SEMANA' : 'SEMANAS'} SEM DESLIGAR</T>
-          <T style={{ fontSize: 12, color: '#DCD0F2' }}>Recorde: {d.weekStreak.best}</T>
+          <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.7, color: brand.heroAccent }}>SEMANAS SEGUIDAS ON</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 21, color: brand.creme }}>{d.weekStreak.current} {d.weekStreak.current === 1 ? 'SEMANA' : 'SEMANAS'} SEM DESLIGAR</T>
+          <T style={{ fontSize: 12, color: brand.heroMuted }}>Recorde: {d.weekStreak.best}</T>
         </View>
       </Hero>
       <Card pad={16} gap={12}>

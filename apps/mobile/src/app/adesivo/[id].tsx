@@ -20,11 +20,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 type Layout = 'vertical' | 'horizontal' | 'compacto';
 type Ink = 'branco' | 'cacau' | 'ouro';
-const INK: Record<Ink, { main: string; accent: string; track: string; shadow: boolean }> = {
-  branco: { main: '#FFFFFF', accent: '#FFB070', track: 'rgba(255,255,255,0.35)', shadow: true },
-  cacau: { main: '#1E1029', accent: '#8A3A12', track: 'rgba(46,20,10,0.3)', shadow: false },
-  ouro: { main: '#FFB070', accent: '#FFFFFF', track: 'rgba(255,194,61,0.35)', shadow: true },
-};
+const INK = (): Record<Ink, { main: string; accent: string; track: string; shadow: boolean }> => ({
+  branco: { main: '#FFFFFF', accent: brand.heroAccent, track: 'rgba(255,255,255,0.35)', shadow: true },
+  cacau: { main: brand.cacauText, accent: '#8A3A12', track: 'rgba(46,20,10,0.3)', shadow: false },
+  ouro: { main: brand.heroAccent, accent: '#FFFFFF', track: 'rgba(255,194,61,0.35)', shadow: true },
+});
 const shadowOn = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 };
 
 function statsOf(a: Activity) {
@@ -36,7 +36,7 @@ function statsOf(a: Activity) {
 }
 
 function Sticker({ a, layout, ink = 'branco' }: { a: Activity; layout: Layout; ink?: Ink }) {
-  const c = INK[ink];
+  const c = INK()[ink];
   const shadow = c.shadow ? shadowOn : {};
   const stats = statsOf(a);
   const title = a.title;
@@ -124,13 +124,13 @@ export default function Adesivo() {
   );
   const badge = (text: string, icon?: IconName) => (
     <Row gap={5} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,243,227,0.92)' }}>
-      {icon ? <Icon name={icon} size={12} color="#1E1029" /> : null}
-      <T style={{ fontSize: 11, fontFamily: fonts.bold, color: '#1E1029' }}>{text}</T>
+      {icon ? <Icon name={icon} size={12} color={brand.cacauText} /> : null}
+      <T style={{ fontSize: 11, fontFamily: fonts.bold, color: brand.cacauText }}>{text}</T>
     </Row>
   );
   const LAYOUTS: [Layout, string][] = [['vertical', 'Vertical'], ['horizontal', 'Horizontal'], ['compacto', 'Compacto']];
   const INKS: [Ink, string][] = [['branco', 'Branco'], ['cacau', 'Cacau'], ['ouro', 'Ouro']];
-  const bg = ink === 'cacau' ? (['#FFE6D2', '#E4D8FF'] as const) : brand.cacau;
+  const bg = ink === 'cacau' ? ([brand.peach, brand.lavender] as const) : brand.cacau;
 
   return (
     <Screen bottom={<Row gap={6}>{action('camera', 'Stories', stories, true)}{action('plan', 'Copiar', copy)}{action('download', 'Salvar', save)}{action('share', 'Mais', share)}</Row>}>

@@ -3,15 +3,16 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
+import { brand } from '@/theme/tokens';
 
 /** Background of the onboarding: soft blobs of sunrise orange, violet and purple over a light or deep base. */
 export function Aurora({ dark }: { dark?: boolean }) {
   const t = useTheme();
   const d = dark ?? t.mode === 'dark';
-  const base = d ? '#0F0716' : '#F7F1FF';
+  const base = d ? brand.glassDarkBg : brand.glassLightBg;
   const blobs: [string, string, number, number, number][] = d
-    ? [['a', '#FF7A3D', 0.05, 0.02, 0.55], ['b', '#A44DFF', 0.95, 0.22, 0.5], ['c', '#7B4DFF', 0.3, 0.75, 0.6], ['d', '#6A35E0', 0.9, 1.0, 0.45]]
-    : [['a', '#FF9A5C', 0.02, 0.0, 0.55], ['b', '#A77BFF', 1.0, 0.18, 0.45], ['c', '#9C6BFF', 0.2, 0.8, 0.42], ['d', '#FFB070', 0.95, 1.0, 0.4]];
+    ? [['a', brand.blobOrange2, 0.05, 0.02, 0.55], ['b', brand.auroraMid, 0.95, 0.22, 0.5], ['c', brand.violet, 0.3, 0.75, 0.6], ['d', brand.accentDeep, 0.9, 1.0, 0.45]]
+    : [['a', brand.blobOrange, 0.02, 0.0, 0.55], ['b', brand.accentSoft2, 1.0, 0.18, 0.45], ['c', brand.blobViolet, 0.2, 0.8, 0.42], ['d', brand.heroAccent, 0.95, 1.0, 0.4]];
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: base }]} pointerEvents="none">
       <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">

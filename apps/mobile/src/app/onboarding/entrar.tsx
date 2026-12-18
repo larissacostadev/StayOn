@@ -11,7 +11,7 @@ import { SocialButtons, OrDivider } from '@/components/SocialLogin';
 import { T } from '@/components/Text';
 import { Icon } from '@/components/Icon';
 import { Glass } from '@/components/Glass';
-import { fonts } from '@/theme/tokens';
+import { alpha, brand, fonts } from '@/theme/tokens';
 
 /** Test accounts: the athlete's side and the professional's side of the app. */
 const DEMO = [
@@ -56,9 +56,9 @@ export default function Entrar() {
         <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="muted">Contas de teste · senha stayon123</T>
         {DEMO.map((a) => (
           <Pressable key={a.email} accessibilityRole="button" accessibilityLabel={`Preencher com a conta de ${a.who}`} onPress={() => { setEmail(a.email); setPwd('stayon123'); setErr(null); }}>
-            <Glass radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderColor: email === a.email ? '#8B4DFF' : undefined }}>
-              <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,77,255,0.14)' }}>
-                <Icon name={a.icon} size={20} color="#8B4DFF" />
+            <Glass radius={18} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderColor: email === a.email ? brand.accent : undefined }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(brand.accent, 0.14) }}>
+                <Icon name={a.icon} size={20} color={brand.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>{a.who}</T>

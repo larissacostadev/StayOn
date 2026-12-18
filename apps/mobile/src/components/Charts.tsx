@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
 import { HAS_STREET_MAP, StreetMap } from './StreetMap';
+import { alpha, brand } from '@/theme/tokens';
 
 /** Bar chart with values on top (design: "barras com valor em cima"). */
 export function Bars({ values, labels, height = 120, highlight, label }: { values: number[]; labels: string[]; height?: number; highlight?: number[]; label: string }) {
@@ -17,8 +18,8 @@ export function Bars({ values, labels, height = 120, highlight, label }: { value
       {w > 0 && (
         <Svg width={w} height={height}>
           <Defs>
-            <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FF8A3D" /><Stop offset="1" stopColor="#FFB070" /></LinearGradient>
-            <LinearGradient id="bh" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#8B4DFF" /><Stop offset="1" stopColor="#7B4DFF" /></LinearGradient>
+            <LinearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={brand.sunrise} /><Stop offset="1" stopColor={brand.heroAccent} /></LinearGradient>
+            <LinearGradient id="bh" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={brand.accent} /><Stop offset="1" stopColor={brand.violet} /></LinearGradient>
           </Defs>
           {values.map((v, i) => {
             const full = height - 40;
@@ -28,7 +29,7 @@ export function Bars({ values, labels, height = 120, highlight, label }: { value
             const rx = Math.min(bw / 2, 14);
             return (
               <G key={i}>
-                <Rect x={x} y={height - 18 - full} width={bw} height={full} rx={rx} fill={t.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(30,16,41,0.05)'} />
+                <Rect x={x} y={height - 18 - full} width={bw} height={full} rx={rx} fill={t.mode === 'dark' ? 'rgba(255,255,255,0.06)' : alpha(brand.cacauText, 0.05)} />
                 {v > 0 ? <Rect x={x} y={y} width={bw} height={bh} rx={rx} fill={hi ? 'url(#bh)' : 'url(#bg)'} /> : null}
                 {v > 0 && <SvgText x={x + bw / 2} y={y - 6} fontSize={11} fontWeight="600" fill={t.text} textAnchor="middle">{String(v)}</SvgText>}
                 <SvgText x={x + bw / 2} y={height - 3} fontSize={10} fontWeight={hi ? '700' : '400'} fill={hi ? t.text : t.muted} textAnchor="middle">{labels[i]}</SvgText>
@@ -109,7 +110,7 @@ export function RouteMap({ height = 170, points, dark, radius = 18, label = 'Map
     return <View style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: '#1f1a24' }} accessible accessibilityLabel={label}><StreetMap points={points} height={height} /></View>;
   }
   const isDark = dark ?? t.mode === 'dark';
-  const bg = isDark ? '#1A1226' : '#F1ECF9', st = isDark ? '#2F2342' : '#E2D8F0', park = isDark ? '#2E1A28' : '#ECE6F6';
+  const bg = isDark ? brand.darkSurface : brand.mapLight, st = isDark ? brand.darkBorder : brand.mapLightStreet, park = isDark ? brand.mapDarkPark : brand.lavender3;
   let path = '';
   let start: [number, number] | null = null, end: [number, number] | null = null;
   if (w && points && points.length > 1) {
@@ -128,13 +129,13 @@ export function RouteMap({ height = 170, points, dark, radius = 18, label = 'Map
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: bg }} accessible accessibilityLabel={label}>
       {w > 0 && (
         <Svg width={w} height={height}>
-          <Defs><LinearGradient id="rt" x1="0" y1="1" x2="1" y2="0"><Stop offset="0" stopColor="#FFB070" /><Stop offset="1" stopColor="#FF7A2F" /></LinearGradient></Defs>
+          <Defs><LinearGradient id="rt" x1="0" y1="1" x2="1" y2="0"><Stop offset="0" stopColor={brand.heroAccent} /><Stop offset="1" stopColor={brand.brasaSolid} /></LinearGradient></Defs>
           <Rect x={w * 0.3} y={height * 0.45} width={w * 0.26} height={height * 0.42} rx={14} fill={park} />
           {[1, 2, 3, 4, 5].map((k) => <Line key={`v${k}`} x1={(w * k) / 6 + (k % 2) * 9} y1={0} x2={(w * k) / 6 + (k % 2) * 9 - 14} y2={height} stroke={st} strokeWidth={7} />)}
           {[1, 2, 3].map((k) => <Line key={`h${k}`} x1={0} y1={(height * k) / 4 - (k % 2) * 6} x2={w} y2={(height * k) / 4 - (k % 2) * 6 + 10} stroke={st} strokeWidth={6} />)}
           {path ? <Path d={path} fill="none" stroke="url(#rt)" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" /> : null}
-          {start && <Circle cx={start[0]} cy={start[1]} r={6} fill="#FFFFFF" stroke="#8B4DFF" strokeWidth={3} />}
-          {end && <Circle cx={end[0]} cy={end[1]} r={6} fill="#FF7A2F" stroke="#FFFFFF" strokeWidth={3} />}
+          {start && <Circle cx={start[0]} cy={start[1]} r={6} fill="#FFFFFF" stroke={brand.accent} strokeWidth={3} />}
+          {end && <Circle cx={end[0]} cy={end[1]} r={6} fill={brand.brasaSolid} stroke="#FFFFFF" strokeWidth={3} />}
         </Svg>
       )}
     </View>

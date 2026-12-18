@@ -301,6 +301,52 @@ tx(() => {
   const cGrp = conv('Turma da Redenção', [bia, camila, lucas, julia, theo], true);
   insMsg.run(cGrp, camila, 'Sábado 7h no parcão?', null, at(addDays(T, -1), '18:00'));
 
+  // ------------------------------------------------------------------ follow-up by Ana: Camila (training + diet) and Júlia (training)
+  db.prepare('UPDATE nutrition_targets SET free_meals = 2 WHERE user_id = ?').run(bia);
+  db.prepare('INSERT INTO meal_logs (meal_id, user_id, date, free, free_note) VALUES (?, ?, ?, 1, ?)').run(mealIds[4], bia, addDays(T, -2), 'Pizza com as amigas');
+  db.prepare('INSERT INTO nutrition_targets (user_id, author_id, kcal, protein_g, carbs_g, fat_g, water_ml, free_meals, note) VALUES (?, ?, 1900, 115, 220, 60, 2500, 1, ?)').run(camila, ana, 'Foco no ferro: carne vermelha 2x por semana e feijão com laranja.');
+  const camMeals: [string, string, string, number, number, number, number][] = [
+    ['06:00', 'Pré-treino', 'Banana com aveia e mel', 220, 5, 45, 3],
+    ['08:30', 'Café da manhã', 'Pão integral, ovos mexidos e mamão', 420, 26, 48, 13],
+    ['12:30', 'Almoço', 'Arroz, feijão, carne magra e salada com laranja', 640, 42, 72, 17],
+    ['16:00', 'Lanche', 'Iogurte natural com frutas vermelhas', 210, 13, 24, 6],
+    ['20:00', 'Jantar', 'Peixe grelhado, batata-doce e legumes', 470, 34, 46, 14],
+  ];
+  const camMealIds = camMeals.map((m, i) => Number(insMeal.run(camila, ana, ...m, i).lastInsertRowid));
+  const insLog2 = db.prepare('INSERT INTO meal_logs (meal_id, user_id, date, free, free_note) VALUES (?, ?, ?, ?, ?)');
+  for (let d = -6; d <= 0; d++) {
+    camMealIds.forEach((mid, i) => {
+      if (d === 0 && i > 2) return; // today: up to lunch
+      if ((d === -4 && i === 3) || (d === -2 && i === 0)) return; // a couple of skipped meals
+      const free = d === -1 && i === 4;
+      insLog2.run(mid, camila, addDays(T, d), free ? 1 : 0, free ? 'Hambúrguer no aniversário do irmão' : null);
+    });
+    for (let k = 0; k < (d === 0 ? 5 : 7 + (d % 2)); k++) db.prepare('INSERT INTO water_logs (user_id, date, ml) VALUES (?, ?, 300)').run(camila, addDays(T, d));
+  }
+  const insM2 = db.prepare(`INSERT INTO measurements (user_id, date, source, weight_kg, body_fat_pct, muscle_kg, fat_kg, water_pct, waist_cm, hip_cm, arm_cm, thigh_cm, chest_cm, calf_cm, visceral_fat, bmr_kcal, author_id)
+    VALUES (?, ?, 'scale', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  // weight, fat %, muscle, water %, waist, hip, arm, thigh, chest, calf, visceral, BMR
+  const camSeries = [
+    [60.4, 23.7, 43.2, 55.1, 72, 98, 27, 56, 88, 35, 5, 1338],
+    [59.8, 23.0, 43.4, 55.6, 71, 97.5, 27, 55.5, 87.5, 35, 5, 1342],
+    [59.1, 22.2, 43.6, 56.2, 70, 97, 27.5, 55, 87, 35.5, 4, 1347],
+    [58.6, 21.4, 43.9, 56.8, 68.5, 96, 27.5, 54.5, 87, 35.5, 4, 1352],
+  ];
+  camSeries.forEach((v, i) => { const [w, f, ...rest] = v; insM2.run(camila, addDays(T, -(3 - i) * 28 - 6), w, f, rest[0], Math.round(w * f) / 100, ...rest.slice(1), ana); });
+  const julSeries = [[66.2, 28.1, 44.5, 52.0, 78, 104, 29, 60, 92, 37, 6, 1390], [65.4, 27.2, 44.9, 52.6, 76.5, 103, 29, 59.5, 91.5, 37, 6, 1398]];
+  julSeries.forEach((v, i) => { const [w, f, ...rest] = v; insM2.run(julia, addDays(T, -(1 - i) * 35 - 10), w, f, rest[0], Math.round(w * f) / 100, ...rest.slice(1), ana); });
+  const insFile = db.prepare(`INSERT INTO client_files (client_id, pro_id, name, kind, note, url, mime, size, summary, provider, created_at) VALUES (?, ?, ?, ?, ?, ?, 'application/pdf', ?, ?, 'anthropic', ?)`);
+  insFile.run(camila, ana, 'Exames de sangue', 'exame', 'Pedido da médica dela antes da maratona', '/static/docs/exame-camila.pdf', 2115,
+    'Ferritina baixa (18 ng/mL; referência a partir de 30) e vitamina D baixa (22 ng/mL; ideal acima de 30). Hemoglobina no limite inferior (12,1 g/dL). Glicemia, colesterol, B12 e tireoide dentro da referência. Atenção: ferro baixo pode explicar cansaço nos treinos longos; vale alinhar com a médica a reposição e reforçar fontes de ferro na dieta.',
+    `${addDays(T, -20)} 18:20:00`);
+  insFile.run(camila, ana, 'Bioimpedância de dezembro', 'bioimpedancia', '', '/static/docs/bioimpedancia-camila.pdf', 1677,
+    'Peso 58,6 kg, gordura corporal 21,4% e massa muscular 43,9 kg. Em 3 meses: −1,8 kg, −2,3 pontos de gordura e +0,7 kg de massa muscular. Gordura visceral nível 4 (saudável) e taxa metabólica basal de 1.352 kcal. Boa recomposição: perdeu gordura mantendo músculo.',
+    `${addDays(T, -6)} 09:10:00`);
+  const insK = db.prepare('INSERT INTO consultations (client_id, pro_id, starts_at, mode, reason, room, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  insK.run(camila, ana, `${addDays(T, 1)}T10:00`, 'video', 'Revisar o plano para a maratona e os exames', 'stayon-demo-camila-ana', camila);
+  insK.run(bia, ana, `${addDays(T, 3)}T18:30`, 'call', 'Ajustar o treino de pernas', 'stayon-demo-bia-ana', bia);
+  insK.run(julia, ana, `${addDays(T, 5)}T07:30`, 'presencial', 'Nova avaliação física', 'stayon-demo-julia-ana', ana);
+
   // Demo GPS tracks for recent outdoor activities (loops around Porto Alegre parks), so maps have a path.
   const recent = db.prepare(`SELECT id, distance_m FROM activities WHERE type IN ('run', 'walk', 'bike') AND distance_m > 0 AND started_at >= ?`).all(addDays(T, -45)) as { id: number; distance_m: number }[];
   const centers: [number, number][] = [[-30.0385, -51.2135], [-30.0560, -51.2350], [-30.0280, -51.1990]];

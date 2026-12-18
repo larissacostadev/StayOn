@@ -23,6 +23,7 @@ export function applySchema(): void {
   if (!cols.includes('route')) db.exec('ALTER TABLE activities ADD COLUMN route TEXT');
   if (!cols.includes('completion')) db.exec('ALTER TABLE activities ADD COLUMN completion TEXT');
   const pcols = (db.prepare('PRAGMA table_info(profiles)').all() as { name: string }[]).map((c) => c.name);
+  if (!pcols.includes('color_theme')) db.exec("ALTER TABLE profiles ADD COLUMN color_theme TEXT NOT NULL DEFAULT 'aurora'");
   if (!pcols.includes('pro_profile')) db.exec("ALTER TABLE profiles ADD COLUMN pro_profile TEXT NOT NULL DEFAULT '{}'");
   const ecols = (db.prepare('PRAGMA table_info(exercises)').all() as { name: string }[]).map((c) => c.name);
   if (!ecols.includes('media_url_2')) db.exec('ALTER TABLE exercises ADD COLUMN media_url_2 TEXT');
@@ -31,6 +32,12 @@ export function applySchema(): void {
   if (!mcols.includes('foods')) db.exec('ALTER TABLE meals ADD COLUMN foods TEXT');
   if (!mlcols.includes('option_id')) db.exec('ALTER TABLE meal_logs ADD COLUMN option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL');
   if (!mlcols.includes('photo_url')) db.exec('ALTER TABLE meal_logs ADD COLUMN photo_url TEXT');
+  if (!mlcols.includes('free')) db.exec('ALTER TABLE meal_logs ADD COLUMN free INTEGER NOT NULL DEFAULT 0');
+  if (!mlcols.includes('free_note')) db.exec('ALTER TABLE meal_logs ADD COLUMN free_note TEXT');
+  const mscols = (db.prepare('PRAGMA table_info(measurements)').all() as { name: string }[]).map((c) => c.name);
+  for (const [c, def] of [['chest_cm', 'REAL'], ['calf_cm', 'REAL'], ['visceral_fat', 'REAL'], ['bmr_kcal', 'REAL'], ['author_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL']]) if (!mscols.includes(c)) db.exec(`ALTER TABLE measurements ADD COLUMN ${c} ${def}`);
+  const ntcols = (db.prepare('PRAGMA table_info(nutrition_targets)').all() as { name: string }[]).map((c) => c.name);
+  if (!ntcols.includes('free_meals')) db.exec('ALTER TABLE nutrition_targets ADD COLUMN free_meals INTEGER NOT NULL DEFAULT 1');
   syncLibraryPhotos();
   syncRecipes();
   syncFoods();

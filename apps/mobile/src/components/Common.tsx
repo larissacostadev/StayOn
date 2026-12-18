@@ -53,10 +53,10 @@ export function OptionRow({ icon, title, sub, onPress, primary }: { icon: IconNa
         <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={24} color={t.text} /></View>
       )}
       <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontFamily: fonts.bold, fontSize: 16, color: primary ? '#F7F3FF' : t.text }}>{title}</T>
-        <T v="caption" color={primary ? '#DCD0F2' : t.muted}>{sub}</T>
+        <T style={{ fontFamily: fonts.bold, fontSize: 16, color: primary ? brand.creme : t.text }}>{title}</T>
+        <T v="caption" color={primary ? brand.heroMuted : t.muted}>{sub}</T>
       </View>
-      <Icon name="chev-r" size={20} color={primary ? '#F7F3FF' : t.text} />
+      <Icon name="chev-r" size={20} color={primary ? brand.creme : t.text} />
     </>
   );
   const style = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, padding: 16, borderRadius: 22 };

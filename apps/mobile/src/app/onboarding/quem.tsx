@@ -22,10 +22,10 @@ function Big({ icon, title, sub, on, onPress }: { icon: IconName; title: string;
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         {on ? <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={26} color="#FFFFFF" /></View>
           : <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={26} color={t.text} /></View>}
-        {on ? <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} color="#6A35E0" /></View>
+        {on ? <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} color={brand.accentDeep} /></View>
           : <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: t.borderStrong }} />}
       </View>
-      <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: on ? '#F7F3FF' : t.text }}>{title}</T>
+      <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: on ? brand.creme : t.text }}>{title}</T>
       <T style={{ fontSize: 15, lineHeight: 22, color: on ? 'rgba(255,255,255,0.9)' : t.muted }}>{sub}</T>
     </>
   );

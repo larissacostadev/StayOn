@@ -16,7 +16,7 @@ import { Card, Delta, GradientBox, H2, Hero, Label, LinkMore, Note, Row, Screen,
 import { MeasurementsSheet } from '@/components/Measurements';
 import { T } from '@/components/Text';
 import { clock, ddmm, km, monthName, num, pace } from '@/lib/format';
-import { brand, fonts, glassDark, glassLight, type Palette } from '@/theme/tokens';
+import { alpha, brand, fonts, glassDark, glassLight, type Palette } from '@/theme/tokens';
 import { ThemeScope, useTheme } from '@/theme/ThemeProvider';
 import type { IconName } from '@/components/Icon';
 
@@ -51,7 +51,7 @@ function ProgressoBody() {
           <Pressable accessibilityRole="link" onPress={() => router.push('/conquistas')}>
             <GradientBox style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 24 }}>
               <LevelBadge level={q.data!.level} size={52} />
-              <T style={{ flex: 1, textAlign: 'right', fontFamily: fonts.bold, fontSize: 14, color: '#1E1029' }}>Medalhas e nível</T>
+              <T style={{ flex: 1, textAlign: 'right', fontFamily: fonts.bold, fontSize: 14, color: brand.cacauText }}>Medalhas e nível</T>
               <Icon name="chev-r" size={20} />
             </GradientBox>
           </Pressable>
@@ -96,7 +96,7 @@ function Pulso({ p }: { p: Progress }) {
     <View style={{ paddingTop: 26, paddingBottom: 34 }}>
       <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }}
         style={{ borderRadius: 32, paddingTop: 34, paddingBottom: 46, alignItems: 'center', gap: 10, overflow: 'hidden',
-          shadowColor: '#5B2BD6', shadowOpacity: 0.3, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }}>
+          shadowColor: brand.deep, shadowOpacity: 0.3, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }}>
         <Ring size={210} frac={weekFrac} stroke={10} track="rgba(255,255,255,0.28)" colors={['#FFFFFF', '#FFFFFF']}
           label={`${p.total} treinos ${periodWord(p)}. Semana: ${p.week.done} de ${goal}.`}>
           <T style={{ fontFamily: fonts.display, fontSize: 72, color: '#FFFFFF' }}>{String(p.total)}</T>
@@ -121,11 +121,11 @@ function Pulso({ p }: { p: Progress }) {
 function Float({ icon, label, value, unit, style }: { icon: IconName; label: string; value: string; unit?: string; style?: object }) {
   const t = useTheme();
   return (
-    <View style={[{ shadowColor: '#5B2BD6', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, style]}>
-      <ThemeScope palette={(t.mode === 'dark' ? { ...glassDark, surface2: 'rgba(30,16,41,0.72)' } : { ...glassLight, surface2: 'rgba(255,255,255,0.82)' }) as Palette}>
+    <View style={[{ shadowColor: brand.deep, shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, style]}>
+      <ThemeScope palette={(t.mode === 'dark' ? { ...glassDark, surface2: alpha(brand.cacauText, 0.72) } : { ...glassLight, surface2: 'rgba(255,255,255,0.82)' }) as Palette}>
         <Glass strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
-          <View style={{ width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(139,77,255,0.12)' }}>
-            <Icon name={icon} size={18} color={icon === 'flame' ? '#FF7A2F' : '#8B4DFF'} />
+          <View style={{ width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.1)' : alpha(brand.accent, 0.12) }}>
+            <Icon name={icon} size={18} color={icon === 'flame' ? brand.brasaSolid : brand.accent} />
           </View>
           <View>
             <T style={{ fontSize: 11, fontFamily: fonts.medium }} tone="muted">{label}</T>
@@ -148,10 +148,10 @@ function Destaques({ p }: { p: Progress }) {
   const top = [...p.byType].sort((a, b) => b.n - a.n)[0];
   const paceDiff = p.pace.avgNow && p.pace.avgPrev ? p.pace.avgNow - p.pace.avgPrev : null;
   const items: { icon: IconName; title: string; value: string; sub: string; colors: readonly [string, string]; go?: () => void }[] = [];
-  if (p.lastPr) items.push({ icon: 'trophy', title: 'Último recorde', value: p.lastPr.label, sub: `Em ${ddmm(p.lastPr.date)} · toque para compartilhar`, colors: ['#FF8A3D', '#FFB070'], go: () => router.push(`/compartilhar/${p.lastPr!.activityId}`) });
-  if (p.pace.avgNow) items.push({ icon: 'run', title: 'Pace médio', value: `${pace(p.pace.avgNow)}/km`, sub: paceDiff != null ? `${Math.abs(paceDiff)} s/km ${paceDiff <= 0 ? 'mais rápido' : 'mais lento'} que o mês anterior` : 'Corridas dos últimos 30 dias', colors: ['#8B4DFF', '#A877FF'] });
-  if (lastW) items.push({ icon: 'scale', title: 'Peso', value: `${num(lastW.weightKg!, 1)} kg`, sub: firstW && firstW !== lastW ? `${signed(lastW.weightKg! - firstW.weightKg!, 1, ' kg')} desde ${ddmm(firstW.date)}` : `Pesagem de ${ddmm(lastW.date)}`, colors: ['#5B2BD6', '#8B4DFF'] });
-  if (top) items.push({ icon: ACTIVITY[top.type]?.icon ?? 'plus', title: 'Mais feito', value: ACTIVITY[top.type]?.label ?? top.type, sub: `${top.n} ${top.n === 1 ? 'treino' : 'treinos'} ${periodWord(p)}`, colors: ['#FF7A2F', '#A44DFF'] });
+  if (p.lastPr) items.push({ icon: 'trophy', title: 'Último recorde', value: p.lastPr.label, sub: `Em ${ddmm(p.lastPr.date)} · toque para compartilhar`, colors: [brand.sunrise, brand.heroAccent], go: () => router.push(`/compartilhar/${p.lastPr!.activityId}`) });
+  if (p.pace.avgNow) items.push({ icon: 'run', title: 'Pace médio', value: `${pace(p.pace.avgNow)}/km`, sub: paceDiff != null ? `${Math.abs(paceDiff)} s/km ${paceDiff <= 0 ? 'mais rápido' : 'mais lento'} que o mês anterior` : 'Corridas dos últimos 30 dias', colors: [brand.accent, brand.accentSoft] });
+  if (lastW) items.push({ icon: 'scale', title: 'Peso', value: `${num(lastW.weightKg!, 1)} kg`, sub: firstW && firstW !== lastW ? `${signed(lastW.weightKg! - firstW.weightKg!, 1, ' kg')} desde ${ddmm(firstW.date)}` : `Pesagem de ${ddmm(lastW.date)}`, colors: [brand.deep, brand.accent] });
+  if (top) items.push({ icon: ACTIVITY[top.type]?.icon ?? 'plus', title: 'Mais feito', value: ACTIVITY[top.type]?.label ?? top.type, sub: `${top.n} ${top.n === 1 ? 'treino' : 'treinos'} ${periodWord(p)}`, colors: [brand.brasaSolid, brand.auroraMid] });
   if (!items.length) return null;
   return (
     <View style={{ gap: 12 }}>
@@ -161,7 +161,7 @@ function Destaques({ p }: { p: Progress }) {
         onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (cardW + 12)))} scrollEventThrottle={32}>
         {items.map((it) => (
           <Pressable key={it.title} disabled={!it.go} onPress={it.go} accessibilityRole={it.go ? 'button' : undefined} accessibilityLabel={`${it.title}: ${it.value}. ${it.sub}`}
-            style={{ width: cardW, shadowColor: '#5B2BD6', shadowOpacity: t.mode === 'light' ? 0.12 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } }}>
+            style={{ width: cardW, shadowColor: brand.deep, shadowOpacity: t.mode === 'light' ? 0.12 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } }}>
             <Card gap={12} pad={18}>
               <Row gap={10}>
                 <LinearGradient colors={it.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}>
@@ -177,7 +177,7 @@ function Destaques({ p }: { p: Progress }) {
         ))}
       </ScrollView>
       <Row gap={6} style={{ justifyContent: 'center', marginTop: -4 }}>
-        {items.map((it, i) => <View key={it.title} style={{ width: i === page ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? '#8B4DFF' : t.track }} />)}
+        {items.map((it, i) => <View key={it.title} style={{ width: i === page ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? brand.accent : t.track }} />)}
       </Row>
     </View>
   );
@@ -197,8 +197,8 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
   }
   const last = comp[comp.length - 1], first = comp[0];
   const tiles: [string, keyof Measurement, string, number, string, boolean][] = [
-    ['PESO', 'weightKg', ' kg', 1, '#1E1029', false], ['GORDURA', 'bodyFatPct', ' %', 1, '#FF7A2F', false],
-    ['MASSA MUSCULAR', 'muscleKg', ' kg', 1, '#8B4DFF', true], ['ÁGUA CORPORAL', 'waterPct', ' %', 1, '#74668A', true],
+    ['PESO', 'weightKg', ' kg', 1, brand.cacauText, false], ['GORDURA', 'bodyFatPct', ' %', 1, brand.brasaSolid, false],
+    ['MASSA MUSCULAR', 'muscleKg', ' kg', 1, brand.accent, true], ['ÁGUA CORPORAL', 'waterPct', ' %', 1, brand.inkMuted, true],
   ];
   const series = (k: keyof Measurement) => comp.map((x) => x[k] as number | null).filter((v): v is number => v != null);
   const mus = comp.map((x) => (x.muscleKg != null && first.muscleKg != null ? +(x.muscleKg - first.muscleKg).toFixed(1) : null));
@@ -226,7 +226,7 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
               <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{num(v, d)}<T style={{ fontFamily: fonts.display, fontSize: 15 }}>{u}</T></T>
               <Row gap={8}>
                 <Delta text={signed(diff, 1, unitDelta)} good={diff === 0 || (diff > 0) === upGood} />
-                <Spark values={s} color={t.mode === 'dark' && color === '#1E1029' ? '#F7F3FF' : color} />
+                <Spark values={s} color={t.mode === 'dark' && color === brand.cacauText ? brand.creme : color} />
               </Row>
             </View>
           );
@@ -235,7 +235,7 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
       {all.length > 1 && dMus != null && dFat != null ? (
         <View style={{ gap: 10 }}>
           <Label>{`Ganhos e perdas desde ${MONTHS3[Number(first.date.slice(5, 7)) - 1]} (kg)`}</Label>
-          <LineChart series={[{ values: mus, color: '#8B4DFF' }, { values: fat, color: '#FF7A2F', dashed: true }]} xLabels={comp.map((x) => MONTHS3[Number(x.date.slice(5, 7)) - 1])}
+          <LineChart series={[{ values: mus, color: brand.accent }, { values: fat, color: brand.brasaSolid, dashed: true }]} xLabels={comp.map((x) => MONTHS3[Number(x.date.slice(5, 7)) - 1])}
             min={Math.min(-0.5, ...all) - 0.3} max={Math.max(0.5, ...all) + 0.3} ticks={4} height={170} fmt={(v) => signed(Math.round(v * 10) / 10)}
             label={`Massa muscular ${signed(dMus)} kg e gordura ${signed(dFat)} kg desde a primeira pesagem`} />
           <T v="caption" tone="text2">
@@ -243,8 +243,8 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
             {dMus > 0 && dFat < 0 ? ' Ganhou músculo e perdeu gordura ao mesmo tempo.' : ''}
           </T>
           <Row gap={16}>
-            <Legend color="#8B4DFF" text="Massa muscular" />
-            <Legend color="#FF7A2F" text="Gordura" dashed />
+            <Legend color={brand.accent} text="Massa muscular" />
+            <Legend color={brand.brasaSolid} text="Gordura" dashed />
           </Row>
         </View>
       ) : null}
@@ -314,9 +314,9 @@ function Resistencia({ p }: { p: Progress }) {
           <Hero radius={20} pad={16} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <GradientBox style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Icon name="trophy" size={26} /></GradientBox>
             <View style={{ flex: 1, gap: 3 }}>
-              <T v="label" color="#FFB070">NOVO RECORDE PESSOAL (PR)</T>
-              <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#F7F3FF' }}>{p.lastPr.label}</T>
-              <T v="caption" color="#DCD0F2">Em {ddmm(p.lastPr.date)}</T>
+              <T v="label" color={brand.heroAccent}>NOVO RECORDE PESSOAL (PR)</T>
+              <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: brand.creme }}>{p.lastPr.label}</T>
+              <T v="caption" color={brand.heroMuted}>Em {ddmm(p.lastPr.date)}</T>
             </View>
           </Hero>
         </Pressable>

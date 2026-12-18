@@ -34,17 +34,17 @@ export default function Assinatura() {
           const inner = (
             <>
               <Row gap={8}>
-                <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 25, color: on ? '#F7F3FF' : t.text }}>{name}</T>
-                {tag ? <Badge text={tag} bg={on ? '#FFFFFF' : undefined} color={on ? '#6A35E0' : undefined} gradient={on ? undefined : brand.ouro} /> : null}
+                <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 25, color: on ? brand.creme : t.text }}>{name}</T>
+                {tag ? <Badge text={tag} bg={on ? '#FFFFFF' : undefined} color={on ? brand.accentDeep : undefined} gradient={on ? undefined : brand.ouro} /> : null}
                 <View style={{ flex: 1 }} />
                 <Radio on={on} light={on} />
               </Row>
               <Row gap={6} style={{ alignItems: 'baseline' }}>
-                <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 31, color: on ? '#F7F3FF' : t.text }}>{price}</T>
+                <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 31, color: on ? brand.creme : t.text }}>{price}</T>
                 <T style={{ fontSize: 13, color: sub }}>/ mês · {lim}</T>
               </Row>
               <View style={{ gap: 4 }}>
-                {feats.map((f) => <Row key={f} gap={6}><Icon name="check" size={14} color={on ? '#FFFFFF' : '#8B4DFF'} strokeWidth={3} /><T style={{ fontSize: 13, color: sub }}>{f}</T></Row>)}
+                {feats.map((f) => <Row key={f} gap={6}><Icon name="check" size={14} color={on ? '#FFFFFF' : brand.accent} strokeWidth={3} /><T style={{ fontSize: 13, color: sub }}>{f}</T></Row>)}
               </View>
             </>
           );

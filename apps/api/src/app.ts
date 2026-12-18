@@ -5,6 +5,7 @@ import { API_ROOT, UPLOADS_DIR } from './db/paths.js';
 import { errorHandler } from './lib/http.js';
 import { currentUser } from './middleware/auth.js';
 import { pro } from './routes/pro.js';
+import { care } from './routes/care.js';
 import { ai } from './routes/ai.js';
 import { me } from './routes/me.js';
 import { messages } from './routes/messages.js';
@@ -35,6 +36,7 @@ export function createApp() {
   api.use(messages);
   api.use(ai);
   api.use(pro);
+  api.use(care);
   app.use('/api/v1', api);
 
   app.use((_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));

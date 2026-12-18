@@ -38,11 +38,11 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingBottom: Math.max(insets.bottom, 12) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, borderRadius: 999, backgroundColor: t.tabBar,
         borderWidth: 1, borderColor: t.mode === 'light' ? '#FFFFFF' : t.border,
-        shadowColor: '#5B2BD6', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}>
+        shadowColor: brand.deep, shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}>
         {left.map(item)}
         <Pressable accessibilityRole="button" accessibilityLabel="Iniciar treino" onPress={() => router.push('/iniciar-treino')}>
           <LinearGradient colors={brand.ouro} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="plus" size={26} color="#1E1029" strokeWidth={2.6} />
+            <Icon name="plus" size={26} color={brand.cacauText} strokeWidth={2.6} />
           </LinearGradient>
         </Pressable>
         {right.map(item)}

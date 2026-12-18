@@ -7,7 +7,8 @@ import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { Icon, type IconName } from '@/components/Icon';
 import { Group, Label, ListItem, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
-import { brand, fonts } from '@/theme/tokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { COLOR_THEMES, brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function Configuracoes() {
@@ -44,7 +45,27 @@ export default function Configuracoes() {
     <Screen>
       <TopBar title="CONFIGURAÇÕES" />
       <View style={{ gap: 8 }}>
-        <Label>APARÊNCIA</Label>
+        <Label>TEMA DE CORES</Label>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Tema de cores" style={{ flexDirection: 'row', gap: 10 }}>
+          {COLOR_THEMES.map((th) => {
+            const on = (p.colorTheme ?? 'aurora') === th.key;
+            return (
+              <Pressable key={th.key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`Tema ${th.name}. ${th.sub}`} onPress={() => set({ colorTheme: th.key })}
+                style={{ flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: t.surface, borderWidth: on ? 2 : 1, borderColor: on ? brand.ouroDeep : t.border }}>
+                <LinearGradient colors={th.swatch as unknown as readonly [string, string, ...string[]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 78, padding: 10, alignItems: 'flex-end' }}>
+                  {on ? <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={14} strokeWidth={3} color={th.swatch[2]} /></View> : null}
+                </LinearGradient>
+                <View style={{ padding: 12, gap: 2 }}>
+                  <T style={{ fontSize: 16, fontFamily: fonts.bold }}>{th.name}</T>
+                  <T style={{ fontSize: 12 }} tone="muted">{th.sub}</T>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <View style={{ gap: 8 }}>
+        <Label>MODO</Label>
         <View accessibilityRole="radiogroup" accessibilityLabel="Aparência" style={{ flexDirection: 'row', gap: 8 }}>
           {themes.map(([k, icon, l]) => (
             <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: p.theme === k }} onPress={() => set({ theme: k })}
@@ -79,7 +100,7 @@ export default function Configuracoes() {
         </Row>
         <ListItem icon="globe" title="Idioma" sub="Português (Brasil)" last right={<View />} />
       </Group>
-      <View style={{ gap: 10, padding: 16, borderRadius: 22, borderWidth: 1.5, borderColor: '#D9CCFF' }}>
+      <View style={{ gap: 10, padding: 16, borderRadius: 22, borderWidth: 1.5, borderColor: brand.lavender2 }}>
         <Row gap={10}><Icon name="trash" size={20} color={t.brasaText} /><T style={{ flex: 1, fontSize: 15, fontFamily: fonts.bold }} tone="brasa">Excluir conta</T></Row>
         <T v="caption" tone="text2">Apaga treinos, medidas, fotos e mensagens em 30 dias. Antes, dá para baixar uma cópia dos seus dados.</T>
         <View style={{ alignSelf: 'flex-start' }}>

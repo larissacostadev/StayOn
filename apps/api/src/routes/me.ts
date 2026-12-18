@@ -19,7 +19,7 @@ export function serializeProfile(userId: number) {
     avatarUrl: p.avatar_url, avatarTone: p.avatar_tone, level: levelOf(userId).label, startLevel: p.level, focusModality: p.focus_modality,
     modalities: parseJson<string[]>(p.modalities, []), goals: parseJson<string[]>(p.goals, []), trainingDays: parseJson<number[]>(p.training_days, []), reminderSlot: p.reminder_slot,
     phone: p.phone, birthDate: p.birth_date, sex: p.sex, heightCm: p.height_cm, address: parseJson<Record<string, string>>(p.address, {}),
-    showLevel: !!p.show_level, showStreak: !!p.show_streak, theme: p.theme, unitsDistance: p.units_distance, unitsWeight: p.units_weight,
+    showLevel: !!p.show_level, showStreak: !!p.show_streak, theme: p.theme, colorTheme: p.color_theme ?? 'aurora', unitsDistance: p.units_distance, unitsWeight: p.units_weight,
     notifications: parseJson<Record<string, boolean>>(p.notifications, {}), privacy: p.privacy, hideRouteEnds: !!p.hide_route_ends,
     weeklyGoal: p.weekly_goal, proTitle: p.pro_title, onboardingDone: !!p.onboarding_done, passwordChangedAt: p.password_changed_at,
     proProfile: parseJson<Record<string, unknown>>(p.pro_profile, {}),
@@ -89,6 +89,7 @@ me.patch('/personal', (req, res) => {
 
 const settingsSchema = z.object({
   theme: z.enum(['light', 'dark', 'auto']).optional(),
+  colorTheme: z.enum(['aurora', 'brasa']).optional(),
   unitsDistance: z.enum(['km', 'mi']).optional(),
   unitsWeight: z.enum(['kg', 'lb']).optional(),
   notifications: z.object({ reminders: z.boolean(), messages: z.boolean(), reactions: z.boolean(), news: z.boolean() }).partial().optional(),
@@ -106,7 +107,7 @@ me.patch('/settings', (req, res) => {
     const cur = parseJson<Record<string, boolean>>((db.prepare('SELECT notifications FROM profiles WHERE user_id = ?').get(req.userId) as P).notifications, {});
     notifications = JSON.stringify({ ...cur, ...b.notifications });
   }
-  update(req.userId, { theme: b.theme, units_distance: b.unitsDistance, units_weight: b.unitsWeight, notifications, privacy: b.privacy,
+  update(req.userId, { theme: b.theme, color_theme: b.colorTheme, units_distance: b.unitsDistance, units_weight: b.unitsWeight, notifications, privacy: b.privacy,
     hide_route_ends: b.hideRouteEnds === undefined ? undefined : Number(b.hideRouteEnds), weekly_goal: b.weeklyGoal, training_days: b.trainingDays && JSON.stringify(b.trainingDays), reminder_slot: b.reminderSlot });
   res.json(serializeProfile(req.userId));
 });

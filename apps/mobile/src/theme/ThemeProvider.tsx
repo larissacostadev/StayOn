@@ -1,19 +1,23 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import { useMe } from '@/api/hooks';
-import { dark, light, type Palette } from './tokens';
+import { applyColorTheme, currentColorTheme, dark, light, type Palette } from './tokens';
 
 const ThemeCtx = createContext<Palette>(light);
 
-/** Appearance follows the user's setting (claro / escuro / automático = phone). */
+/** Appearance follows the user's settings: color theme (Aurora / Brasa) and mode (claro / escuro / automático = phone). */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const { data } = useMe();
   const pref = data?.profile.theme ?? 'auto';
+  const color = data?.profile.colorTheme ?? 'aurora';
+  // Swap the shared color objects before anything below renders with them.
+  if (currentColorTheme() !== color) applyColorTheme(color);
   const palette = useMemo(() => {
     const mode = pref === 'auto' ? (system === 'dark' ? 'dark' : 'light') : pref;
-    return mode === 'dark' ? dark : light;
-  }, [pref, system]);
+    // A fresh object per theme, so every screen reading the theme renders again with the new colors.
+    return { ...(mode === 'dark' ? dark : light), themeKey: color } as Palette;
+  }, [pref, system, color]);
   return <ThemeCtx.Provider value={palette}>{children}</ThemeCtx.Provider>;
 }
 

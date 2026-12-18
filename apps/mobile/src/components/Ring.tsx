@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
+import { brand } from '@/theme/tokens';
 
 let gid = 0;
 
 /** The brand "O": progress ring that starts at the top and runs clockwise. Full ring only for achievements. */
-export function Ring({ size, frac, stroke = 12, track, colors = ['#FFB070', '#8B4DFF'], children, label }: {
+export function Ring({ size, frac, stroke = 12, track, colors = [brand.heroAccent, brand.accent], children, label }: {
   size: number; frac: number; stroke?: number; track?: string; colors?: readonly [string, string]; children?: ReactNode; label?: string;
 }) {
   const t = useTheme();

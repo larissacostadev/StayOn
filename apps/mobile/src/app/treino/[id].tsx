@@ -61,17 +61,17 @@ export default function TreinoScreen() {
       <Hero gap={12}>
         <Row gap={14}>
           <GradientBox style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
-            {wk.letter ? <T style={{ fontFamily: fonts.display, fontSize: 32, color: '#1E1029' }}>{wk.letter}</T> : <Icon name="dumbbell" size={28} />}
+            {wk.letter ? <T style={{ fontFamily: fonts.display, fontSize: 32, color: brand.cacauText }}>{wk.letter}</T> : <Icon name="dumbbell" size={28} />}
           </GradientBox>
           <View style={{ flex: 1, gap: 3 }}>
-            <T v="label" color="#FFB070">{isToday ? `Hoje · ${WEEKDAYS[wk.weekday!]}` : ((w: string) => w.charAt(0).toUpperCase() + w.slice(1))(wk.weekday != null ? WEEKDAYS[wk.weekday] : wk.modality)}</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#F7F3FF' }}>{wk.name}</T>
+            <T v="label" color={brand.heroAccent}>{isToday ? `Hoje · ${WEEKDAYS[wk.weekday!]}` : ((w: string) => w.charAt(0).toUpperCase() + w.slice(1))(wk.weekday != null ? WEEKDAYS[wk.weekday] : wk.modality)}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: brand.creme }}>{wk.name}</T>
           </View>
         </Row>
         <Row gap={14} wrap>
-          <Row gap={6}><Icon name="dumbbell" size={16} color="#DCD0F2" /><T v="caption" color="#DCD0F2">{items.length} exercícios</T></Row>
-          {wk.estMinutes ? <Row gap={6}><Icon name="clock" size={16} color="#DCD0F2" /><T v="caption" color="#DCD0F2">~{wk.estMinutes} min</T></Row> : null}
-          <Row gap={6}><Icon name="user" size={16} color="#DCD0F2" /><T v="caption" color="#DCD0F2">{wk.byMe || !wk.author ? 'por você' : `por ${wk.author.name}`}</T></Row>
+          <Row gap={6}><Icon name="dumbbell" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>{items.length} exercícios</T></Row>
+          {wk.estMinutes ? <Row gap={6}><Icon name="clock" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>~{wk.estMinutes} min</T></Row> : null}
+          <Row gap={6}><Icon name="user" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>{wk.byMe || !wk.author ? 'por você' : `por ${wk.author.name}`}</T></Row>
         </Row>
       </Hero>
       {wk.notes ? <CoachNote name={wk.byMe || !wk.author ? 'Nota' : firstName(wk.author.name)} text={wk.notes} /> : null}

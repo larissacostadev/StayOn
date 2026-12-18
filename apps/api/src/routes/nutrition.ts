@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db, parseJson } from '../db/index.js';
 import type { Ingredient } from '../db/recipes.js';
 import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
-import { today } from '../lib/util.js';
+import { addDays, today, weekStart } from '../lib/util.js';
 import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
 import { userCard } from '../services/stats.js';
 
@@ -94,11 +94,11 @@ nutrition.put('/recipes/:id/favorite', (req, res) => {
 nutrition.get('/meals/:id/options', (req, res) => {
   const m = ownMeal(idParam(req), req.userId);
   const date = String(req.query.date ?? today());
-  const log = db.prepare('SELECT option_id FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
+  const log = db.prepare('SELECT option_id, free, free_note FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
   const coach = m.author_id && m.author_id !== req.userId ? userCard(m.author_id) : null;
   res.json({
     meal: { id: m.id, time: m.time, name: m.name, kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g },
-    coach, options: optionsOf(m), done: !!log, chosenOptionId: log?.option_id ?? null,
+    coach, options: optionsOf(m), done: !!log, chosenOptionId: log?.option_id ?? null, free: !!log?.free, freeNote: (log?.free_note as string | null) ?? null, freeWeek: freeWeek(req.userId, date),
   });
 });
 
@@ -106,14 +106,16 @@ nutrition.get('/nutrition/day', (req, res) => {
   const date = String(req.query.date ?? today());
   const target = db.prepare('SELECT * FROM nutrition_targets WHERE user_id = ?').get(req.userId) as R | undefined;
   const meals = (db.prepare('SELECT * FROM meals WHERE user_id = ? ORDER BY time, position').all(req.userId) as R[]).map((m) => {
-    const log = db.prepare('SELECT option_id, photo_url FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
+    const log = db.prepare('SELECT option_id, photo_url, free, free_note FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
     const opt = log?.option_id ? (db.prepare('SELECT * FROM meal_options WHERE id = ?').get(log.option_id) as R | undefined) : undefined;
     const chosen = opt ? optionDto(opt) : null;
     const optionsCount = (db.prepare('SELECT COUNT(*) AS n FROM meal_options WHERE meal_id = ?').get(m.id) as R).n as number;
-    // A finished meal counts with the macros of the option actually eaten.
-    const src = chosen ?? { kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g };
+    // A finished meal counts with the macros of the option actually eaten; a free meal is outside the plan and is not counted.
+    const free = !!log?.free;
+    const src = free ? { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 } : chosen ?? { kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g };
     return {
-      id: m.id, time: m.time, name: m.name, items: chosen ? chosen.items : m.items, kcal: src.kcal, proteinG: src.proteinG, carbsG: src.carbsG, fatG: src.fatG,
+      free, freeNote: (log?.free_note as string | null) ?? null,
+      id: m.id, time: m.time, name: m.name, items: free ? (log?.free_note || 'Refeição livre') : chosen ? chosen.items : m.items, kcal: src.kcal, proteinG: src.proteinG, carbsG: src.carbsG, fatG: src.fatG,
       byMe: m.author_id === req.userId, done: !!log, chosenTitle: chosen?.title ?? null, optionsCount: Math.max(1, optionsCount), photoUrl: (log?.photo_url as string | null) ?? null,
     };
   });
@@ -125,17 +127,21 @@ nutrition.get('/nutrition/day', (req, res) => {
   res.json({
     date, coach: coach ? userCard(coach.pro_id) : null, note: target?.note ?? '',
     target: target ? { kcal: target.kcal, proteinG: target.protein_g, carbsG: target.carbs_g, fatG: target.fat_g, waterMl: target.water_ml } : null,
-    eaten: { kcal: eaten.kcal, proteinG: eaten.p, carbsG: eaten.c, fatG: eaten.f }, waterMl: water, meals, nextMealId,
+    eaten: { kcal: eaten.kcal, proteinG: eaten.p, carbsG: eaten.c, fatG: eaten.f }, waterMl: water, meals, nextMealId, freeWeek: freeWeek(req.userId, date),
   });
 });
 
 nutrition.put('/meals/:id/done', (req, res) => {
   const id = idParam(req);
   ownMeal(id, req.userId);
-  const b = parse(z.object({ done: z.boolean(), date: z.string().optional(), optionId: z.number().int().positive().nullable().optional() }), req.body);
+  const b = parse(z.object({
+    done: z.boolean(), date: z.string().optional(), optionId: z.number().int().positive().nullable().optional(),
+    free: z.boolean().default(false), freeNote: z.string().trim().max(200).nullable().optional(),
+  }), req.body);
   const date = b.date ?? today();
   if (b.optionId != null && !db.prepare('SELECT 1 FROM meal_options WHERE id = ? AND meal_id = ?').get(b.optionId, id)) throw new HttpError(400, 'Essa opção não pertence a esta refeição.');
-  if (b.done) db.prepare('INSERT INTO meal_logs (meal_id, user_id, date, option_id) VALUES (?, ?, ?, ?) ON CONFLICT(meal_id, date) DO UPDATE SET option_id = excluded.option_id').run(id, req.userId, date, b.optionId ?? null);
+  if (b.done) db.prepare(`INSERT INTO meal_logs (meal_id, user_id, date, option_id, free, free_note) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(meal_id, date) DO UPDATE SET option_id = excluded.option_id, free = excluded.free, free_note = excluded.free_note`).run(id, req.userId, date, b.free ? null : b.optionId ?? null, b.free ? 1 : 0, b.free ? b.freeNote || null : null);
   else {
     const old = db.prepare('SELECT photo_url FROM meal_logs WHERE meal_id = ? AND date = ?').get(id, date) as R | undefined;
     db.prepare('DELETE FROM meal_logs WHERE meal_id = ? AND date = ?').run(id, date);
@@ -203,6 +209,14 @@ nutrition.delete('/water/last', (req, res) => {
   db.prepare('DELETE FROM water_logs WHERE id = (SELECT id FROM water_logs WHERE user_id = ? AND date = ? ORDER BY id DESC LIMIT 1)').run(req.userId, date);
   res.status(204).end();
 });
+
+/** Free meals used in the week of `date` and how many the nutritionist allows. */
+export function freeWeek(userId: number, date: string) {
+  const ws = weekStart(date);
+  const used = (db.prepare('SELECT COUNT(*) AS n FROM meal_logs WHERE user_id = ? AND free = 1 AND date >= ? AND date <= ?').get(userId, ws, addDays(ws, 6)) as R).n as number;
+  const allowed = ((db.prepare('SELECT free_meals FROM nutrition_targets WHERE user_id = ?').get(userId) as R | undefined)?.free_meals as number | undefined) ?? 1;
+  return { used, allowed };
+}
 
 function ownMeal(id: number, me: number) {
   const m = db.prepare('SELECT * FROM meals WHERE id = ?').get(id) as R | undefined;

@@ -17,9 +17,9 @@ export default function Index() {
       <Ring size={120} frac={0.75} track={brand.cacauLine} stroke={13} />
       {me.isError ? (
         <View style={{ gap: 12, alignItems: 'center' }}>
-          <T v="h2" color="#F7F3FF" center>SEM CONEXÃO COM A API</T>
-          <T v="bodyS" color="#DCD0F2" center>{(me.error as Error).message}</T>
-          <T v="caption" color="#A698BC" center>Endereço usado: {API_URL}</T>
+          <T v="h2" color={brand.creme} center>SEM CONEXÃO COM A API</T>
+          <T v="bodyS" color={brand.heroMuted} center>{(me.error as Error).message}</T>
+          <T v="caption" color={brand.heroFaint} center>Endereço usado: {API_URL}</T>
           <Button title="Tentar de novo" onPress={() => me.refetch()} loading={me.isFetching} />
         </View>
       ) : null}

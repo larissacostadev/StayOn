@@ -67,10 +67,10 @@ export default function Mensagens() {
         <LinearGradient colors={brand.cacau} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20 }}>
           <Ring size={44} frac={0.75} track={brand.cacauLine} stroke={14} />
           <View style={{ flex: 1, gap: 2 }}>
-            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#F7F3FF' }}>On, seu assistente</T>
-            <T style={{ fontSize: 13, color: '#DCD0F2' }}>Pergunte sobre treino, evolução e rotina</T>
+            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: brand.creme }}>On, seu assistente</T>
+            <T style={{ fontSize: 13, color: brand.heroMuted }}>Pergunte sobre treino, evolução e rotina</T>
           </View>
-          <Icon name="chev-r" size={20} color="#F7F3FF" />
+          <Icon name="chev-r" size={20} color={brand.creme} />
         </LinearGradient>
       </Pressable>
       {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : list.length ? (

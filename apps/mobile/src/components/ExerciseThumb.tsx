@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 import { fileUrl } from '@/api/client';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from './Icon';
 import { T } from './Text';
@@ -41,7 +41,7 @@ export function ExerciseThumb({ url, frames, size = 64, big, name, radius }: { u
         ) : null}
         {big ? (
           <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(46,20,10,0.72)' }}>
-            <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: '#F7F3FF' }}>Foto: Free Exercise DB · domínio público</T>
+            <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: brand.creme }}>Foto: Free Exercise DB · domínio público</T>
           </View>
         ) : null}
       </View>

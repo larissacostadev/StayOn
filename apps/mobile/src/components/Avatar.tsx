@@ -7,16 +7,16 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { Ring } from './Ring';
 import { T } from './Text';
 
-const TONES: Record<string, { colors: readonly [string, string]; text: string }> = {
-  damasco: { colors: brand.damasco, text: '#1E1029' },
-  ouro: { colors: brand.ouro, text: '#1E1029' },
+const TONES = (): Record<string, { colors: readonly [string, string]; text: string }> => ({
+  damasco: { colors: brand.damasco, text: brand.cacauText },
+  ouro: { colors: brand.ouro, text: brand.cacauText },
   brasa: { colors: brand.brasa, text: '#FFFFFF' },
-  cacau: { colors: brand.cacau, text: '#FFB070' },
-};
+  cacau: { colors: brand.cacau, text: brand.heroAccent },
+});
 
 export function Avatar({ initials, url, tone = 'damasco', size = 40, ring, label }: { initials: string; url?: string | null; tone?: string; size?: number; ring?: number; label?: string }) {
   const t = useTheme();
-  const c = TONES[tone] ?? TONES.damasco;
+  const tones = TONES(); const c = tones[tone] ?? tones.damasco;
   const src = fileUrl(url);
   const inner = (
     <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }} accessible={!!label} accessibilityLabel={label}>
@@ -25,7 +25,7 @@ export function Avatar({ initials, url, tone = 'damasco', size = 40, ring, label
       ) : (
         <LinearGradient colors={t.mode === 'dark' && tone === 'damasco' ? t.damasco : c.colors} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ fontFamily: fonts.displayBold, fontSize: size * 0.42, lineHeight: size * 0.5, color: t.mode === 'dark' && tone === 'damasco' ? '#F7F3FF' : c.text }}>{initials}</T>
+          <T style={{ fontFamily: fonts.displayBold, fontSize: size * 0.42, lineHeight: size * 0.5, color: t.mode === 'dark' && tone === 'damasco' ? brand.creme : c.text }}>{initials}</T>
         </LinearGradient>
       )}
     </View>

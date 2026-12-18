@@ -143,8 +143,8 @@ export default function TreinoAoVivo() {
   const gpsLabel = { off: '', asking: 'Pedindo acesso ao GPS…', denied: 'GPS sem permissão. O treino registra só o tempo.', searching: 'Procurando sinal de GPS…', ok: '' }[gps];
   const cell = (v: string, l: string, u = '') => (
     <View style={{ flex: 1, gap: 4, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255, 243, 227, 0.06)', borderWidth: 1, borderColor: 'rgba(255, 243, 227, 0.1)' }}>
-      <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.7, color: '#DCD0F2' }}>{l}</T>
-      <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: '#F7F3FF' }}>{v}<T style={{ fontFamily: fonts.display, fontSize: 15, color: '#F7F3FF' }}>{u}</T></T>
+      <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.7, color: brand.heroMuted }}>{l}</T>
+      <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: brand.creme }}>{v}<T style={{ fontFamily: fonts.display, fontSize: 15, color: brand.creme }}>{u}</T></T>
     </View>
   );
 
@@ -153,17 +153,17 @@ export default function TreinoAoVivo() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, gap: 18 }} scrollEnabled={!locked}>
         <Row gap={8}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: brand.cacauLine }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: paused ? '#A698BC' : '#8B4DFF' }} />
-            <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#FFB070' }}>{label} · {paused ? 'pausado' : 'ao vivo'}</T>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: paused ? brand.heroFaint : brand.accent }} />
+            <T style={{ fontSize: 13, fontFamily: fonts.bold, color: brand.heroAccent }}>{label} · {paused ? 'pausado' : 'ao vivo'}</T>
           </View>
           <View style={{ flex: 1 }} />
-          <Row gap={6}><Icon name="watch" size={18} color="#DCD0F2" /><T v="caption" color="#DCD0F2">Sem relógio</T></Row>
+          <Row gap={6}><Icon name="watch" size={18} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>Sem relógio</T></Row>
         </Row>
         {useGps ? <RouteMap height={200} dark points={routePts} label={gps === 'ok' ? 'Percurso em andamento' : gpsLabel} /> : null}
-        {gpsLabel ? <T v="caption" color="#DCD0F2" center>{gpsLabel}</T> : null}
+        {gpsLabel ? <T v="caption" color={brand.heroMuted} center>{gpsLabel}</T> : null}
         <View style={{ alignItems: 'center', gap: 4 }}>
-          <T v="label" color="#FFB070">TEMPO</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 92, lineHeight: 92, color: '#F7F3FF' }} accessibilityLabel={`Tempo ${clock(elapsed)}`}>{clock(elapsed)}</T>
+          <T v="label" color={brand.heroAccent}>TEMPO</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 92, lineHeight: 92, color: brand.creme }} accessibilityLabel={`Tempo ${clock(elapsed)}`}>{clock(elapsed)}</T>
         </View>
         <View style={{ gap: 10 }}>
           {useGps ? (
@@ -180,30 +180,30 @@ export default function TreinoAoVivo() {
         {useGps && goalM ? (
           <View style={{ gap: 8 }}>
             <Row>
-              <T style={{ flex: 1, fontSize: 13, fontFamily: fonts.semibold, color: '#DCD0F2' }}>Meta {num(goalM / 1000)} km</T>
-              <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#FFB070' }}>{Math.min(100, Math.round((d / goalM) * 100))}%</T>
+              <T style={{ flex: 1, fontSize: 13, fontFamily: fonts.semibold, color: brand.heroMuted }}>Meta {num(goalM / 1000)} km</T>
+              <T style={{ fontSize: 13, fontFamily: fonts.bold, color: brand.heroAccent }}>{Math.min(100, Math.round((d / goalM) * 100))}%</T>
             </Row>
             <ProgressBar frac={d / goalM} track={brand.cacauLine} />
           </View>
         ) : null}
         {splits.current.length ? (
           <View style={{ gap: 10 }}>
-            <T v="label" color="#FFB070">PARCIAIS</T>
+            <T v="label" color={brand.heroAccent}>PARCIAIS</T>
             {splits.current.map((s, i) => (
               <Row key={i} gap={10}>
-                <T style={{ width: 40, fontSize: 13, color: '#DCD0F2' }}>KM {i + 1}</T>
+                <T style={{ width: 40, fontSize: 13, color: brand.heroMuted }}>KM {i + 1}</T>
                 <View style={{ flex: 1, height: 8, borderRadius: 999, backgroundColor: brand.cacauLine, overflow: 'hidden' }}>
                   <GradientBox style={{ width: `${Math.round((Math.min(...splits.current) / s) * 100)}%`, height: '100%', borderRadius: 999 }} />
                 </View>
-                <T style={{ width: 52, textAlign: 'right', fontFamily: fonts.displayBold, fontSize: 16, color: '#F7F3FF' }}>{pace(s)}</T>
+                <T style={{ width: 52, textAlign: 'right', fontFamily: fonts.displayBold, fontSize: 16, color: brand.creme }}>{pace(s)}</T>
               </Row>
             ))}
           </View>
         ) : null}
         <Row gap={24} style={{ justifyContent: 'center', marginTop: 4 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={locked ? 'Desbloquear tela' : 'Bloquear tela'} onPress={() => setLocked((v) => !v)}
-            style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: locked ? '#FFB070' : brand.cacauLine, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="lock" size={24} color={locked ? '#1E1029' : '#F7F3FF'} />
+            style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: locked ? brand.heroAccent : brand.cacauLine, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="lock" size={24} color={locked ? brand.cacauText : brand.creme} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={paused ? 'Retomar' : 'Pausar'} disabled={locked} onPress={togglePause} style={{ opacity: locked ? 0.5 : 1 }}>
             <GradientBox style={{ width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -216,7 +216,7 @@ export default function TreinoAoVivo() {
             </GradientBox>
           </Pressable>
         </Row>
-        <T v="caption" color="#DCD0F2" center>{locked ? 'Tela bloqueada. Toque no cadeado para liberar.' : 'Toque no quadrado para finalizar'}</T>
+        <T v="caption" color={brand.heroMuted} center>{locked ? 'Tela bloqueada. Toque no cadeado para liberar.' : 'Toque no quadrado para finalizar'}</T>
       </ScrollView>
     </LinearGradient>
   );

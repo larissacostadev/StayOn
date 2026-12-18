@@ -4,7 +4,7 @@ export type Profile = {
   id: number; email: string; role: 'user' | 'pro'; displayName: string; fullName: string | null; username: string; initials: string; bio: string; city: string;
   avatarUrl: string | null; avatarTone: string; level: string; startLevel: string; focusModality: string | null; modalities: string[]; goals: string[]; trainingDays: number[]; reminderSlot: string | null;
   phone: string | null; birthDate: string | null; sex: string | null; heightCm: number | null; address: Record<string, string>;
-  showLevel: boolean; showStreak: boolean; theme: 'light' | 'dark' | 'auto'; unitsDistance: 'km' | 'mi'; unitsWeight: 'kg' | 'lb';
+  showLevel: boolean; showStreak: boolean; theme: 'light' | 'dark' | 'auto'; colorTheme: 'aurora' | 'brasa'; unitsDistance: 'km' | 'mi'; unitsWeight: 'kg' | 'lb';
   notifications: { reminders?: boolean; messages?: boolean; reactions?: boolean; news?: boolean }; privacy: 'public' | 'followers'; hideRouteEnds: boolean;
   weeklyGoal: number; proTitle: string | null; onboardingDone: boolean; passwordChangedAt: string | null; proProfile: ProProfile;
 };
@@ -52,11 +52,12 @@ export type LastSets = { date: string | null; sets: { setNumber: number; reps: n
 
 export type NutritionDay = {
   date: string; coach: UserCard | null; note: string; target: { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number } | null;
-  eaten: { kcal: number; proteinG: number; carbsG: number; fatG: number }; waterMl: number; nextMealId: number | null;
-  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean; chosenTitle?: string | null; optionsCount?: number; photoUrl?: string | null }[];
+  eaten: { kcal: number; proteinG: number; carbsG: number; fatG: number }; waterMl: number; nextMealId: number | null; freeWeek?: FreeWeek;
+  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean; chosenTitle?: string | null; optionsCount?: number; photoUrl?: string | null; free?: boolean; freeNote?: string | null }[];
 };
 
-export type Measurement = { id: number; date: string; source: string; weightKg: number | null; bodyFatPct: number | null; muscleKg: number | null; fatKg: number | null; waterPct: number | null; waistCm: number | null; hipCm: number | null; armCm: number | null; thighCm: number | null };
+export type Measurement = { id: number; date: string; source: string; weightKg: number | null; bodyFatPct: number | null; muscleKg: number | null; fatKg: number | null; waterPct: number | null; waistCm: number | null; hipCm: number | null; armCm: number | null; thighCm: number | null;
+  chestCm?: number | null; calfCm?: number | null; visceralFat?: number | null; bmrKcal?: number | null; authorId?: number | null; authorName?: string | null };
 
 export type Records = { k1: { time: number; date: string } | null; k5: { time: number; date: string; id: number } | null; k10: { time: number; date: string } | null; half: { time: number; date: string } | null; longest: { m: number; date: string } | null };
 
@@ -96,7 +97,7 @@ export type ProProfile = {
 export type ProAlert = { client: UserCard; kind: 'stopped' | 'message' | 'record'; text: string; action: string; conversationId?: number; activityId?: number; postId?: number; liked?: boolean };
 export type ProCaps = { training: boolean; nutrition: boolean };
 export type ProDashboard = {
-  caps: ProCaps;
+  caps: ProCaps; consultations?: { id: number; startsAt: string; mode: ConsultMode; reason: string; client: UserCard; joinUrl: string | null }[];
   clientList: (UserCard & { lastActivity: string | null })[]; clients: number; active: number; trainedToday: number; plannedToday: number; weekWorkouts: number; weekPrs: number; alerts: ProAlert[];
   today: { id: number; type: string; title: string; who: string; time: string; durationS: number; distanceM: number | null; setsCount: number | null }[]; invite: string | null;
 };
@@ -108,7 +109,7 @@ export type Macros = { kcal: number; proteinG: number; carbsG: number; fatG: num
 export type Recipe = Macros & { id: number; name: string; category: string; minutes: number; difficulty: string; portion: string; tip: string; ingredients: Ingredient[]; steps: string[]; byLibrary: boolean; inPlan?: boolean; planAuthor?: string | null; favorite?: boolean; planMeal?: { id: number; name: string; optionId: number; optionIndex: number } | null };
 export type RecipeSuggestion = { recipe: Recipe; meal: string; coach: UserCard; swapFor: string | null } | null;
 export type MealOption = Macros & { id: number | null; title: string; isDefault: boolean; recipeId: number | null; minutes: number | null; difficulty: string | null; items: string; ingredients: Ingredient[]; steps: string[] };
-export type MealOptions = { meal: Macros & { id: number; time: string; name: string }; coach: UserCard | null; options: MealOption[]; done: boolean; chosenOptionId: number | null };
+export type MealOptions = { meal: Macros & { id: number; time: string; name: string }; coach: UserCard | null; options: MealOption[]; done: boolean; chosenOptionId: number | null; free?: boolean; freeNote?: string | null; freeWeek?: FreeWeek };
 
 // ------------------------------------------------------------------ professional: prescribing
 export type CoachKind = 'training' | 'nutrition';
@@ -116,9 +117,27 @@ export type ProClient = UserCard & { kinds: CoachKind[]; lastActivity: string | 
 export type Food = { id: number; name: string; measure: string; grams: string; kcal: number; proteinG: number; carbsG: number; fatG: number; mine: boolean };
 /** A food in a prescribed meal: values per portion, times qty portions. */
 export type MealFood = { foodId: number | null; name: string; measure: string; grams: string; qty: number; kcal: number; proteinG: number; carbsG: number; fatG: number };
-export type DietTargets = { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number; note: string };
+export type DietTargets = { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number; freeMeals?: number; note: string };
 export type ProClientDetail = {
   client: UserCard; kinds: CoachKind[]; caps: ProCaps; lastActivity: string | null;
   workouts: { id: number; letter: string | null; name: string; modality: string; weekday: number | null; byMe: boolean; authorName: string | null; exerciseCount: number; setCount: number; lastDoneAt: string | null }[];
   diet: { targets: DietTargets | null; authorName: string | null; byMe: boolean; meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byClient: boolean; foods: MealFood[]; optionsCount: number }[] };
 };
+
+// ------------------------------------------------------------------ follow-up: free meals, consultations, routine, attachments
+export type FreeWeek = { used: number; allowed: number };
+export type ConsultMode = 'video' | 'call' | 'presencial';
+export type Consultation = {
+  id: number; startsAt: string; minutes: number; mode: ConsultMode; reason: string; status: 'scheduled' | 'cancelled'; joinUrl: string | null;
+  client: UserCard; pro: UserCard; mine: boolean; iAmPro: boolean;
+};
+export type ClientRoutine = {
+  date: string; days: { date: string; trained: boolean; meals: number }[];
+  activities: { id: number; type: string; title: string; place: string | null; time: string; durationS: number; distanceM: number | null; setsCount: number | null; isPr: boolean; prLabel: string | null; completion: { done: number; total: number } | null }[];
+  planned: { title: string; minutes: number | null }[];
+  meals: { id: number; time: string; name: string; kcal: number; done: boolean; free: boolean; freeNote: string | null; chosen: string | null; photoUrl: string | null }[];
+  water: { ml: number; target: number }; freeWeek: FreeWeek;
+};
+export type ClientFileKind = 'exame' | 'bioimpedancia' | 'avaliacao' | 'outro';
+export type ClientFile = { id: number; name: string; kind: ClientFileKind; note: string; url: string; mime: string; size: number; summary: string; provider: string; createdAt: string };
+export type ClientAiMessage = { id: number; role: 'user' | 'assistant'; content: string; provider: string; createdAt: string };

@@ -10,7 +10,7 @@ import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Card, GradientBox, H2, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
 import { monthName, num } from '@/lib/format';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** "Pés na largura dos ombros. Desça..." → one step per sentence. */
@@ -47,7 +47,7 @@ export default function ExercicioInfo() {
         <ExerciseThumb url={e.mediaUrl} frames={e.mediaFrames} big name={e.name} />
         {e.mediaUrl ? (
           <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(32,13,6,0.7)' }}>
-            <T style={{ fontSize: 10, fontFamily: fonts.semibold, color: '#F7F3FF' }}>Foto: Free Exercise DB · domínio público</T>
+            <T style={{ fontSize: 10, fontFamily: fonts.semibold, color: brand.creme }}>Foto: Free Exercise DB · domínio público</T>
           </View>
         ) : null}
       </View>
@@ -63,7 +63,7 @@ export default function ExercicioInfo() {
           <H2>Como fazer</H2>
           {steps.map((s, i) => (
             <Row key={i} gap={10} style={{ alignItems: 'flex-start' }}>
-              <GradientBox style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#1E1029' }}>{i + 1}</T></GradientBox>
+              <GradientBox style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: brand.cacauText }}>{i + 1}</T></GradientBox>
               <T v="bodyS" tone="text2" style={{ flex: 1 }}>{s}</T>
             </Row>
           ))}
@@ -90,7 +90,7 @@ export default function ExercicioInfo() {
         <Card gap={12}>
           <H2>Evolução</H2>
           <Segmented items={[{ key: 'load', label: 'Carga' }, { key: 'reps', label: 'Repetições' }]} value={metric} onChange={setMetric} />
-          <LineChart series={[{ values, color: '#8B4DFF' }]} xLabels={labels} height={150} fmt={(v) => num(v, 0)}
+          <LineChart series={[{ values, color: brand.accent }]} xLabels={labels} height={150} fmt={(v) => num(v, 0)}
             label={metric === 'load' ? `Carga máxima por semana, de ${num(values.find((v) => v != null) ?? 0)} a ${num(values[values.length - 1] ?? 0)} kg` : 'Repetições máximas por semana'} />
         </Card>
       ) : null}

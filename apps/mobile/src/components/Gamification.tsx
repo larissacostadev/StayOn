@@ -36,7 +36,7 @@ export function Medal({ size = 76, icon, locked, label }: { size?: number; icon:
   return (
     <Ring size={size} frac={1} stroke={11} label={label}>
       <LinearGradient colors={brand.cacau} style={{ width: inner, height: inner, borderRadius: inner / 2, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={size * 0.32} color="#FFB070" strokeWidth={2.2} />
+        <Icon name={icon} size={size * 0.32} color={brand.heroAccent} strokeWidth={2.2} />
       </LinearGradient>
     </Ring>
   );
@@ -48,11 +48,11 @@ export function LevelBadge({ level, size = 44, dark }: { level: LevelInfo; size?
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessible accessibilityLabel={`${level.label}, fase ${level.tier}`}>
       <Ring size={size} frac={levelFrac(level)} stroke={Math.round(size / 9)} track={dark ? brand.cacauLine : undefined}>
-        <T style={{ fontFamily: fonts.display, fontSize: size * 0.38, color: dark ? '#F7F3FF' : t.text }}>{level.number}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: size * 0.38, color: dark ? brand.creme : t.text }}>{level.number}</T>
       </Ring>
       <View>
-        <T style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 21, color: dark ? '#F7F3FF' : undefined }}>{level.label}</T>
-        <T style={{ fontFamily: fonts.semibold, fontSize: 12, color: dark ? '#FFB070' : undefined }} tone="muted">Fase {level.tier}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 21, color: dark ? brand.creme : undefined }}>{level.label}</T>
+        <T style={{ fontFamily: fonts.semibold, fontSize: 12, color: dark ? brand.heroAccent : undefined }} tone="muted">Fase {level.tier}</T>
       </View>
     </View>
   );

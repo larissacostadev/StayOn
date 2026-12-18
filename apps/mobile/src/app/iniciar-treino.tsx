@@ -9,7 +9,7 @@ import { ACTIVITY, Icon } from '@/components/Icon';
 import { Card, Divider, GradientBox, H2, Hero, IconTile, Label, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
 import { OUTDOOR } from '@/lib/geo';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const TYPES = ['run', 'walk', 'bike', 'gym', 'functional', 'hyrox', 'swim', 'yoga', 'other'] as const;
@@ -36,11 +36,11 @@ export default function IniciarTreino() {
           <Hero radius={24} pad={16} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <GradientBox style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Icon name="dumbbell" size={26} /></GradientBox>
             <View style={{ flex: 1, gap: 3 }}>
-              <T v="label" color="#FFB070">{today.isToday ? 'DO SEU PLANO · HOJE' : 'DO SEU PLANO · PRÓXIMO'}</T>
-              <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#F7F3FF' }}>{`${today.letter ? `TREINO ${today.letter} · ` : ''}${today.name}`}</T>
-              <T v="caption" color="#DCD0F2">{[`${today.exerciseCount} exercícios`, today.estMinutes ? `~${today.estMinutes} min` : null, today.author && !today.byMe ? `por ${today.author.name}` : null].filter(Boolean).join(' · ')}</T>
+              <T v="label" color={brand.heroAccent}>{today.isToday ? 'DO SEU PLANO · HOJE' : 'DO SEU PLANO · PRÓXIMO'}</T>
+              <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: brand.creme }}>{`${today.letter ? `TREINO ${today.letter} · ` : ''}${today.name}`}</T>
+              <T v="caption" color={brand.heroMuted}>{[`${today.exerciseCount} exercícios`, today.estMinutes ? `~${today.estMinutes} min` : null, today.author && !today.byMe ? `por ${today.author.name}` : null].filter(Boolean).join(' · ')}</T>
             </View>
-            <Icon name="chev-r" size={22} color="#F7F3FF" />
+            <Icon name="chev-r" size={22} color={brand.creme} />
           </Hero>
         </Pressable>
       ) : null}
@@ -49,7 +49,7 @@ export default function IniciarTreino() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {TYPES.map((k) => {
             const on = k === type;
-            const inner = (<><Icon name={ACTIVITY[k].icon} size={28} color={on ? '#1E1029' : t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold, color: on ? '#1E1029' : t.text }}>{ACTIVITY[k].label}</T></>);
+            const inner = (<><Icon name={ACTIVITY[k].icon} size={28} color={on ? brand.cacauText : t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold, color: on ? brand.cacauText : t.text }}>{ACTIVITY[k].label}</T></>);
             const st = { height: 96, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8 };
             return (
               <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setType(k)} style={{ width: '30%', flexGrow: 1 }}>

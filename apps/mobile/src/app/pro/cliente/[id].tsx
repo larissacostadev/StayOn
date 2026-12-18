@@ -1,12 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useAddCoachKind, useProClient } from '@/api/hooks';
+import { useAddCoachKind, useConsultations, useMe, useProClient } from '@/api/hooks';
 import type { CoachKind, ProClientDetail } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
 import { useMessageTo } from '@/components/Common';
-import { Segmented } from '@/components/Controls';
+import { Chip } from '@/components/Controls';
+import { ConsultationCard } from '@/components/Consult';
+import { FilesAiTab, ProgressTab, RoutineTab } from '@/components/ProClient';
+import { ScrollView } from 'react-native';
 import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { Icon } from '@/components/Icon';
 import { Badge, Card, H2, Note, Row, Screen, TopBar } from '@/components/Layout';
@@ -14,18 +17,22 @@ import { T } from '@/components/Text';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
+type Tab = 'rotina' | 'evolucao' | 'anexos' | CoachKind;
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 /** Professional: one client. Training and diet tabs follow what the professional does and how they follow this person. */
 export default function Cliente() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = useProClient(id);
+  const t = useTheme();
   const msg = useMessageTo();
   const d = q.data;
   const kinds: CoachKind[] = d ? (['training', 'nutrition'] as const).filter((k) => d.caps[k] || d.kinds.includes(k)) : [];
-  const [tab, setTab] = useState<CoachKind>('training');
-  useEffect(() => { if (kinds.length && !kinds.includes(tab)) setTab(kinds[0]); }, [kinds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const me = useMe();
+  const consult = useConsultations(id);
+  const [tab, setTab] = useState<Tab>('rotina');
+  const tabs: { key: Tab; label: string }[] = [{ key: 'rotina', label: 'Rotina' }, { key: 'evolucao', label: 'Evolução' }, { key: 'anexos', label: 'Anexos e IA' },
+    ...kinds.map((k) => ({ key: k as Tab, label: k === 'training' ? 'Treino' : 'Dieta' }))];
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
       <TopBar title={d?.client.name.split(' ')[0] ?? 'Cliente'} right={d ? <IconButton name="comment" label={`Mensagem para ${d.client.name}`} onPress={() => msg(d.client.id)} /> : undefined} />
@@ -38,8 +45,16 @@ export default function Cliente() {
               <T v="caption" tone="muted">{[d.client.level, d.lastActivity ? `último treino em ${d.lastActivity.split('-').reverse().slice(0, 2).join('/')}` : 'sem treinos ainda'].filter(Boolean).join(' · ')}</T>
             </View>
           </Pressable>
-          {kinds.length > 1 ? <Segmented items={kinds.map((k) => ({ key: k, label: k === 'training' ? 'Treino' : 'Dieta' }))} value={tab} onChange={setTab} /> : null}
-          {tab === 'training' ? <TrainingTab d={d} /> : <DietTab d={d} />}
+          {consult.data?.[0] ? <ConsultationCard c={consult.data[0]} /> : (
+            <Pressable accessibilityRole="button" onPress={() => router.push(`/agendar-consulta?clientId=${d.client.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface }}>
+              <Icon name="cal" size={20} color={brand.accent} /><T style={{ flex: 1, fontSize: 15, fontFamily: fonts.semibold }}>Marcar consulta</T><Icon name="chev-r" size={18} color={t.muted} />
+            </Pressable>
+          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {tabs.map((x) => <Chip key={x.key} label={x.label} on={tab === x.key} onPress={() => setTab(x.key)} />)}
+          </ScrollView>
+          {tab === 'rotina' ? <RoutineTab client={d.client} /> : tab === 'evolucao' ? <ProgressTab client={d.client} meId={me.data?.profile.id ?? 0} /> : tab === 'anexos' ? <FilesAiTab client={d.client} />
+            : tab === 'training' ? <TrainingTab d={d} /> : <DietTab d={d} />}
         </>
       ) : null}
     </Screen>
@@ -68,7 +83,7 @@ function TrainingTab({ d }: { d: ProClientDetail }) {
   return (
     <>
       <Pressable accessibilityRole="button" onPress={newWorkout} style={{ height: 64, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: brand.brasaSolid }}>
-        <Icon name="plus" size={22} color="#1E1029" /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: '#1E1029' }}>Receitar treino</T>
+        <Icon name="plus" size={22} color={brand.cacauText} /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: brand.cacauText }}>Receitar treino</T>
       </Pressable>
       <Card gap={0}>
         <H2 right={<T style={{ fontSize: 13, fontFamily: fonts.bold }}>{d.workouts.length}</T>}>Plano de treino</H2>
@@ -100,7 +115,7 @@ function DietTab({ d }: { d: ProClientDetail }) {
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => router.push(`/pro/dieta/${d.client.id}`)} style={{ height: 64, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: brand.brasaSolid }}>
-        <Icon name={d.diet.meals.length ? 'edit' : 'plus'} size={22} color="#1E1029" /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: '#1E1029' }}>{d.diet.meals.length ? 'Editar dieta' : 'Receitar dieta'}</T>
+        <Icon name={d.diet.meals.length ? 'edit' : 'plus'} size={22} color={brand.cacauText} /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: brand.cacauText }}>{d.diet.meals.length ? 'Editar dieta' : 'Receitar dieta'}</T>
       </Pressable>
       {tg ? (
         <Card gap={10}>

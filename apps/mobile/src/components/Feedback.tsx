@@ -29,9 +29,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {msg && (
         <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 8, opacity: op,
           transform: [{ translateY: op.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: msg.kind === 'ok' ? '#1A1226' : '#9E2A55', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 }}>
-            <Icon name={msg.kind === 'ok' ? 'check' : 'bell'} size={18} color={msg.kind === 'ok' ? '#FFB070' : '#F7F3FF'} strokeWidth={2.6} />
-            <T style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: '#F7F3FF' }}>{msg.text}</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, backgroundColor: msg.kind === 'ok' ? brand.darkSurface : '#9E2A55', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 }}>
+            <Icon name={msg.kind === 'ok' ? 'check' : 'bell'} size={18} color={msg.kind === 'ok' ? brand.heroAccent : brand.creme} strokeWidth={2.6} />
+            <T style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: brand.creme }}>{msg.text}</T>
           </View>
         </Animated.View>
       )}

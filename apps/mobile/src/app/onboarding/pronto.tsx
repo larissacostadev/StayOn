@@ -10,7 +10,7 @@ import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { isoFromBr } from '@/lib/format';
 import { MODALITIES, levelFrom, useDraft } from '@/lib/onboarding';
-import { brand, fonts } from '@/theme/tokens';
+import { alpha, brand, fonts } from '@/theme/tokens';
 
 const SLOT: Record<string, string> = { 'Manhã cedo': '6:30', 'Almoço': '12:00', 'Fim do dia': '18:30' };
 
@@ -41,7 +41,7 @@ export default function Pronto() {
   return (
     <OB back={false} footer={<Button title="Fazer meu primeiro Tô on" icon="flame" full loading={save.isPending} onPress={finish} />}>
       <View style={{ alignItems: 'center', gap: 18, paddingTop: 20 }}>
-        <Ring size={150} frac={0.25} track="rgba(139,77,255,0.18)" stroke={12} label="Dia 1">
+        <Ring size={150} frac={0.25} track={alpha(brand.accent, 0.18)} stroke={12} label="Dia 1">
           <T style={{ fontFamily: fonts.display, fontSize: 26, color: brand.ouroDeep }}>DIA 1</T>
         </Ring>
         <T style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 43, textAlign: 'center' }}>{'SEU StayOn\nESTÁ ON.'}</T>
@@ -49,7 +49,7 @@ export default function Pronto() {
       </View>
       <Glass radius={22} style={{ paddingVertical: 6, paddingHorizontal: 18 }}>
         {lines.map(([icon, l, v], i) => (
-          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: i === lines.length - 1 ? 0 : 1, borderBottomColor: 'rgba(139,77,255,0.14)' }}>
+          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: i === lines.length - 1 ? 0 : 1, borderBottomColor: alpha(brand.accent, 0.14) }}>
             <Icon name={icon} size={20} color={brand.ouroDeep} />
             <T style={{ flex: 1, fontSize: 15 }} tone="text2">{l}</T>
             <T style={{ fontSize: 15, fontFamily: fonts.bold }}>{v}</T>

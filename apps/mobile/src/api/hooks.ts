@@ -3,6 +3,7 @@ import { api, filePart } from './client';
 import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
+  ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -36,6 +37,11 @@ export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (b: Record<string, unknown>) => api<Profile>('/me/settings', { method: 'PATCH', json: b }),
+    // Appearance changes show at once; the server answer confirms them.
+    onMutate: (b) => {
+      const look = Object.fromEntries(Object.entries(b).filter(([k]) => k === 'theme' || k === 'colorTheme'));
+      if (Object.keys(look).length) qc.setQueryData<Me>(qk.me, (old) => (old ? { ...old, profile: { ...old.profile, ...look } } : old));
+    },
     onSuccess: (profile) => qc.setQueryData<Me>(qk.me, (old) => (old ? { ...old, profile } : old)),
   });
 }
@@ -294,7 +300,68 @@ export function useMealPhoto(mealId: number) {
 export function useCompleteMeal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (p: { id: number; done: boolean; optionId?: number | null }) => api(`/meals/${p.id}/done`, { method: 'PUT', json: { done: p.done, optionId: p.optionId ?? null } }),
+    mutationFn: (p: { id: number; done: boolean; optionId?: number | null; free?: boolean; freeNote?: string | null }) => api(`/meals/${p.id}/done`, { method: 'PUT', json: { done: p.done, optionId: p.optionId ?? null, free: !!p.free, freeNote: p.freeNote ?? null } }),
     onSettled: (_r, _e, p) => { qc.invalidateQueries({ queryKey: qk.nutrition }); qc.invalidateQueries({ queryKey: ['meal-options', p.id] }); },
   });
+}
+
+// ------------------------------------------------------------------ follow-up of a client (professional) and consultations
+export const useClientProgress = (id: number) => useQuery({ queryKey: ['clientProgress', id], queryFn: () => api<Measurement[]>(`/pro/clients/${id}/progress`), enabled: id > 0 });
+export function useSaveClientMeasure(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (b: Partial<Measurement>) => api<Measurement>(`/pro/clients/${id}/measurements`, { method: 'POST', json: b }), onSuccess: () => inv(['clientProgress', id]) });
+}
+export function useDeleteClientMeasure(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (mid: number) => api<void>(`/pro/clients/${id}/measurements/${mid}`, { method: 'DELETE' }), onSuccess: () => inv(['clientProgress', id]) });
+}
+export const useClientRoutine = (id: number, date?: string) => useQuery({ queryKey: ['clientRoutine', id, date ?? 'today'], queryFn: () => api<ClientRoutine>(`/pro/clients/${id}/routine`, { query: { date } }), enabled: id > 0 });
+export const useClientFiles = (id: number) => useQuery({ queryKey: ['clientFiles', id], queryFn: () => api<ClientFile[]>(`/pro/clients/${id}/files`), enabled: id > 0 });
+export function useUploadClientFile(id: number) {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (f: { uri: string; name: string; mime: string; kind: ClientFileKind; note: string; title?: string }) => {
+      const form = new FormData();
+      form.append('file', filePart(f.uri, f.name, f.mime));
+      form.append('kind', f.kind);
+      form.append('note', f.note);
+      if (f.title) form.append('name', f.title);
+      return api<ClientFile>(`/pro/clients/${id}/files`, { method: 'POST', form });
+    },
+    onSuccess: () => inv(['clientFiles', id]),
+  });
+}
+export function useResummarizeFile(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (fid: number) => api<ClientFile>(`/pro/clients/${id}/files/${fid}/summary`, { method: 'POST' }), onSuccess: () => inv(['clientFiles', id]) });
+}
+export function useDeleteClientFile(id: number) {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (fid: number) => api<void>(`/pro/clients/${id}/files/${fid}`, { method: 'DELETE' }), onSuccess: () => inv(['clientFiles', id]) });
+}
+export const useClientAi = (id: number) => useQuery({ queryKey: ['clientAi', id], queryFn: () => api<ClientAiMessage[]>(`/pro/clients/${id}/ai`), enabled: id > 0 });
+export function useAskClientAi(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (content: string) => api<ClientAiMessage[]>(`/pro/clients/${id}/ai`, { method: 'POST', json: { content } }),
+    onSuccess: (msgs) => qc.setQueryData<ClientAiMessage[]>(['clientAi', id], (old) => [...(old ?? []), ...msgs]),
+  });
+}
+export function useClearClientAi(id: number) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<void>(`/pro/clients/${id}/ai`, { method: 'DELETE' }), onSuccess: () => qc.setQueryData(['clientAi', id], []) });
+}
+export const useConsultations = (clientId?: number) => useQuery({ queryKey: ['consultations', clientId ?? 'all'], queryFn: () => api<Consultation[]>('/consultations', { query: { clientId } }) });
+export const useConsultPros = () => useQuery({ queryKey: ['consultPros'], queryFn: () => api<(import('./types').UserCard & { kinds: string[] })[]>('/consultations/pros') });
+export const useSlots = (proId: number, date: string) => useQuery({ queryKey: ['slots', proId, date], queryFn: () => api<{ time: string; free: boolean }[]>('/consultations/slots', { query: { proId, date } }), enabled: proId > 0 && !!date });
+export function useBookConsultation() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (b: { proId?: number; clientId?: number; startsAt: string; mode: ConsultMode; reason: string }) => api<Consultation>('/consultations', { method: 'POST', json: b }),
+    onSuccess: () => inv(['consultations'], ['slots'], ['proDashboard']),
+  });
+}
+export function useCancelConsultation() {
+  const inv = useInvalidate();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/consultations/${id}`, { method: 'DELETE' }), onSuccess: () => inv(['consultations'], ['slots'], ['proDashboard']) });
 }

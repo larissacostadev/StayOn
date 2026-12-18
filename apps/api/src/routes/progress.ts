@@ -57,9 +57,13 @@ progress.get('/progress', (req, res) => {
   });
 });
 
-const measureDto = (m: R) => ({ id: m.id, date: m.date, source: m.source, weightKg: m.weight_kg, bodyFatPct: m.body_fat_pct, muscleKg: m.muscle_kg, fatKg: m.fat_kg, waterPct: m.water_pct, waistCm: m.waist_cm, hipCm: m.hip_cm, armCm: m.arm_cm, thighCm: m.thigh_cm });
+export const measureDto = (m: R) => ({
+  id: m.id, date: m.date, source: m.source, weightKg: m.weight_kg, bodyFatPct: m.body_fat_pct, muscleKg: m.muscle_kg, fatKg: m.fat_kg, waterPct: m.water_pct,
+  waistCm: m.waist_cm, hipCm: m.hip_cm, armCm: m.arm_cm, thighCm: m.thigh_cm, chestCm: m.chest_cm ?? null, calfCm: m.calf_cm ?? null, visceralFat: m.visceral_fat ?? null, bmrKcal: m.bmr_kcal ?? null,
+  authorId: m.author_id ?? null, authorName: m.author_id ? (db.prepare('SELECT display_name FROM profiles WHERE user_id = ?').get(m.author_id) as R | undefined)?.display_name ?? null : null,
+});
 
-const measureSchema = z.object({
+export const measureSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   source: z.enum(['manual', 'scale']).default('manual'),
   weightKg: z.number().min(20).max(300).nullable().optional(),
@@ -70,18 +74,28 @@ const measureSchema = z.object({
   hipCm: z.number().min(30).max(250).nullable().optional(),
   armCm: z.number().min(10).max(80).nullable().optional(),
   thighCm: z.number().min(20).max(120).nullable().optional(),
+  chestCm: z.number().min(40).max(200).nullable().optional(),
+  calfCm: z.number().min(15).max(80).nullable().optional(),
+  visceralFat: z.number().min(1).max(60).nullable().optional(),
+  bmrKcal: z.number().min(600).max(5000).nullable().optional(),
 });
+
+/** Saves a measurement for userId; authorId is the professional who took it (null when the person logs it). */
+export function insertMeasure(userId: number, b: z.infer<typeof measureSchema>, authorId: number | null) {
+  const fatKg = b.weightKg && b.bodyFatPct ? Math.round(b.weightKg * b.bodyFatPct) / 100 : null;
+  const id = Number(db.prepare(`INSERT INTO measurements (user_id, date, source, weight_kg, body_fat_pct, muscle_kg, fat_kg, water_pct, waist_cm, hip_cm, arm_cm, thigh_cm, chest_cm, calf_cm, visceral_fat, bmr_kcal, author_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(userId, b.date ?? today(), b.source, b.weightKg ?? null, b.bodyFatPct ?? null, b.muscleKg ?? null, fatKg, b.waterPct ?? null, b.waistCm ?? null, b.hipCm ?? null, b.armCm ?? null, b.thighCm ?? null,
+      b.chestCm ?? null, b.calfCm ?? null, b.visceralFat ?? null, b.bmrKcal ?? null, authorId).lastInsertRowid);
+  return measureDto(db.prepare('SELECT * FROM measurements WHERE id = ?').get(id) as R);
+}
 
 progress.get('/measurements', (req, res) => {
   res.json((db.prepare('SELECT * FROM measurements WHERE user_id = ? ORDER BY date DESC').all(req.userId) as R[]).map(measureDto));
 });
 
 progress.post('/measurements', (req, res) => {
-  const b = parse(measureSchema, req.body);
-  const fatKg = b.weightKg && b.bodyFatPct ? Math.round(b.weightKg * b.bodyFatPct) / 100 : null;
-  const id = Number(db.prepare(`INSERT INTO measurements (user_id, date, source, weight_kg, body_fat_pct, muscle_kg, fat_kg, water_pct, waist_cm, hip_cm, arm_cm, thigh_cm) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(req.userId, b.date ?? today(), b.source, b.weightKg ?? null, b.bodyFatPct ?? null, b.muscleKg ?? null, fatKg, b.waterPct ?? null, b.waistCm ?? null, b.hipCm ?? null, b.armCm ?? null, b.thighCm ?? null).lastInsertRowid);
-  res.status(201).json(measureDto(db.prepare('SELECT * FROM measurements WHERE id = ?').get(id) as R));
+  res.status(201).json(insertMeasure(req.userId, parse(measureSchema, req.body), null));
 });
 
 progress.patch('/measurements/:id', (req, res) => {
@@ -89,8 +103,8 @@ progress.patch('/measurements/:id', (req, res) => {
   const m = ownMeasure(id, req.userId);
   const b = parse(measureSchema.partial(), req.body);
   const cur = { ...measureDto(m), ...b };
-  db.prepare(`UPDATE measurements SET date = ?, weight_kg = ?, body_fat_pct = ?, muscle_kg = ?, water_pct = ?, waist_cm = ?, hip_cm = ?, arm_cm = ?, thigh_cm = ? WHERE id = ?`)
-    .run(cur.date, cur.weightKg ?? null, cur.bodyFatPct ?? null, cur.muscleKg ?? null, cur.waterPct ?? null, cur.waistCm ?? null, cur.hipCm ?? null, cur.armCm ?? null, cur.thighCm ?? null, id);
+  db.prepare(`UPDATE measurements SET date = ?, weight_kg = ?, body_fat_pct = ?, muscle_kg = ?, water_pct = ?, waist_cm = ?, hip_cm = ?, arm_cm = ?, thigh_cm = ?, chest_cm = ?, calf_cm = ?, visceral_fat = ?, bmr_kcal = ? WHERE id = ?`)
+    .run(cur.date, cur.weightKg ?? null, cur.bodyFatPct ?? null, cur.muscleKg ?? null, cur.waterPct ?? null, cur.waistCm ?? null, cur.hipCm ?? null, cur.armCm ?? null, cur.thighCm ?? null, cur.chestCm ?? null, cur.calfCm ?? null, cur.visceralFat ?? null, cur.bmrKcal ?? null, id);
   res.json(measureDto(db.prepare('SELECT * FROM measurements WHERE id = ?').get(id) as R));
 });
 

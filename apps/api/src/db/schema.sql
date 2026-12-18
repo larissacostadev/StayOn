@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   show_level       INTEGER NOT NULL DEFAULT 1,
   show_streak      INTEGER NOT NULL DEFAULT 1,
   theme            TEXT NOT NULL DEFAULT 'auto' CHECK (theme IN ('light', 'dark', 'auto')),
+  color_theme      TEXT NOT NULL DEFAULT 'aurora' CHECK (color_theme IN ('aurora', 'brasa')),
   units_distance   TEXT NOT NULL DEFAULT 'km',
   units_weight     TEXT NOT NULL DEFAULT 'kg',
   notifications    TEXT NOT NULL DEFAULT '{"reminders":true,"messages":true,"reactions":true,"news":false}',
@@ -201,6 +202,7 @@ CREATE TABLE IF NOT EXISTS nutrition_targets (
   carbs_g   INTEGER NOT NULL,
   fat_g     INTEGER NOT NULL,
   water_ml  INTEGER NOT NULL DEFAULT 2500,
+  free_meals INTEGER NOT NULL DEFAULT 1, -- free meals allowed per week
   note      TEXT NOT NULL DEFAULT ''
 );
 
@@ -239,6 +241,8 @@ CREATE TABLE IF NOT EXISTS meal_logs (
   date      TEXT NOT NULL,
   option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL,
   photo_url TEXT,
+  free      INTEGER NOT NULL DEFAULT 0,  -- "refeição livre": ate something outside the plan
+  free_note TEXT,
   PRIMARY KEY (meal_id, date)
 );
 
@@ -296,7 +300,12 @@ CREATE TABLE IF NOT EXISTS measurements (
   waist_cm      REAL,
   hip_cm        REAL,
   arm_cm        REAL,
-  thigh_cm      REAL
+  thigh_cm      REAL,
+  chest_cm      REAL,
+  calf_cm       REAL,
+  visceral_fat  REAL,                             -- bioimpedance visceral fat level
+  bmr_kcal      REAL,                             -- basal metabolic rate from the scale
+  author_id     INTEGER REFERENCES users(id) ON DELETE SET NULL  -- professional who recorded it (NULL = the person)
 );
 
 CREATE TABLE IF NOT EXISTS challenges (
@@ -369,6 +378,48 @@ CREATE TABLE IF NOT EXISTS ai_messages (
   cards           TEXT NOT NULL DEFAULT '[]', -- JSON rich cards for the UI
   provider        TEXT NOT NULL DEFAULT 'demo',
   created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Consultations between a client and their professional (video, voice call or in person) to review the plan.
+CREATE TABLE IF NOT EXISTS consultations (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pro_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  starts_at  TEXT NOT NULL,              -- YYYY-MM-DDTHH:MM (local time)
+  minutes    INTEGER NOT NULL DEFAULT 30,
+  mode       TEXT NOT NULL CHECK (mode IN ('video', 'call', 'presencial')),
+  reason     TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'cancelled')),
+  room       TEXT NOT NULL,              -- video room name
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Files a professional keeps about a client (exams, bioimpedance reports), with an AI summary.
+CREATE TABLE IF NOT EXISTS client_files (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pro_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  kind       TEXT NOT NULL DEFAULT 'outro' CHECK (kind IN ('exame', 'bioimpedancia', 'avaliacao', 'outro')),
+  note       TEXT NOT NULL DEFAULT '',
+  url        TEXT NOT NULL,
+  mime       TEXT NOT NULL,
+  size       INTEGER NOT NULL DEFAULT 0,
+  summary    TEXT NOT NULL DEFAULT '',
+  provider   TEXT NOT NULL DEFAULT 'demo',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Questions a professional asks the AI about one client ("Como está indo a Camila?").
+CREATE TABLE IF NOT EXISTS client_ai_messages (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  pro_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+  content    TEXT NOT NULL,
+  provider   TEXT NOT NULL DEFAULT 'demo',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_activities_user ON activities(user_id, started_at);

@@ -12,6 +12,7 @@ import { useMessageTo } from '@/components/Common';
 import { EmptyHero, ErrorState, Loading, Sheet, useToast } from '@/components/Feedback';
 import { ACTIVITY, Icon, type IconName } from '@/components/Icon';
 import { Card, GradientBox, H2, Hero, Row } from '@/components/Layout';
+import { ConsultationCard, MODE, whenText } from '@/components/Consult';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { duration, km, longDate } from '@/lib/format';
@@ -68,27 +69,43 @@ export default function Painel() {
         {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : d ? (
           <>
             <Hero gap={16}>
-              <T v="label" color="#FFB070">SUA TURMA HOJE</T>
+              <T v="label" color={brand.heroAccent}>SUA TURMA HOJE</T>
               <Row gap={18}>
                 <Ring size={96} frac={d.plannedToday ? d.trainedToday / d.plannedToday : 0} track={brand.cacauLine} stroke={13} label={`${d.trainedToday} de ${d.plannedToday} treinos previstos feitos hoje`}>
-                  <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 27, color: '#F7F3FF' }}>{d.trainedToday}/{d.plannedToday}</T>
-                  <T style={{ fontSize: 10, color: '#DCD0F2' }}>treinaram</T>
+                  <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 27, color: brand.creme }}>{d.trainedToday}/{d.plannedToday}</T>
+                  <T style={{ fontSize: 10, color: brand.heroMuted }}>treinaram</T>
                 </Ring>
                 <View style={{ flex: 1, gap: 6 }}>
                   {([['Clientes ativos', d.active], ['Treinos na semana', d.weekWorkouts], ['Recordes na semana', d.weekPrs]] as const).map(([l, v]) => (
-                    <Row key={l} gap={8}><T style={{ flex: 1, fontSize: 14, color: '#DCD0F2' }}>{l}</T><T style={{ fontFamily: fonts.displayBold, fontSize: 22, color: '#F7F3FF' }}>{v}</T></Row>
+                    <Row key={l} gap={8}><T style={{ flex: 1, fontSize: 14, color: brand.heroMuted }}>{l}</T><T style={{ fontFamily: fonts.displayBold, fontSize: 22, color: brand.creme }}>{v}</T></Row>
                   ))}
                 </View>
               </Row>
             </Hero>
             <Row gap={10}>
               <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => router.push('/pro/clientes')}>
-                <GradientBox style={{ height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}><Icon name="plus" size={22} color="#1E1029" /><T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#1E1029' }}>{d.caps.training && d.caps.nutrition ? 'Receitar treino ou dieta' : d.caps.nutrition ? 'Receitar dieta' : 'Receitar treino'}</T></GradientBox>
+                <GradientBox style={{ height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}><Icon name="plus" size={22} color={brand.cacauText} /><T style={{ fontSize: 14, fontFamily: fonts.bold, color: brand.cacauText }}>{d.caps.training && d.caps.nutrition ? 'Receitar treino ou dieta' : d.caps.nutrition ? 'Receitar dieta' : 'Receitar treino'}</T></GradientBox>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => router.push('/pro/convite')} style={{ flex: 1, height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
                 <Icon name="users" size={22} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.bold }}>Convidar cliente</T>
               </Pressable>
             </Row>
+            {d.consultations?.length ? (
+              <View style={{ gap: 10 }}>
+                <H2 right={<T style={{ fontSize: 13, fontFamily: fonts.bold }}>{d.consultations.length}</T>}>Próximas consultas</H2>
+                <ConsultationCard c={d.consultations[0]} />
+                {d.consultations.slice(1).map((c) => (
+                  <Pressable key={c.id} accessibilityRole="button" onPress={() => router.push(`/pro/cliente/${c.client.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+                    <Avatar initials={c.client.initials} url={c.client.avatarUrl} tone={c.client.avatarTone} size={38} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <T style={{ fontSize: 15, fontFamily: fonts.semibold }} numberOfLines={1}>{c.client.name}</T>
+                      <T v="caption" tone="muted" numberOfLines={1}>{`${MODE[c.mode].label} ${whenText(c.startsAt)}`}</T>
+                    </View>
+                    <Icon name={MODE[c.mode].icon} size={18} color={brand.accent} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <Card gap={0}>
               <H2 right={<T style={{ fontSize: 13, fontFamily: fonts.bold }}>{d.alerts.length}</T>}>Precisa de você</H2>
               {d.alerts.length ? d.alerts.map((a, i) => {

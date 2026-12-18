@@ -32,7 +32,7 @@ function Editor({ d }: { d: ProClientDetail }) {
   const toast = useToast();
   const save = useSaveDiet(d.client.id);
   const first = d.client.name.split(' ')[0];
-  const [tg, setTg] = useState<DietTargets>(d.diet.targets ?? { kcal: 2000, proteinG: 120, carbsG: 230, fatG: 65, waterMl: 2500, note: '' });
+  const [tg, setTg] = useState<DietTargets>(d.diet.targets ?? { kcal: 2000, proteinG: 120, carbsG: 230, fatG: 65, waterMl: 2500, freeMeals: 1, note: '' });
   const [meals, setMeals] = useState<MealDraft[]>(() => {
     const mine = d.diet.meals.filter((m) => !m.byClient);
     return mine.length ? mine.map((m) => ({ key: `m${m.id}`, id: m.id, time: m.time, name: m.name, foods: m.foods })) : DEFAULT_MEALS.map(([time, name]) => ({ key: `n${++seq}`, time, name, foods: [] }));
@@ -59,7 +59,7 @@ function Editor({ d }: { d: ProClientDetail }) {
       onError: (e) => setErr(e.message),
     });
   };
-  const step = (k: keyof DietTargets, by: number, min: number, max: number) => setTg((o) => ({ ...o, [k]: Math.min(max, Math.max(min, (o[k] as number) + by)) }));
+  const step = (k: keyof DietTargets, by: number, min: number, max: number) => setTg((o) => ({ ...o, [k]: Math.min(max, Math.max(min, ((o[k] as number | undefined) ?? 1) + by)) }));
   const diff = Math.round(sum.kcal - tg.kcal);
 
   return (
@@ -77,7 +77,7 @@ function Editor({ d }: { d: ProClientDetail }) {
         </Row>
         <Row gap={10}>
           <Stepper label="GORDURA" value={`${tg.fatG} g`} onMinus={() => step('fatG', -5, 0, 400)} onPlus={() => step('fatG', 5, 0, 400)} />
-          <View style={{ flex: 1 }} />
+          <Stepper label="LIVRES/SEMANA" value={String(tg.freeMeals ?? 1)} onMinus={() => step('freeMeals', -1, 0, 7)} onPlus={() => step('freeMeals', 1, 0, 7)} />
         </Row>
         <Field label="Recado para o cliente" value={tg.note} onChangeText={(v) => setTg((o) => ({ ...o, note: v }))} placeholder="Ex.: Semana de treino forte. Não pule o pré-treino." multiline />
       </Card>

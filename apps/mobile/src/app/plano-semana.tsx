@@ -12,7 +12,7 @@ import { dayOfMonth } from '@/lib/format';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const TONE: Record<string, string> = { damasco: '#FFE2CC', brasa: '#FF7A2F', ouro: '#FFB070' };
+const TONE = (): Record<string, string> => ({ damasco: brand.peach2, brasa: brand.brasaSolid, ouro: brand.heroAccent });
 const ACT_TYPE: Record<string, string> = { gym: 'gym', run: 'run', swim: 'swim', hyrox: 'hyrox', bike: 'bike', walk: 'walk', functional: 'functional', yoga: 'yoga' };
 
 function SessionPill({ s }: { s: PlanSession }) {
@@ -21,8 +21,8 @@ function SessionPill({ s }: { s: PlanSession }) {
   const go = () => (s.workoutId ? router.push(`/treino/${s.workoutId}`) : router.push({ pathname: '/treino-ao-vivo', params: { type: ACT_TYPE[s.modality] ?? 'other', title: s.title } }));
   const content = (
     <>
-      <Icon name={icon} size={16} color={s.status === 'done' ? t.muted : '#1E1029'} />
-      <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: s.status === 'done' ? t.muted : s.status === 'today' ? '#1E1029' : t.text }}>{s.title}</T>
+      <Icon name={icon} size={16} color={s.status === 'done' ? t.muted : brand.cacauText} />
+      <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: s.status === 'done' ? t.muted : s.status === 'today' ? brand.cacauText : t.text }}>{s.title}</T>
       {s.status === 'done' ? <Icon name="check" size={14} color={t.muted} strokeWidth={3} /> : null}
     </>
   );
@@ -83,7 +83,7 @@ export default function PlanoSemana() {
           </H2>
           {todayEndurance.blocks.map((b, i) => (
             <Row key={i} gap={12} style={{ alignItems: 'stretch' }}>
-              <View style={{ width: 6, borderRadius: 999, backgroundColor: TONE[b.tone] ?? brand.ouroSolid }} />
+              <View style={{ width: 6, borderRadius: 999, backgroundColor: TONE()[b.tone] ?? brand.ouroSolid }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.6 }} tone="muted">{b.tag}</T>
                 <T style={{ fontSize: 15, fontFamily: fonts.bold }}>{b.title}</T>

@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
-import { useDeleteMeal, useNutrition, usePlan, useRecipes, useSaveMeal, useWater, useWorkout } from '@/api/hooks';
-import type { NutritionDay, Workout } from '@/api/types';
+import { useConsultations, useDeleteMeal, useNutrition, usePlan, useRecipes, useSaveMeal, useWater, useWorkout } from '@/api/hooks';
+import type { NutritionDay, UserCard, Workout } from '@/api/types';
 import { Button } from '@/components/Button';
+import { BookConsultationRow, ConsultationCard } from '@/components/Consult';
 import { AskOnBanner, CoachNote, MessagesButton, OptionRow, ProCard, WEEKDAYS, firstName, useMessageTo } from '@/components/Common';
 import { Field, Segmented } from '@/components/Controls';
 import { EmptyHero, ErrorState, Loading, Sheet, SheetOption, useToast } from '@/components/Feedback';
@@ -44,6 +45,7 @@ function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
   return (
     <>
       {plan.coach ? <ProCard pro={plan.coach} role={`${plan.coach.proTitle ?? 'Personal trainer'} · seu plano de treino`} /> : null}
+      {plan.coach ? <NextConsult pro={plan.coach} /> : null}
       <Row gap={12}>
         <View style={{ flex: 1, gap: 4 }}>
           <T v="label" tone="muted">SEU PROGRAMA</T>
@@ -57,8 +59,8 @@ function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
   );
 }
 
-const CARD_TONES: { colors: readonly [string, string]; fg: string }[] = [
-  { colors: brand.ouro, fg: '#1E1029' }, { colors: brand.brasa, fg: '#FFFFFF' }, { colors: brand.cacau, fg: '#FFB070' }, { colors: brand.damasco, fg: '#1E1029' },
+const CARD_TONES = (): { colors: readonly [string, string]; fg: string }[] => [
+  { colors: brand.ouro, fg: brand.cacauText }, { colors: brand.brasa, fg: '#FFFFFF' }, { colors: brand.cacau, fg: brand.heroAccent }, { colors: brand.damasco, fg: brand.cacauText },
 ];
 const DAY_LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
@@ -80,7 +82,7 @@ function WorkoutGrid({ workouts }: { workouts: Workout[] }) {
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {workouts.map((w, i) => {
-          const tone = CARD_TONES[i % CARD_TONES.length];
+          const tones = CARD_TONES(); const tone = tones[i % tones.length];
           return (
             <Pressable key={w.id} accessibilityRole="button" accessibilityLabel={`Treino ${w.letter ?? ''} ${w.name}, ${statusOf(w)}`} onPress={() => setOpen(w)}
               style={({ pressed }) => ({ width: '48.5%', borderRadius: 22, overflow: 'hidden', backgroundColor: t.surface, borderWidth: 1, borderColor: w.isToday ? brand.ouroDeep : t.border, opacity: pressed ? 0.85 : 1 })}>
@@ -119,7 +121,7 @@ function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
       <Row gap={12} style={{ marginBottom: 6 }}>
         {w.letter ? (
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: brand.cacau[1], alignItems: 'center', justifyContent: 'center' }}>
-            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFB070' }}>{w.letter}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: brand.heroAccent }}>{w.letter}</T>
           </View>
         ) : null}
         <View style={{ flex: 1, gap: 2 }}>
@@ -188,8 +190,8 @@ function Macro({ name, v, tot, color }: { name: string; v: number; tot: number; 
   return (
     <View style={{ gap: 6 }}>
       <Row>
-        <T style={{ flex: 1, fontSize: 13, fontFamily: fonts.semibold, color: '#DCD0F2' }}>{name}</T>
-        <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#F7F3FF' }}>{v} / {tot} g</T>
+        <T style={{ flex: 1, fontSize: 13, fontFamily: fonts.semibold, color: brand.heroMuted }}>{name}</T>
+        <T style={{ fontSize: 13, fontFamily: fonts.bold, color: brand.creme }}>{v} / {tot} g</T>
       </Row>
       <View style={{ height: 8, borderRadius: 999, backgroundColor: brand.cacauLine, overflow: 'hidden' }}>
         <View style={{ width: `${Math.min(100, tot ? (v / tot) * 100 : 0)}%`, height: '100%', borderRadius: 999, backgroundColor: color }} />
@@ -223,16 +225,17 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
   return (
     <>
       {d.coach ? <ProCard pro={d.coach} role={`${d.coach.proTitle ?? 'Nutricionista'} · seu plano alimentar`} /> : null}
+      {d.coach ? <NextConsult pro={d.coach} /> : null}
       <Hero gap={16}>
         <Row gap={18}>
           <Ring size={112} frac={tgt.kcal ? eaten.kcal / tgt.kcal : 0} track={brand.cacauLine} stroke={12} label={`${eaten.kcal} de ${tgt.kcal} kcal`}>
-            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#F7F3FF' }}>{num(eaten.kcal)}</T>
-            <T style={{ fontSize: 11, color: '#DCD0F2' }}>de {num(tgt.kcal)} kcal</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: brand.creme }}>{num(eaten.kcal)}</T>
+            <T style={{ fontSize: 11, color: brand.heroMuted }}>de {num(tgt.kcal)} kcal</T>
           </Ring>
           <View style={{ flex: 1, gap: 12 }}>
-            <Macro name="Proteína" v={eaten.p} tot={tgt.proteinG} color="#FFB070" />
-            <Macro name="Carboidrato" v={eaten.c} tot={tgt.carbsG} color="#FF8A3D" />
-            <Macro name="Gordura" v={eaten.f} tot={tgt.fatG} color="#8B4DFF" />
+            <Macro name="Proteína" v={eaten.p} tot={tgt.proteinG} color={brand.heroAccent} />
+            <Macro name="Carboidrato" v={eaten.c} tot={tgt.carbsG} color={brand.sunrise} />
+            <Macro name="Gordura" v={eaten.f} tot={tgt.fatG} color={brand.accent} />
           </View>
         </Row>
       </Hero>
@@ -246,6 +249,8 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.surface, borderWidth: now ? 2 : 1, borderColor: now ? brand.ouroSolid : t.border, opacity: pressed ? 0.85 : 1 })}>
               <T style={{ width: 48, fontFamily: fonts.bold, fontSize: 16 }} tone="text2">{m.time.replace(/^0/, '')}</T>
               <T style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 16 }}>{m.name}</T>
+              {m.free ? <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: brand.peach }}><T style={{ fontSize: 11, fontFamily: fonts.bold, color: brand.okText }}>livre</T></View>
+                : m.done ? <Icon name="check" size={18} strokeWidth={3} color={brand.accent} /> : null}
               <Icon name="chev-r" size={20} color={t.muted} />
             </Pressable>
           );
@@ -291,7 +296,7 @@ function RecipesStrip({ kcalLeft, proteinLeft }: { kcalLeft: number; proteinLeft
               <FoodTile category={r.category} height={110} />
               {r.inPlan ? <View style={{ position: 'absolute', top: 8, left: 8 }}><PlanTag /></View> : null}
               <View style={{ position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(46,20,10,0.75)' }}>
-                <Icon name="clock" size={11} color="#F7F3FF" /><T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#F7F3FF' }}>{r.minutes} min</T>
+                <Icon name="clock" size={11} color={brand.creme} /><T style={{ fontSize: 10, fontFamily: fonts.bold, color: brand.creme }}>{r.minutes} min</T>
               </View>
             </View>
             <View style={{ paddingHorizontal: 4, gap: 2 }}>
@@ -319,7 +324,7 @@ function WaterCard({ d }: { d: NutritionDay }) {
         {Array.from({ length: cups }, (_, i) => (
           <Pressable key={i} accessibilityRole="button" accessibilityLabel={i === filled - 1 ? 'Desfazer último copo' : `Copo ${i + 1}`} disabled={i !== filled - 1} onPress={() => water.undo.mutate()}
             style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: i < filled ? brand.ouroSolid : t.track, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="drop" size={16} color={i < filled ? '#1E1029' : t.faint} />
+            <Icon name="drop" size={16} color={i < filled ? brand.cacauText : t.faint} />
           </Pressable>
         ))}
       </View>
@@ -382,3 +387,11 @@ function MealForm({ meal, close }: { meal: Partial<Meal> | null; close: () => vo
   );
 }
 
+
+/** The next consultation with this professional, or the button to book one. */
+function NextConsult({ pro }: { pro: UserCard }) {
+  const q = useConsultations();
+  const next = q.data?.find((c) => c.pro.id === pro.id);
+  if (q.isLoading) return null;
+  return next ? <ConsultationCard c={next} /> : <BookConsultationRow pro={pro} />;
+}

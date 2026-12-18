@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { fromCamera, fromLibrary, type PickedMedia } from '@/lib/media';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from './Icon';
 import { Label } from './Layout';
@@ -34,11 +34,11 @@ export function MediaPicker({ items, onChange }: { items: MediaItem[]; onChange:
   const thumb = (m: MediaItem, size: number, radius: number) => (
     <View key={m.key} style={{ width: size, height: size }}>
       {m.type === 'video' ? (
-        <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: '#251A35', alignItems: 'center', justifyContent: 'center' }}><Icon name="video" size={size * 0.24} color="#FFB070" /></View>
+        <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: brand.darkSurface2, alignItems: 'center', justifyContent: 'center' }}><Icon name="video" size={size * 0.24} color={brand.heroAccent} /></View>
       ) : <Image source={{ uri: m.uri }} style={{ width: size, height: size, borderRadius: radius }} contentFit="cover" />}
       <Pressable accessibilityRole="button" accessibilityLabel="Remover mídia" hitSlop={8} onPress={() => remove(m.key)}
         style={{ position: 'absolute', top: 6, right: 6, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(32,13,6,0.7)', alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="x" size={14} color="#F7F3FF" strokeWidth={2.6} />
+        <Icon name="x" size={14} color={brand.creme} strokeWidth={2.6} />
       </Pressable>
     </View>
   );

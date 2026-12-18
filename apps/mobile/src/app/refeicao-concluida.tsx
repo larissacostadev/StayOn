@@ -48,14 +48,14 @@ export default function RefeicaoConcluida() {
       <Stepper step={2} />
       <Hero pad={24} gap={12} style={{ alignItems: 'center' }}>
         <GradientBox style={{ width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={44} strokeWidth={3} /></GradientBox>
-        <T style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 34, color: '#F7F3FF', textAlign: 'center' }}>{`${q.data?.meal.name ?? 'Refeição'} concluído`}</T>
-        {o ? <T v="bodyS" color="#DCD0F2" center>{o.title}</T> : null}
+        <T style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 34, color: brand.creme, textAlign: 'center' }}>{`${q.data?.meal.name ?? 'Refeição'} concluído`}</T>
+        {o ? <T v="bodyS" color={brand.heroMuted} center>{o.title}</T> : null}
         {o ? (
           <Row gap={8}>
             {[[`+${o.kcal}`, 'kcal'], [`+${o.proteinG} g`, 'proteína'], [`${doneCount}/${meals.length || '—'}`, 'refeições']].map(([v, l]) => (
               <View key={l} style={{ alignItems: 'center', gap: 2, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, backgroundColor: brand.cacauLine }}>
-                <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: '#FFB070' }}>{v}</T>
-                <T style={{ fontSize: 11, color: '#DCD0F2' }}>{l}</T>
+                <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: brand.heroAccent }}>{v}</T>
+                <T style={{ fontSize: 11, color: brand.heroMuted }}>{l}</T>
               </View>
             ))}
           </Row>

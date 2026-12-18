@@ -11,17 +11,17 @@ import { Icon, type IconName } from './Icon';
 import { Aurora, Glass } from './Glass';
 import { T } from './Text';
 
-const AURORA = brand.aurora;
+const AURORA = () => brand.aurora;
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 /** Color along the aurora gradient, 0..1 (progress segments). */
 export function auroraAt(k: number) {
   const seg = k <= 0.5 ? 0 : 1, f = seg ? (k - 0.5) * 2 : k * 2;
-  const a = hex(AURORA[seg]), b = hex(AURORA[seg + 1]);
+  const a = hex(AURORA()[seg]), b = hex(AURORA()[seg + 1]);
   return `#${a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join('')}`;
 }
 /** Aurora gradient box (selected states). */
 export function AuroraBox({ children, style }: { children?: ReactNode; style?: object }) {
-  return <LinearGradient colors={AURORA} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>{children}</LinearGradient>;
+  return <LinearGradient colors={AURORA()} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>{children}</LinearGradient>;
 }
 
 /** Onboarding frame: aurora background with glass surfaces (light or dark), back, progress, "Pular", content and a pinned footer. */

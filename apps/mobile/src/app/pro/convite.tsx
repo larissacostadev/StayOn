@@ -29,7 +29,7 @@ export default function Convite() {
       <Title sub="Seus clientes de hoje entram em minutos.">TRAGA A SUA TURMA</Title>
       <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ alignItems: 'center', gap: 14, padding: 24, borderRadius: 26 }}>
         <T v="label" color="#FFFFFF">SEU CÓDIGO DE CONVITE</T>
-        <T style={{ fontFamily: fonts.display, fontSize: 54, lineHeight: 56, letterSpacing: 3, color: '#F7F3FF' }} selectable>{code}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 54, lineHeight: 56, letterSpacing: 3, color: brand.creme }} selectable>{code}</T>
         <T v="bodyS" color="rgba(255,255,255,0.9)" center>Quem digitar esse código no cadastro já entra no seu plano.</T>
         <Row gap={8}>
           <Button title="Copiar" size="m" icon="plan" onPress={() => Clipboard.setStringAsync(code).then(() => toast('Código copiado.'))} />

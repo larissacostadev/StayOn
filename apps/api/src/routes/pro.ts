@@ -65,7 +65,11 @@ pro.get('/pro/dashboard', (req, res) => {
     const last = (db.prepare('SELECT MAX(substr(started_at, 1, 10)) AS d FROM activities WHERE user_id = ?').get(c) as R).d as string | null;
     return { ...userCard(c)!, lastActivity: last };
   });
-  res.json({ caps: proCaps(req.userId), clientList, clients: clients.length, active, trainedToday, plannedToday: Math.max(plannedToday, trainedToday), weekWorkouts, weekPrs, alerts, today: todayActs, invite });
+  const consultations = (db.prepare(`SELECT * FROM consultations WHERE pro_id = ? AND status = 'scheduled' AND starts_at >= ? ORDER BY starts_at LIMIT 5`).all(req.userId, `${t}T00:00`) as R[]).map((k) => ({
+    id: k.id, startsAt: k.starts_at, mode: k.mode, reason: k.reason, client: userCard(k.client_id),
+    joinUrl: k.mode === 'presencial' ? null : `https://meet.jit.si/${k.room}${k.mode === 'call' ? '#config.startWithVideoMuted=true' : ''}`,
+  }));
+  res.json({ consultations, caps: proCaps(req.userId), clientList, clients: clients.length, active, trainedToday, plannedToday: Math.max(plannedToday, trainedToday), weekWorkouts, weekPrs, alerts, today: todayActs, invite });
 });
 
 /** Demo helper: lets the app act as the demo professional without login (multi-user is ready on the server). */
@@ -76,7 +80,7 @@ pro.get('/demo/accounts', (_req, res) => {
 
 // ============================================================ prescribing: clients, training and diet
 type Kind = 'training' | 'nutrition';
-function requirePro(id: number) {
+export function requirePro(id: number) {
   const me = db.prepare('SELECT role FROM users WHERE id = ?').get(id) as R | undefined;
   if (me?.role !== 'pro') throw new HttpError(403, 'Disponível só para contas de profissional.');
 }
@@ -87,10 +91,10 @@ export function proCaps(id: number): { training: boolean; nutrition: boolean } {
   if (!areas.length) { const nutri = /nutri/i.test(String(r?.pro_title ?? '')); return { training: !nutri, nutrition: nutri }; }
   return { training: areas.some((a) => a !== 'nutri'), nutrition: areas.includes('nutri') };
 }
-const kindsOf = (proId: number, clientId: number) => (db.prepare('SELECT kind FROM coaching WHERE pro_id = ? AND client_id = ?').all(proId, clientId) as R[]).map((r) => r.kind as Kind);
+export const kindsOf = (proId: number, clientId: number) => (db.prepare('SELECT kind FROM coaching WHERE pro_id = ? AND client_id = ?').all(proId, clientId) as R[]).map((r) => r.kind as Kind);
 /** True when this professional follows the client in that area (used by the workout and diet routes). */
 export const coaches = (proId: number, clientId: number, kind: Kind) => !!db.prepare('SELECT 1 FROM coaching WHERE pro_id = ? AND client_id = ? AND kind = ?').get(proId, clientId, kind);
-function requireClient(proId: number, clientId: number) {
+export function requireClient(proId: number, clientId: number) {
   requirePro(proId);
   const kinds = kindsOf(proId, clientId);
   if (!kinds.length) throw notFound('Cliente');
@@ -140,7 +144,7 @@ function clientDetail(proId: number, c: number) {
   return {
     client: userCard(c), kinds, caps: proCaps(proId), lastActivity: lastActivity(c), workouts,
     diet: {
-      targets: tg ? { kcal: tg.kcal, proteinG: tg.protein_g, carbsG: tg.carbs_g, fatG: tg.fat_g, waterMl: tg.water_ml, note: tg.note } : null,
+      targets: tg ? { kcal: tg.kcal, proteinG: tg.protein_g, carbsG: tg.carbs_g, fatG: tg.fat_g, waterMl: tg.water_ml, freeMeals: tg.free_meals ?? 1, note: tg.note } : null,
       authorName: tg?.author_id ? userCard(tg.author_id)?.name ?? null : null, byMe: tg?.author_id === proId, meals,
     },
   };
@@ -168,7 +172,7 @@ const foodSchema = z.object({
   qty: z.number().min(0.25).max(20), kcal: z.number().min(0).max(3000), proteinG: z.number().min(0).max(300), carbsG: z.number().min(0).max(500), fatG: z.number().min(0).max(300),
 });
 const dietSchema = z.object({
-  targets: z.object({ kcal: z.number().int().min(800).max(6000), proteinG: z.number().int().min(0).max(500), carbsG: z.number().int().min(0).max(1000), fatG: z.number().int().min(0).max(400), waterMl: z.number().int().min(500).max(8000), note: z.string().max(300).default('') }),
+  targets: z.object({ kcal: z.number().int().min(800).max(6000), proteinG: z.number().int().min(0).max(500), carbsG: z.number().int().min(0).max(1000), fatG: z.number().int().min(0).max(400), waterMl: z.number().int().min(500).max(8000), freeMeals: z.number().int().min(0).max(7).default(1), note: z.string().max(300).default('') }),
   meals: z.array(z.object({
     id: z.number().int().optional(), time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário no formato HH:MM'), name: z.string().trim().min(2, 'Dê um nome a cada refeição').max(40),
     foods: z.array(foodSchema).min(1, 'Cada refeição precisa de pelo menos um alimento').max(30),
@@ -184,9 +188,9 @@ pro.put('/pro/clients/:id/diet', (req, res) => {
   const b = parse(dietSchema, req.body);
   tx(() => {
     const t = b.targets;
-    db.prepare(`INSERT INTO nutrition_targets (user_id, author_id, kcal, protein_g, carbs_g, fat_g, water_ml, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET author_id = excluded.author_id, kcal = excluded.kcal, protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g, water_ml = excluded.water_ml, note = excluded.note`)
-      .run(c, req.userId, t.kcal, t.proteinG, t.carbsG, t.fatG, t.waterMl, t.note);
+    db.prepare(`INSERT INTO nutrition_targets (user_id, author_id, kcal, protein_g, carbs_g, fat_g, water_ml, free_meals, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET author_id = excluded.author_id, kcal = excluded.kcal, protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g, water_ml = excluded.water_ml, free_meals = excluded.free_meals, note = excluded.note`)
+      .run(c, req.userId, t.kcal, t.proteinG, t.carbsG, t.fatG, t.waterMl, t.freeMeals, t.note);
     const current = db.prepare('SELECT * FROM meals WHERE user_id = ? AND author_id IS NOT ? ').all(c, c) as R[];
     for (const m of current) if (!b.meals.some((x) => x.id === m.id)) db.prepare('DELETE FROM meals WHERE id = ?').run(m.id);
     b.meals.forEach((m, i) => {

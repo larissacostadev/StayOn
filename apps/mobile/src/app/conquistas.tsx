@@ -35,20 +35,20 @@ export default function Conquistas() {
       <Hero pad={22} gap={16}>
         <Row gap={16}>
           <Ring size={104} frac={levelFrac(l)} track={brand.cacauLine} stroke={13} label={`${l.label}, ${num(l.xp - l.levelStartXp)} de ${num(l.nextLevelXp - l.levelStartXp)} XP para o próximo`}>
-            <T style={{ fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: '#FFB070' }}>NÍVEL</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: '#F7F3FF' }}>{l.number}</T>
+            <T style={{ fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: brand.heroAccent }}>NÍVEL</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: brand.creme }}>{l.number}</T>
           </Ring>
           <View style={{ flex: 1, gap: 4 }}>
-            <T style={{ fontFamily: fonts.semibold, fontSize: 13, color: '#FFB070' }}>{`Fase ${l.tier}`}</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: '#F7F3FF' }}>{l.label}</T>
-            <T v="bodyS" color="#DCD0F2">{`Faltam ${num(toNext)} XP para o nível ${l.number + 1}.`}</T>
+            <T style={{ fontFamily: fonts.semibold, fontSize: 13, color: brand.heroAccent }}>{`Fase ${l.tier}`}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: brand.creme }}>{l.label}</T>
+            <T v="bodyS" color={brand.heroMuted}>{`Faltam ${num(toNext)} XP para o nível ${l.number + 1}.`}</T>
           </View>
         </Row>
         <View style={{ gap: 6 }}>
           <ProgressBar frac={levelFrac(l)} track={brand.cacauLine} />
           <Row>
-            <T style={{ flex: 1, fontSize: 12, fontFamily: fonts.semibold, color: '#DCD0F2' }}>{`${num(l.xp)} XP no total`}</T>
-            <T style={{ fontSize: 12, fontFamily: fonts.semibold, color: '#DCD0F2' }}>{l.nextTier ? `Fase ${l.nextTier.name} no nível ${l.nextTier.level}` : 'Fase máxima'}</T>
+            <T style={{ flex: 1, fontSize: 12, fontFamily: fonts.semibold, color: brand.heroMuted }}>{`${num(l.xp)} XP no total`}</T>
+            <T style={{ fontSize: 12, fontFamily: fonts.semibold, color: brand.heroMuted }}>{l.nextTier ? `Fase ${l.nextTier.name} no nível ${l.nextTier.level}` : 'Fase máxima'}</T>
           </Row>
         </View>
         <View style={{ flexDirection: 'row', gap: 4 }}>
@@ -58,14 +58,14 @@ export default function Conquistas() {
               <View key={tr.name} style={{ flex: 1, alignItems: 'center', gap: 6, opacity: i <= l.tierIndex ? 1 : 0.5 }}>
                 {now ? (
                   <GradientBox colors={brand.ouro} style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
-                    <T style={{ fontFamily: fonts.display, fontSize: 14, color: '#1E1029' }}>{tr.from}</T>
+                    <T style={{ fontFamily: fonts.display, fontSize: 14, color: brand.cacauText }}>{tr.from}</T>
                   </GradientBox>
                 ) : (
-                  <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: done ? '#FFB070' : brand.cacauLine }}>
-                    {done ? <Icon name="check" size={16} color="#FFB070" strokeWidth={3} /> : <T style={{ fontFamily: fonts.display, fontSize: 14, color: '#F7F3FF' }}>{tr.from}</T>}
+                  <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: done ? brand.heroAccent : brand.cacauLine }}>
+                    {done ? <Icon name="check" size={16} color={brand.heroAccent} strokeWidth={3} /> : <T style={{ fontFamily: fonts.display, fontSize: 14, color: brand.creme }}>{tr.from}</T>}
                   </View>
                 )}
-                <T style={{ fontSize: 10, fontFamily: fonts.semibold, color: '#F7F3FF', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>{tr.name}</T>
+                <T style={{ fontSize: 10, fontFamily: fonts.semibold, color: brand.creme, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>{tr.name}</T>
               </View>
             );
           })}
@@ -144,11 +144,11 @@ function ChallengeCard({ c }: { c: Challenge }) {
   const join = useJoinChallenge();
   const [open, setOpen] = useState(false);
   const ranking = useRanking(open ? c.id : 0);
-  const dark = '#1E1029';
+  const dark = brand.cacauText;
   return (
     <GradientBox colors={brand.damasco} style={{ gap: 14, padding: 20, borderRadius: 28 }}>
       <Row>
-        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: '#4A1D44' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#FFB070' }}>DESAFIO VIRTUAL</T></View>
+        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: brand.cacau[0] }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: brand.heroAccent }}>DESAFIO VIRTUAL</T></View>
         <View style={{ flex: 1 }} />
         <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: dark }}>até {ddmm(c.endsAt)}</T>
       </Row>
@@ -158,7 +158,7 @@ function ChallengeCard({ c }: { c: Challenge }) {
           <T v="bodyS" color={dark}>{c.description}</T>
         </View>
         {c.physicalMedal ? (
-          <GradientBox colors={brand.cacau} style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={32} color="#FFB070" /></GradientBox>
+          <GradientBox colors={brand.cacau} style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={32} color={brand.heroAccent} /></GradientBox>
         ) : null}
       </Row>
       {c.joined ? (

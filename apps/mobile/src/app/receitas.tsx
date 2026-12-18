@@ -11,7 +11,7 @@ import { Hero, Row, Screen, TopBar } from '@/components/Layout';
 import { FoodTile, MacroLine, PlanTag } from '@/components/Nutrition';
 import { T } from '@/components/Text';
 import { firstName } from '@/components/Common';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const CATS = ['Todas', 'Café da manhã', 'Pós-treino', 'Doces fit', 'Bebidas'];
@@ -36,7 +36,7 @@ export default function Receitas() {
   const open = (id: number) => router.push({ pathname: '/receita/[id]', params: { id: String(id) } });
   return (
     <Screen>
-      <TopBar title={favs ? 'FAVORITAS' : 'RECEITAS'} right={<IconButton name="heart" label={favs ? 'Mostrar todas as receitas' : 'Mostrar favoritas'} bg={favs ? '#FFB070' : undefined} onPress={() => setFavs((f) => !f)} />} />
+      <TopBar title={favs ? 'FAVORITAS' : 'RECEITAS'} right={<IconButton name="heart" label={favs ? 'Mostrar todas as receitas' : 'Mostrar favoritas'} bg={favs ? brand.heroAccent : undefined} onPress={() => setFavs((f) => !f)} />} />
       <Field placeholder="Buscar receita ou ingrediente" value={q} onChangeText={setQ} accessibilityLabel="Buscar receita" returnKeyType="search"
         right={<Icon name="search" size={20} color={t.muted} />} />
       <View style={{ gap: 8 }}>
@@ -50,9 +50,9 @@ export default function Receitas() {
       {s && !favs && !q && cat === 'Todas' && !quick.length ? (
         <Pressable accessibilityRole="button" onPress={() => open(s.recipe.id)}>
           <Hero pad={16} gap={6}>
-            <T v="label" color="#FFB070">{`Sugestão${s.coach.name ? ` do ${firstName(s.coach.name)}` : ''}${s.coach.proTitle ? ` · ${s.coach.proTitle}` : ''}`}</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#F7F3FF' }}>{`${s.recipe.name} no ${s.meal.toLowerCase().replace(' da manhã', '')}`}</T>
-            <T v="bodyS" color="#DCD0F2">{s.recipe.kcal} kcal e {s.recipe.proteinG} g de proteína.{s.swapFor ? ` Troca equivalente ao ${lower(s.swapFor)} do seu plano.` : ''}</T>
+            <T v="label" color={brand.heroAccent}>{`Sugestão${s.coach.name ? ` do ${firstName(s.coach.name)}` : ''}${s.coach.proTitle ? ` · ${s.coach.proTitle}` : ''}`}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: brand.creme }}>{`${s.recipe.name} no ${s.meal.toLowerCase().replace(' da manhã', '')}`}</T>
+            <T v="bodyS" color={brand.heroMuted}>{s.recipe.kcal} kcal e {s.recipe.proteinG} g de proteína.{s.swapFor ? ` Troca equivalente ao ${lower(s.swapFor)} do seu plano.` : ''}</T>
           </Hero>
         </Pressable>
       ) : null}

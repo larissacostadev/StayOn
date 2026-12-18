@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { Platform, Text as RNText, StyleSheet, type TextProps, type TextStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 
 type Variant = 'displayXl' | 'display' | 'h1' | 'h2' | 'number' | 'body' | 'bodyS' | 'caption' | 'label' | 'button' | 'strong';
 
@@ -79,7 +79,7 @@ function sentence(s: string) {
 export function T({ v = 'body', color, tone = 'text', center, size, style, ...rest }: TProps) {
   const t = useTheme();
   const nested = useContext(InText);
-  const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: '#F7F3FF' }[tone];
+  const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: brand.creme }[tone];
   let flat = StyleSheet.flatten([V[v], { color: c }, center && { textAlign: 'center' as const }, size ? { fontSize: size, lineHeight: Math.round(size * (v === 'body' || v === 'bodyS' || v === 'caption' ? 1.45 : 1.05)) } : null, style]) as TextStyle;
   // A custom fontSize without its own lineHeight kept the variant's (24 for body): on iOS the extra space goes
   // above the glyphs, so small labels in chips and day dots sat low. Scale the line height with the size.
