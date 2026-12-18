@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { useLogout, useRevokeOtherSessions, useRevokeSession, useSessions } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { Group, ListItem, Note, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
+import { confirmAction } from '@/lib/confirm';
 
 const when = (iso: string) => {
   const d = new Date(`${iso.replace(' ', 'T')}Z`);
@@ -25,18 +26,9 @@ export default function Aparelhos() {
   const list = q.data ?? [];
   const hasOthers = list.some((s) => !s.current);
 
-  const closeOne = (id: string, device: string) => Alert.alert(`Sair do ${device}?`, 'Esse aparelho vai precisar entrar de novo.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Sair', style: 'destructive', onPress: () => revoke.mutate(id, { onSuccess: () => toast(`${device} saiu da sua conta.`), onError: (e) => toast(e.message, 'error') }) },
-  ]);
-  const closeOthers = () => Alert.alert('Sair de todos os outros aparelhos?', 'Só este aparelho continua com a conta aberta.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Sair dos outros', style: 'destructive', onPress: () => others.mutate(undefined, { onSuccess: (r) => toast(r.closed ? `${r.closed} ${r.closed === 1 ? 'aparelho saiu' : 'aparelhos saíram'}.` : 'Nenhum outro aparelho estava conectado.'), onError: (e) => toast(e.message, 'error') }) },
-  ]);
-  const closeThis = () => Alert.alert('Sair da conta neste aparelho?', undefined, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Sair', style: 'destructive', onPress: () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }) },
-  ]);
+  const closeOne = (id: string, device: string) => confirmAction(`Sair do ${device}?`, 'Esse aparelho vai precisar entrar de novo.', 'Sair', () => revoke.mutate(id, { onSuccess: () => toast(`${device} saiu da sua conta.`), onError: (e) => toast(e.message, 'error') }));
+  const closeOthers = () => confirmAction('Sair de todos os outros aparelhos?', 'Só este aparelho continua com a conta aberta.', 'Sair dos outros', () => others.mutate(undefined, { onSuccess: (r) => toast(r.closed ? `${r.closed} ${r.closed === 1 ? 'aparelho saiu' : 'aparelhos saíram'}.` : 'Nenhum outro aparelho estava conectado.'), onError: (e) => toast(e.message, 'error') }));
+  const closeThis = () => confirmAction('Sair da conta neste aparelho?', undefined, 'Sair', () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }));
 
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()} bottom={hasOthers ? <Button title="Sair de todos os outros aparelhos" icon="logout" kind="outline" full loading={others.isPending} onPress={closeOthers} /> : undefined}>

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { api } from '@/api/client';
 import { useLogout, useMe, useSessions } from '@/api/hooks';
 import { Avatar } from '@/components/Avatar';
@@ -7,6 +7,7 @@ import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { Icon } from '@/components/Icon';
 import { Group, ListItem, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
+import { confirmAction } from '@/lib/confirm';
 import { brDate } from '@/lib/format';
 import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -37,10 +38,7 @@ export default function MinhaConta() {
       await Share.share({ message: JSON.stringify(data, null, 2), title: 'Meus dados do StayOn' });
     } catch (e) { toast((e as Error).message, 'error'); }
   };
-  const signOut = () => Alert.alert('Sair da conta?', 'Você vai precisar do e-mail e da senha para entrar de novo neste aparelho.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Sair', style: 'destructive', onPress: () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }) },
-  ]);
+  const signOut = () => confirmAction('Sair da conta?', 'Você vai precisar do e-mail e da senha para entrar de novo neste aparelho.', 'Sair', () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }));
   const devices = sessions.data?.length;
 
   return (

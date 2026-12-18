@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, Share, View } from 'react-native';
-import { useAchievements, useMe } from '@/api/hooks';
+import { Pressable, Share, View } from 'react-native';
+import { useAchievements, useLogout, useMe } from '@/api/hooks';
 import type { IconName } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
@@ -9,6 +9,7 @@ import { Medal } from '@/components/Gamification';
 import { ACTIVITY, Icon } from '@/components/Icon';
 import { Badge, Card, H2, Hero, ListItem, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
+import { confirmAction } from '@/lib/confirm';
 import { brDate, num, todayISO } from '@/lib/format';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,6 +20,8 @@ export default function PerfilScreen() {
   const t = useTheme();
   const toast = useToast();
   const me = useMe();
+  const logout = useLogout();
+  const signOut = () => confirmAction('Sair da conta?', 'Você vai precisar do e-mail e da senha para entrar de novo neste aparelho.', 'Sair', () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }));
   const ach = useAchievements();
   if (me.isLoading) return <Screen><Loading /></Screen>;
   if (me.isError) return <Screen><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
@@ -85,7 +88,7 @@ export default function PerfilScreen() {
         <ListItem icon="shield" title="Privacidade" sub={p.privacy === 'public' ? 'Perfil público' : 'Só seguidores'} onPress={() => router.push('/conta/configuracoes')} />
         <ListItem icon="card" title="Assinatura e pagamento" sub={subscription.trialEndsAt ? `Teste até ${brDate(subscription.trialEndsAt)}` : undefined} onPress={() => router.push('/conta')} />
         <ListItem icon="user" title="Minha conta" sub="Perfil, senha, dados e configurações" onPress={() => router.push('/conta')} />
-        <ListItem icon="logout" title="Sair" danger last right={<View />} onPress={() => Alert.alert('Modo demonstração', 'Esta versão usa um usuário de demonstração fixo, sem login. O botão Sair passa a funcionar quando a autenticação for ligada.')} />
+        <ListItem icon="logout" title={logout.isPending ? 'Saindo…' : 'Sair'} danger last right={<View />} onPress={signOut} />
       </Card>
     </Screen>
   );
