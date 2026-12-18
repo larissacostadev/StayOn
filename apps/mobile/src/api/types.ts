@@ -93,7 +93,7 @@ export type ProDashboard = {
   today: { id: number; type: string; title: string; who: string; time: string; durationS: number; distanceM: number | null; setsCount: number | null }[]; invite: string | null;
 };
 
-export type WeekDay = { date: string; count: number; isToday: boolean; isFuture: boolean };
+export type WeekDay = { date: string; count: number; types: string[]; isToday: boolean; isFuture: boolean };
 
 export type Ingredient = { name: string; measure: string; grams: string; kcal: number; proteinG: number; carbsG: number; fatG: number };
 export type Macros = { kcal: number; proteinG: number; carbsG: number; fatG: number };

@@ -276,4 +276,5 @@ test('treino: fotos da biblioteca e dias da semana para a sequência', async () 
   const me = await api('/me');
   assert.equal(me.data.week.daily.length, 7);
   assert.equal(me.data.week.daily.filter((d: any) => d.isToday).length, 1);
+  assert.ok(me.data.week.daily.every((d: any) => Array.isArray(d.types) && d.types.length === d.count));
 });

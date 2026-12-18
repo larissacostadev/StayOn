@@ -47,9 +47,13 @@ export function weekSummary(userId: number) {
   const goal = (db.prepare('SELECT weekly_goal FROM profiles WHERE user_id = ?').get(userId) as { weekly_goal: number } | undefined)?.weekly_goal ?? 5;
   const counts = db.prepare(`SELECT substr(started_at, 1, 10) AS d, COUNT(*) AS n FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ? GROUP BY d`).all(userId, start, end) as { d: string; n: number }[];
   const byDay = new Map(counts.map((c) => [c.d, c.n]));
+  const typeRows = db.prepare(`SELECT substr(started_at, 1, 10) AS d, type FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ? ORDER BY started_at`).all(userId, start, end) as { d: string; type: string }[];
+  const typesByDay = new Map<string, string[]>();
+  for (const r of typeRows) typesByDay.set(r.d, [...(typesByDay.get(r.d) ?? []), r.type]);
   const t = today();
-  // Monday..Sunday with how many activities were logged each day (more than one shows an extra dot in the app).
-  const daily = Array.from({ length: 7 }, (_, i) => { const date = addDays(start, i); return { date, count: byDay.get(date) ?? 0, isToday: date === t, isFuture: date > t }; });
+  // Monday..Sunday with how many activities were logged each day and their types, in order
+  // (the app shows the first one's icon, and an extra dot when there was more than one).
+  const daily = Array.from({ length: 7 }, (_, i) => { const date = addDays(start, i); return { date, count: byDay.get(date) ?? 0, types: typesByDay.get(date) ?? [], isToday: date === t, isFuture: date > t }; });
   return { done: days.n, goal, start, daily };
 }
 

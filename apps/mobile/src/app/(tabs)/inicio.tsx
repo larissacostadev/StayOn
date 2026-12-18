@@ -1,61 +1,67 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { useFeed, useMe, useTodayOn, useUnread } from '@/api/hooks';
-import { Avatar } from '@/components/Avatar';
+import { Pressable, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { useFeed, useMe, useUnread } from '@/api/hooks';
+import type { WeekDay } from '@/api/types';
 import { Button, IconButton } from '@/components/Button';
-import { Chip } from '@/components/Controls';
 import { EmptyHero, ErrorState, Loading, useToast } from '@/components/Feedback';
-import { Icon } from '@/components/Icon';
-import { GradientBox, Hero, Label, Row, Screen } from '@/components/Layout';
+import { ACTIVITY, Icon } from '@/components/Icon';
+import { GradientBox, Hero, Row, Screen } from '@/components/Layout';
 import { Logo } from '@/components/Logo';
 import { Ring } from '@/components/Ring';
 import { PostCard } from '@/components/Social';
 import { T } from '@/components/Text';
-import { brand, fonts } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const FILTERS = [
-  { key: 'following', label: 'Seguindo' },
-  { key: 'gym', label: 'Minha academia' },
-  { key: 'challenges', label: 'Desafios' },
-  { key: 'run', label: 'Corrida' },
-] as const;
+const WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+const WEEKDAY_NAMES = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
-function TodayOnRow() {
-  const t = useTheme();
-  const me = useMe();
-  const on = useTodayOn();
-  const p = me.data?.profile;
+/** Flame with the number of weeks in a row inside, as in the design. */
+function StreakFlame({ weeks }: { weeks: number }) {
   return (
-    <View style={{ gap: 10 }} accessibilityLabel="Quem já está on hoje">
-      <Label>QUEM JÁ ESTÁ ON HOJE</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
-        {p && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Iniciar treino" onPress={() => router.push('/iniciar-treino')} style={{ width: 64, alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 60, height: 60 }}>
-              <Avatar initials={p.initials} url={p.avatarUrl} tone={p.avatarTone} size={60} />
-              <GradientBox style={{ position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, borderWidth: 3, borderColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="plus" size={14} strokeWidth={3} />
-              </GradientBox>
-            </View>
-            <T style={{ fontSize: 12, fontFamily: fonts.semibold }}>Você</T>
-          </Pressable>
-        )}
-        {(on.data ?? []).map((u) => (
-          <Pressable key={u.id} accessibilityRole="link" accessibilityLabel={`${u.name}, ${Math.round(u.weekFrac * 100)}% da meta da semana`} onPress={() => router.push(`/usuario/${u.id}`)} style={{ width: 64, alignItems: 'center', gap: 6 }}>
-            <Avatar initials={u.initials} url={u.avatarUrl} tone={u.avatarTone} size={48} ring={u.weekFrac} />
-            <T style={{ fontSize: 12, fontFamily: fonts.semibold }} numberOfLines={1}>{u.name.split(' ')[0]}</T>
-          </Pressable>
-        ))}
-      </ScrollView>
+    <View style={{ width: 58, alignItems: 'center', gap: 4 }}>
+      <View style={{ width: 54, height: 62 }}>
+        <Svg width={54} height={62} viewBox="0 0 24 26">
+          <Defs>
+            <LinearGradient id="streakFlame" x1="0.3" y1="0" x2="0.7" y2="1">
+              <Stop offset="0" stopColor="#FFC23D" />
+              <Stop offset="1" stopColor="#E2364C" />
+            </LinearGradient>
+          </Defs>
+          <Path d="M12 25c-5.2 0-9-3.7-9-8.6 0-6 4.8-8.4 6-14.4 2.4 2.4 3.6 4.8 3.6 7.2 1.2 0 2.4-1.2 2.4-3.6 2.4 2.4 4.8 6 4.8 10.8 0 4.9-2.6 8.6-7.8 8.6z" fill="url(#streakFlame)" />
+        </Svg>
+        <T style={{ position: 'absolute', left: 0, right: 0, top: 25, textAlign: 'center', fontFamily: fonts.display, fontSize: 26, lineHeight: 28, color: '#2E140A' }}>{weeks}</T>
+      </View>
+      <T style={{ fontFamily: fonts.display, fontSize: 15, lineHeight: 16, color: '#FFC23D' }}>{weeks === 1 ? 'SEMANA' : 'SEMANAS'}</T>
     </View>
   );
 }
 
-const WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+function StreakDay({ d, i }: { d: WeekDay; i: number }) {
+  const types = d.types ?? [];
+  const first = types[0] ? ACTIVITY[types[0]] ?? ACTIVITY.other : null;
+  const dayNum = String(Number(d.date.slice(8, 10)));
+  const what = first ? (d.count > 1 ? `${d.count} treinos` : first.label.toLowerCase()) : d.isToday ? 'ainda sem treino' : d.isFuture ? '' : 'sem treino';
+  const label = `${WEEKDAY_NAMES[i]}${d.isToday ? ', hoje' : ''}${what ? `: ${what}` : ''}`;
+  return (
+    <View accessible accessibilityLabel={label} style={{ alignItems: 'center', gap: 8 }}>
+      {first ? (
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFF3E3', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={first.icon} size={17} strokeWidth={2.2} color="#2E140A" />
+          {d.count > 1 && <View style={{ position: 'absolute', top: -4, right: -4, width: 13, height: 13, borderRadius: 7, backgroundColor: '#FFC23D', borderWidth: 3, borderColor: '#2A140B' }} />}
+        </View>
+      ) : (
+        <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: d.isToday ? 2 : 1.5, borderColor: d.isToday ? '#FFC23D' : '#5A3020', alignItems: 'center', justifyContent: 'center' }}>
+          <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: d.isToday ? '#FFC23D' : '#C29C85' }}>{dayNum}</T>
+        </View>
+      )}
+      <T style={{ fontSize: 12, fontFamily: fonts.bold, color: d.isToday ? '#FFC23D' : '#C29C85' }}>{WEEKDAYS[i]}</T>
+    </View>
+  );
+}
 
-/** Strava-like streak: weeks in a row with training, the 7 days of this week, and a dot when a day had more than one workout. */
+/** Weeks in a row with training, this week's days with the activity of each, and what is left for the weekly goal. */
 function StreakCard() {
   const me = useMe();
   if (!me.data) return null;
@@ -64,34 +70,20 @@ function StreakCard() {
   const weeks = weekStreak.current;
   return (
     <Hero gap={16} pad={18}>
-      <Row gap={14}>
-        <View accessibilityLabel={`${weeks} ${weeks === 1 ? 'semana' : 'semanas'} seguidas com treino`} style={{ alignItems: 'center', width: 64 }}>
-          <Icon name="flame" size={40} color="#FFC23D" strokeWidth={2.2} />
-          <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#FFF3E3' }}>{weeks}</T>
-          <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#F2D9C2' }}>{weeks === 1 ? 'SEMANA' : 'SEMANAS'}</T>
+      <View accessibilityLabel={`Sua sequência: ${weeks} ${weeks === 1 ? 'semana seguida' : 'semanas seguidas'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <StreakFlame weeks={weeks} />
+        <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+          <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#F2D9C2' }}>Sua sequência</T>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {(week.daily ?? []).map((d, i) => <StreakDay key={d.date} d={d} i={i} />)}
+          </View>
         </View>
-        <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }} accessibilityRole="summary" accessibilityLabel={`Esta semana: ${week.done} de ${week.goal} treinos`}>
-          {(week.daily ?? []).map((d, i) => {
-            const on = d.count > 0;
-            return (
-              <View key={d.date} style={{ alignItems: 'center', gap: 6 }}>
-                <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: d.isToday ? '#FFC23D' : '#F2D9C2' }}>{WEEKDAYS[i]}</T>
-                {on ? (
-                  <GradientBox style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name="check" size={15} strokeWidth={3} />
-                  </GradientBox>
-                ) : (
-                  <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: d.isToday ? 2 : 1.5, borderColor: d.isToday ? '#FFC23D' : brand.cacauLine, opacity: d.isFuture ? 0.6 : 1 }} />
-                )}
-                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: d.count > 1 ? '#FFC23D' : 'transparent' }} accessibilityLabel={d.count > 1 ? `${d.count} treinos` : undefined} />
-              </View>
-            );
-          })}
-        </View>
-      </Row>
-      <Row gap={12}>
-        <T v="bodyS" color="#F2D9C2" style={{ flex: 1 }}>
-          {left === 0 ? 'Meta da semana fechada. Agora é manter.' : left === 1 ? 'Falta 1 treino para fechar a semana.' : `Faltam ${left} treinos para fechar a semana.`}
+      </View>
+      <Row gap={12} style={{ paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,243,227,0.12)' }}>
+        <T style={{ flex: 1, fontSize: 14, lineHeight: 20, color: '#F2D9C2' }}>
+          {left === 0 ? 'Meta da semana fechada. Agora é manter.' : (
+            <>Falta{left === 1 ? '' : 'm'} <T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#FFF3E3' }}>{left} {left === 1 ? 'treino' : 'treinos'}</T> para fechar a meta da semana.</>
+          )}
         </T>
         <Button title="Treinar" icon="flame" size="m" onPress={() => router.push('/iniciar-treino')} />
       </Row>
@@ -102,8 +94,7 @@ function StreakCard() {
 export default function Inicio() {
   const t = useTheme();
   const toast = useToast();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('following');
-  const feed = useFeed(filter);
+  const feed = useFeed('following');
   const unread = useUnread();
   const me = useMe();
   const refresh = () => { feed.refetch(); me.refetch(); unread.refetch(); };
@@ -125,18 +116,12 @@ export default function Inicio() {
         <GradientBox style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Icon name="chev-r" size={20} strokeWidth={2.6} /></GradientBox>
       </Pressable>
 
-      <TodayOnRow />
       <StreakCard />
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-        {FILTERS.map((f) => <Chip key={f.key} label={f.label} on={filter === f.key} onPress={() => setFilter(f.key)} />)}
-      </ScrollView>
 
       {feed.isLoading ? <Loading label="Carregando o feed…" /> : feed.isError ? <ErrorState error={feed.error} onRetry={() => feed.refetch()} /> : feed.data?.length ? (
         feed.data.map((p) => <PostCard key={p.id} post={p} />)
       ) : (
-        <EmptyHero icon="users" title={filter === 'following' ? 'FEED VAZIO POR ENQUANTO' : 'NADA AQUI AINDA'}
-          sub={filter === 'following' ? 'Siga amigos ou publique o seu primeiro treino para ver o feed ganhar vida.' : 'Nenhuma publicação das pessoas que você segue com esse filtro.'} />
+        <EmptyHero icon="users" title="FEED VAZIO POR ENQUANTO" sub="Siga amigos ou publique o seu primeiro treino para ver o feed ganhar vida." />
       )}
     </Screen>
   );
