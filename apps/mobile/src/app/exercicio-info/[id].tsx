@@ -14,7 +14,7 @@ import { fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** "Pés na largura dos ombros. Desça..." → one step per sentence. */
-const stepsOf = (s: string) => s.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.length > 2);
+const stepsOf = (s: string) => (s.match(/[^.!?]+[.!?]?/g) ?? []).map((x) => x.trim()).filter((x) => x.length > 2);
 
 /** Exercise page from the library: how to do it, the person's record and evolution, and adding it to a workout. */
 export default function ExercicioInfo() {
