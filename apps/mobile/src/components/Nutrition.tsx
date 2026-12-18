@@ -16,7 +16,7 @@ export function Stepper({ step }: { step: 0 | 1 | 2 }) {
       {labels.map((l, i) => (
         <View key={l} style={{ flex: i < 2 ? 1 : 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {i <= step ? (
-            <GradientBox style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#2A1720' }}>{i + 1}</T></GradientBox>
+            <GradientBox style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#1E1029' }}>{i + 1}</T></GradientBox>
           ) : (
             <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.borderStrong, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold }} tone="muted">{i + 1}</T></View>
           )}
@@ -29,9 +29,9 @@ export function Stepper({ step }: { step: 0 | 1 | 2 }) {
 }
 
 const CATEGORY_LOOK: Record<string, { colors: readonly [string, string]; icon: IconName; fg: string }> = {
-  'Café da manhã': { colors: brand.damasco, icon: 'food', fg: '#A2439A' },
+  'Café da manhã': { colors: brand.damasco, icon: 'food', fg: '#6A35E0' },
   'Pós-treino': { colors: brand.brasa, icon: 'drop', fg: '#FFFFFF' },
-  Bebidas: { colors: brand.cacau, icon: 'drop', fg: '#FFB38A' },
+  Bebidas: { colors: brand.cacau, icon: 'drop', fg: '#FFB070' },
   'Doces fit': { colors: brand.violeta, icon: 'heart', fg: '#FFFFFF' },
 };
 
@@ -104,7 +104,7 @@ export function StepList({ steps }: { steps: string[] }) {
     <View style={{ gap: 12, paddingTop: 4 }}>
       {steps.map((s, i) => (
         <Row key={i} gap={10} style={{ alignItems: 'flex-start' }}>
-          <GradientBox style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#2A1720' }}>{i + 1}</T></GradientBox>
+          <GradientBox style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#1E1029' }}>{i + 1}</T></GradientBox>
           <T v="bodyS" tone="text2" style={{ flex: 1 }}>{s}</T>
         </Row>
       ))}
@@ -117,8 +117,8 @@ export const TACO_NOTE = 'Valores aproximados, calculados pela Tabela TACO. Ajus
 /** "Do seu plano" tag for recipes the nutritionist put in the person's plan. */
 export function PlanTag({ author }: { author?: string | null }) {
   return (
-    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#2A1720' }}>
-      <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFF4F0' }}>{author ? `Do seu plano · ${author}` : 'Do seu plano'}</T>
+    <View style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#1E1029' }}>
+      <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#F7F3FF' }}>{author ? `Do seu plano · ${author}` : 'Do seu plano'}</T>
     </View>
   );
 }

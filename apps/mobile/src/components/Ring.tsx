@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 let gid = 0;
 
 /** The brand "O": progress ring that starts at the top and runs clockwise. Full ring only for achievements. */
-export function Ring({ size, frac, stroke = 12, track, colors = ['#FFB38A', '#F0568A'], children, label }: {
+export function Ring({ size, frac, stroke = 12, track, colors = ['#FFB070', '#8B4DFF'], children, label }: {
   size: number; frac: number; stroke?: number; track?: string; colors?: readonly [string, string]; children?: ReactNode; label?: string;
 }) {
   const t = useTheme();

@@ -6,10 +6,40 @@ export type UserCard = {
 };
 
 export function userCard(id: number): UserCard | null {
-  const r = db.prepare(`SELECT u.id, u.role, p.display_name, p.username, p.initials, p.avatar_url, p.avatar_tone, p.level, p.pro_title, p.show_level
+  const r = db.prepare(`SELECT u.id, u.role, p.display_name, p.username, p.initials, p.avatar_url, p.avatar_tone, p.pro_title, p.show_level
     FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.id = ?`).get(id) as Record<string, any> | undefined;
   if (!r) return null;
-  return { id: r.id, name: r.display_name, username: r.username, initials: r.initials, avatarUrl: r.avatar_url, avatarTone: r.avatar_tone, level: r.show_level ? r.level : '', proTitle: r.pro_title, role: r.role };
+  return { id: r.id, name: r.display_name, username: r.username, initials: r.initials, avatarUrl: r.avatar_url, avatarTone: r.avatar_tone, level: r.show_level ? levelOf(id).label : '', proTitle: r.pro_title, role: r.role };
+}
+
+// ============================================================ levels (game-style)
+/** XP the onboarding answer starts someone with, so an experienced athlete does not start at level 1. */
+const START_XP: Record<string, number> = { Iniciante: 0, 'Intermediário': 600, 'Avançado': 1500, Performance: 2800 };
+/** Phases: every few levels the person moves to a new named phase. */
+export const TIERS: { name: string; from: number }[] = [
+  { name: 'Largada', from: 1 }, { name: 'Ritmo', from: 5 }, { name: 'Constância', from: 10 }, { name: 'Força', from: 15 }, { name: 'Elite', from: 20 }, { name: 'Lenda', from: 30 },
+];
+/** Total XP needed to reach a level: 0, 100, 300, 600, 1000, … (each level asks 100 XP more than the last). */
+export const xpForLevel = (n: number) => 50 * n * (n - 1);
+export const XP = { activity: 20, perTenMinutes: 5, achievement: 30 };
+
+export function xpOf(userId: number) {
+  const p = db.prepare('SELECT level FROM profiles WHERE user_id = ?').get(userId) as { level: string } | undefined;
+  const a = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(duration_s), 0) AS s FROM activities WHERE user_id = ?').get(userId) as { n: number; s: number };
+  const ach = (db.prepare('SELECT COUNT(*) AS n FROM user_achievements WHERE user_id = ?').get(userId) as { n: number }).n;
+  return (START_XP[p?.level ?? ''] ?? 0) + a.n * XP.activity + Math.floor(a.s / 600) * XP.perTenMinutes + ach * XP.achievement;
+}
+
+export function levelOf(userId: number) {
+  const xp = xpOf(userId);
+  let n = 1;
+  while (xpForLevel(n + 1) <= xp) n++;
+  const tierIdx = TIERS.reduce((acc, t, i) => (n >= t.from ? i : acc), 0);
+  const next = TIERS[tierIdx + 1];
+  return {
+    number: n, label: `Nível ${n}`, tier: TIERS[tierIdx].name, tierIndex: tierIdx, nextTier: next ? { name: next.name, level: next.from } : null,
+    xp, levelStartXp: xpForLevel(n), nextLevelXp: xpForLevel(n + 1),
+  };
 }
 
 /** Distinct days with at least one activity, newest first. */

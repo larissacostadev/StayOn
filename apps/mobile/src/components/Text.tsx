@@ -54,7 +54,7 @@ const InText = createContext(false);
 
 /** "54", "5.957", "1h04", "12:48", "+313", "2/5", "−1,2" → drawn with the dot-matrix digits. */
 const NUMERIC = /^[+\-−–~≈]?\s?[\d.,:/%×]*\d[\d.,:/%×]*\s?(h\d{0,2}|min|s)?$/;
-const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO']);
+const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO', 'XP']);
 /**
  * Headings were written in capitals for the old condensed face. The new face reads in sentence case:
  * "TREINO C CONCLUÍDO." → "Treino C concluído.", "SEU StayOn ESTÁ ON." keeps the brand and "ON".
@@ -79,7 +79,7 @@ function sentence(s: string) {
 export function T({ v = 'body', color, tone = 'text', center, size, style, ...rest }: TProps) {
   const t = useTheme();
   const nested = useContext(InText);
-  const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: '#FFF4F0' }[tone];
+  const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: '#F7F3FF' }[tone];
   let flat = StyleSheet.flatten([V[v], { color: c }, center && { textAlign: 'center' as const }, size ? { fontSize: size, lineHeight: Math.round(size * (v === 'body' || v === 'bodyS' || v === 'caption' ? 1.45 : 1.05)) } : null, style]) as TextStyle;
   // A custom fontSize without its own lineHeight kept the variant's (24 for body): on iOS the extra space goes
   // above the glyphs, so small labels in chips and day dots sat low. Scale the line height with the size.

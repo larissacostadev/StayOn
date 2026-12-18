@@ -106,34 +106,34 @@ export default function Compartilhar() {
       </Row>
     }>
       <TopBar title="COMPARTILHAR" />
-      <View ref={card} collapsable={false} style={{ alignSelf: 'center', width: 250, height: 444, borderRadius: 24, overflow: 'hidden', backgroundColor: '#24131D' }}>
+      <View ref={card} collapsable={false} style={{ alignSelf: 'center', width: 250, height: 444, borderRadius: 24, overflow: 'hidden', backgroundColor: '#1A1226' }}>
         {tpl === 'photo' ? (
           photo ? <Image source={{ uri: photo }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" />
             : <Pressable onPress={pickPhoto} style={{ position: 'absolute', inset: 0, backgroundColor: brand.cacauLine, alignItems: 'center', paddingTop: 60, gap: 8 }}>
-              <Icon name="image" size={28} color="#B497A7" /><T style={{ fontSize: 12, fontFamily: fonts.semibold, color: '#B497A7' }}>Toque para escolher a foto</T>
+              <Icon name="image" size={28} color="#A698BC" /><T style={{ fontSize: 12, fontFamily: fonts.semibold, color: '#A698BC' }}>Toque para escolher a foto</T>
             </Pressable>
         ) : null}
         {mapOn ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: tpl === 'map' ? 260 : 200 }}><RouteMap height={tpl === 'map' ? 260 : 200} radius={0} dark points={route} /></View> : null}
         {tpl === 'record' ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 50, alignItems: 'center', gap: 10 }}>
             <GradientBox style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="trophy" size={46} /></GradientBox>
-            <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 30, color: '#FFF4F0', textAlign: 'center', paddingHorizontal: 18 }}>{a.isPr && a.prLabel ? `Novo PR\n${a.prLabel}` : 'TREINO ON'}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 30, color: '#F7F3FF', textAlign: 'center', paddingHorizontal: 18 }}>{a.isPr && a.prLabel ? `Novo PR\n${a.prLabel}` : 'TREINO ON'}</T>
           </View>
         ) : null}
-        <LinearGradient pointerEvents="none" colors={['rgba(32,13,6,0)', 'rgba(32,13,6,0.9)', '#231019']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 300 }} />
+        <LinearGradient pointerEvents="none" colors={['rgba(32,13,6,0)', 'rgba(32,13,6,0.9)', '#150A2E']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 300 }} />
         <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18, gap: 12 }}>
-          <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#FFF4F0' }} numberOfLines={2}>{a.title}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#F7F3FF' }} numberOfLines={2}>{a.title}</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
             {shown.map((f) => (
               <View key={f.key} style={{ width: '50%', gap: 2, paddingRight: 8 }}>
-                <T style={{ fontSize: 9, fontFamily: fonts.bold, letterSpacing: 0.8, color: '#FFB38A' }}>{f.label}</T>
-                <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 27, color: '#FFF4F0' }}>{f.value}{f.unit ? <T style={{ fontFamily: fonts.display, fontSize: 12, color: '#FFF4F0' }}> {f.unit}</T> : null}</T>
+                <T style={{ fontSize: 9, fontFamily: fonts.bold, letterSpacing: 0.8, color: '#FFB070' }}>{f.label}</T>
+                <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 27, color: '#F7F3FF' }}>{f.value}{f.unit ? <T style={{ fontFamily: fonts.display, fontSize: 12, color: '#F7F3FF' }}> {f.unit}</T> : null}</T>
               </View>
             ))}
           </View>
           <Row style={{ justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,243,227,0.15)' }}>
-            <Logo height={20} color="#FFF4F0" track={brand.cacauLine} />
-            {a.isPr && a.prLabel ? <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFB38A' }}>NOVO PR · {a.prLabel.split(' em ')[0].toUpperCase()}</T> : null}
+            <Logo height={20} color="#F7F3FF" track={brand.cacauLine} />
+            {a.isPr && a.prLabel ? <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFB070' }}>NOVO PR · {a.prLabel.split(' em ')[0].toUpperCase()}</T> : null}
           </Row>
         </View>
       </View>

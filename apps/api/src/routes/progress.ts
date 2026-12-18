@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '../db/index.js';
 import { forbidden, idParam, notFound, parse } from '../lib/http.js';
 import { addDays, paceSecondsPerKm, today, weekStart } from '../lib/util.js';
-import { achievementsOf, dayStreak, personalRecords, weekSummary } from '../services/stats.js';
+import { TIERS, XP, achievementsOf, dayStreak, levelOf, personalRecords, weekSummary } from '../services/stats.js';
 
 export const progress = Router();
 type R = Record<string, any>;
@@ -53,7 +53,7 @@ progress.get('/progress', (req, res) => {
     measurements: measures,
     pace: { series: paces, avgNow: paceNow ? Math.round(paceNow) : null, avgPrev: pacePrev ? Math.round(pacePrev) : null },
     records: personalRecords(req.userId), lastPr: lastPr ? { activityId: lastPr.id, date: lastPr.started_at.slice(0, 10), label: lastPr.pr_label } : null,
-    level: (db.prepare('SELECT level FROM profiles WHERE user_id = ?').get(req.userId) as R).level,
+    level: levelOf(req.userId),
   });
 });
 
@@ -109,15 +109,8 @@ function ownMeasure(id: number, me: number) {
 }
 
 // ============================================================ gamification
-const LEVELS = ['Iniciante', 'Intermediário', 'Avançado', 'Performance'];
-
 progress.get('/achievements', (req, res) => {
-  const level = (db.prepare('SELECT level FROM profiles WHERE user_id = ?').get(req.userId) as R).level as string;
-  const activities = (db.prepare('SELECT COUNT(*) AS n FROM activities WHERE user_id = ?').get(req.userId) as R).n as number;
-  const points = activities * 20 + achievementsOf(req.userId).filter((a) => a.earned).length * 30;
-  const idx = Math.max(0, LEVELS.indexOf(level));
-  const nextAt = [1500, 4000, 8000, 8000][idx];
-  res.json({ level, levelIndex: idx, levels: LEVELS, points, nextLevelAt: nextAt, all: achievementsOf(req.userId) });
+  res.json({ level: levelOf(req.userId), tiers: TIERS, xpRules: XP, all: achievementsOf(req.userId) });
 });
 
 progress.get('/challenges', (req, res) => {

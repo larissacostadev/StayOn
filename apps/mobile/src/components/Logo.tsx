@@ -21,9 +21,9 @@ export function LogoRing({ size, track }: { size: number; track?: string }) {
         const [x, y] = at(i);
         return i < on
           ? <Circle key={i} cx={x} cy={y} r={3.6} fill={grad(i / (on - 1))} />
-          : <Circle key={i} cx={x} cy={y} r={2} fill={track ?? (t.mode === 'light' ? 'rgba(42,23,32,0.2)' : 'rgba(255,255,255,0.3)')} />;
+          : <Circle key={i} cx={x} cy={y} r={2} fill={track ?? (t.mode === 'light' ? 'rgba(30,16,41,0.2)' : 'rgba(255,255,255,0.3)')} />;
       })}
-      <Circle cx={kx} cy={ky} r={7} fill="#FFFFFF" stroke="rgba(42,23,32,0.12)" strokeWidth={1} />
+      <Circle cx={kx} cy={ky} r={7} fill="#FFFFFF" stroke="rgba(30,16,41,0.12)" strokeWidth={1} />
     </Svg>
   );
 }

@@ -35,9 +35,9 @@ export default function Receita() {
   const tags: [IconName, string][] = [['clock', `${r.minutes} min`], ['target', r.difficulty], ['food', r.category]];
   const dayKcal = day.data?.target?.kcal ?? 0;
   const macros = [
-    { name: 'Proteína', v: r.proteinG * k, color: '#FFB38A' },
+    { name: 'Proteína', v: r.proteinG * k, color: '#FFB070' },
     { name: 'Carboidrato', v: r.carbsG * k, color: '#FF8A3D' },
-    { name: 'Gordura', v: r.fatG * k, color: '#F0568A' },
+    { name: 'Gordura', v: r.fatG * k, color: '#8B4DFF' },
   ];
   const maxM = Math.max(...macros.map((m) => m.v), 1);
   const grams = Number((r.portion.match(/≈\s*(\d+)\s*g/) ?? [])[1] ?? 0);
@@ -58,7 +58,7 @@ export default function Receita() {
       </View>
     ) : undefined}>
       <TopBar title={r.name} right={
-        <IconButton name="heart" label={isFav ? 'Tirar das favoritas' : 'Guardar nas favoritas'} bg={isFav ? '#FFB38A' : undefined}
+        <IconButton name="heart" label={isFav ? 'Tirar das favoritas' : 'Guardar nas favoritas'} bg={isFav ? '#FFB070' : undefined}
           onPress={() => fav.mutate(!isFav, { onError: (e) => toast(e.message, 'error') })} />
       } />
       <View>
@@ -74,30 +74,30 @@ export default function Receita() {
       </Row>
       <Hero pad={16} gap={12}>
         <Row>
-          <T v="label" color="#FFB38A" style={{ flex: 1 }}>POR PORÇÃO</T>
+          <T v="label" color="#FFB070" style={{ flex: 1 }}>POR PORÇÃO</T>
           <Row gap={0} style={{ borderRadius: 999, backgroundColor: brand.cacauLine }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Menos meia porção" disabled={k <= 0.5} onPress={() => setPortions((p) => Math.max(0.5, p - 0.5))}
-              style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#6A2F5E', opacity: k <= 0.5 ? 0.5 : 1 }}>
-              <T style={{ color: '#FFF4F0', fontFamily: fonts.bold, fontSize: 16 }}>−</T>
+              style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#4A2F7A', opacity: k <= 0.5 ? 0.5 : 1 }}>
+              <T style={{ color: '#F7F3FF', fontFamily: fonts.bold, fontSize: 16 }}>−</T>
             </Pressable>
-            <T style={{ minWidth: 84, textAlign: 'center', color: '#FFF4F0', fontFamily: fonts.semibold, fontSize: 13 }}>{portionLabel(k)}</T>
+            <T style={{ minWidth: 84, textAlign: 'center', color: '#F7F3FF', fontFamily: fonts.semibold, fontSize: 13 }}>{portionLabel(k)}</T>
             <Pressable accessibilityRole="button" accessibilityLabel="Mais meia porção" disabled={k >= 4} onPress={() => setPortions((p) => Math.min(4, p + 0.5))}
-              style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFB38A' }}>
-              <T style={{ color: '#2A1720', fontFamily: fonts.bold, fontSize: 16 }}>+</T>
+              style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFB070' }}>
+              <T style={{ color: '#1E1029', fontFamily: fonts.bold, fontSize: 16 }}>+</T>
             </Pressable>
           </Row>
         </Row>
         <Row gap={16}>
           <Ring size={92} frac={dayKcal ? (r.kcal * k) / dayKcal : 0} stroke={12} track={brand.cacauLine} label={`${Math.round(r.kcal * k)} quilocalorias`}>
-            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFF4F0' }}>{Math.round(r.kcal * k)}</T>
-            <T style={{ fontSize: 10, color: '#EBCFDD' }}>kcal</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#F7F3FF' }}>{Math.round(r.kcal * k)}</T>
+            <T style={{ fontSize: 10, color: '#DCD0F2' }}>kcal</T>
           </Ring>
           <View style={{ flex: 1, gap: 8 }}>
             {macros.map((m) => (
               <View key={m.name} style={{ gap: 4 }}>
                 <Row>
-                  <T style={{ flex: 1, fontSize: 12, fontFamily: fonts.semibold, color: '#EBCFDD' }}>{m.name}</T>
-                  <T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#FFF4F0' }}>{Math.round(m.v)} g</T>
+                  <T style={{ flex: 1, fontSize: 12, fontFamily: fonts.semibold, color: '#DCD0F2' }}>{m.name}</T>
+                  <T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#F7F3FF' }}>{Math.round(m.v)} g</T>
                 </Row>
                 <View style={{ height: 6, borderRadius: 999, backgroundColor: brand.cacauLine, overflow: 'hidden' }}>
                   <View style={{ width: `${(m.v / maxM) * 100}%`, height: '100%', borderRadius: 999, backgroundColor: m.color }} />
@@ -106,7 +106,7 @@ export default function Receita() {
             ))}
           </View>
         </Row>
-        <T v="caption" color="#EBCFDD">
+        <T v="caption" color="#DCD0F2">
           {[dayKcal ? `${Math.round(((r.kcal * k) / dayKcal) * 100)}% das suas ${num(dayKcal)} kcal do dia` : null, grams ? `peso final ≈ ${Math.round(grams * k)} g` : r.portion || null].filter(Boolean).join(' · ')}
         </T>
       </Hero>

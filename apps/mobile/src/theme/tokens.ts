@@ -1,25 +1,25 @@
 /**
- * StayOn design tokens — v2 "Pulso": ink, sunrise, pulse pink, plum and violet on cloud.
+ * StayOn design tokens: purple ink, sunrise orange, violet and deep purple on lavender cloud.
  * Same token names in light and dark; ouro, brasa and cacau keep their values.
  */
 export const brand = {
-  /** Main accent gradient: sunrise into pulse pink. Kept under the old name so every screen picks it up. */
-  ouro: ['#FF8A3D', '#F0568A'] as const,
-  /** Pink into plum, for alerts, PRs and "now" badges. */
-  brasa: ['#F0568A', '#A2439A'] as const,
-  /** Deep plum-ink for hero cards ("the moment"). */
-  cacau: ['#5A2152', '#231019'] as const,
-  /** Soft peach-to-blush for light highlight cards. */
-  damasco: ['#FFDCC8', '#F8C9E0'] as const,
+  /** Main accent gradient: sunrise orange into violet. Kept under the old name so every screen picks it up. */
+  ouro: ['#FF8A3D', '#A877FF'] as const,
+  /** Violet into purple, for alerts, PRs and "now" badges. */
+  brasa: ['#8B4DFF', '#6A35E0'] as const,
+  /** Deep purple for hero cards ("the moment"). */
+  cacau: ['#3B1A78', '#150A2E'] as const,
+  /** Soft peach-to-lavender for light highlight cards. */
+  damasco: ['#FFE2CC', '#E4D8FF'] as const,
   violeta: ['#A77BFF', '#7B4DFF'] as const,
-  /** Sunrise → pink → violet, from the login photo: onboarding selections and highlights. */
-  aurora: ['#FF8A3D', '#F0568A', '#8B4DFF'] as const,
-  ouroSolid: '#FF7A59',
-  ouroDeep: '#F0568A',
-  brasaSolid: '#E0457E',
-  creme: '#FFF4F0',
-  cacauText: '#2A1720',
-  cacauLine: '#5E2A56',
+  /** Sunrise → violet → purple, from the login photo: onboarding selections and highlights. */
+  aurora: ['#FF8A3D', '#A44DFF', '#5B2BD6'] as const,
+  ouroSolid: '#FF7A2F',
+  ouroDeep: '#8B4DFF',
+  brasaSolid: '#FF7A2F',
+  creme: '#F7F3FF',
+  cacauText: '#1E1029',
+  cacauLine: '#4A2F7A',
   violet: '#7B4DFF',
 };
 
@@ -37,24 +37,24 @@ export type Palette = {
 
 export const light: Palette = {
   mode: 'light',
-  bg: '#FFF4F0', surface: '#FFFFFF', surface2: '#FBEAE8', surfaceSunk: '#FFF7F4', border: '#F3E2E0', borderStrong: '#E9D2D2', divider: '#F5E7E5',
-  text: '#2A1720', text2: '#5B4250', muted: '#8A7280', faint: '#BCA9B3', brasaText: '#D2386F',
-  track: '#F3E1E3', trackSoft: '#F7E9EA', placeholder: '#F3E1E3',
-  chipOn: '#2A1720', chipOnText: '#FFFFFF', switchOff: '#EBDADC', switchOnTrack: '#2A1720',
-  okBg: '#FFE6D9', okText: '#B4462A', dangerBg: '#FFE3EA', damasco: brand.damasco,
-  segmentedTrack: '#F5E4E4', segmentedOn: '#FFFFFF', shadow: 'rgba(122,60,143,0.10)', tabBar: 'rgba(255,255,255,0.94)', scrim: 'rgba(42,23,32,0.5)',
-  glow: ['#FFDCC9', '#F9D7E8', '#FFF4F0'],
+  bg: '#F7F3FF', surface: '#FFFFFF', surface2: '#EEE8F8', surfaceSunk: '#FBF8FF', border: '#E6DEF2', borderStrong: '#DCD1EC', divider: '#EEE8F6',
+  text: '#1E1029', text2: '#4A3A5C', muted: '#74668A', faint: '#A99DBD', brasaText: '#6A35E0',
+  track: '#ECE4F7', trackSoft: '#F1EBF9', placeholder: '#ECE4F7',
+  chipOn: '#1E1029', chipOnText: '#FFFFFF', switchOff: '#E2D9EF', switchOnTrack: '#1E1029',
+  okBg: '#FFE9D6', okText: '#C2541A', dangerBg: '#FFE4E4', damasco: brand.damasco,
+  segmentedTrack: '#ECE6F6', segmentedOn: '#FFFFFF', shadow: 'rgba(91,43,214,0.10)', tabBar: 'rgba(255,255,255,0.94)', scrim: 'rgba(30,16,41,0.5)',
+  glow: ['#FFE2CC', '#E6DAFF', '#F7F3FF'],
 };
 
 export const dark: Palette = {
   mode: 'dark',
-  bg: '#160B12', surface: '#24131D', surface2: '#311A29', surfaceSunk: '#160B12', border: '#3A2132', borderStrong: '#4A2A40', divider: '#2E1826',
-  text: '#FFF4F0', text2: '#E5CFDA', muted: '#B497A7', faint: '#7E6373', brasaText: '#FF7FA8',
-  track: '#3A2132', trackSoft: '#2E1826', placeholder: '#311A29',
-  chipOn: '#FFF4F0', chipOnText: '#2A1720', switchOff: '#3A2132', switchOnTrack: '#F0568A',
-  okBg: '#45202E', okText: '#FFB08A', dangerBg: '#4A1A2A', damasco: ['#4A2338', '#341829'] as const,
-  segmentedTrack: '#0E070B', segmentedOn: '#311A29', shadow: 'rgba(0,0,0,0.45)', tabBar: 'rgba(36,19,29,0.94)', scrim: 'rgba(0,0,0,0.6)',
-  glow: ['#4A1B3E', '#2A1020', '#160B12'],
+  bg: '#0F0A18', surface: '#1A1226', surface2: '#251A35', surfaceSunk: '#0F0A18', border: '#2F2342', borderStrong: '#3A2C52', divider: '#231A33',
+  text: '#F7F3FF', text2: '#DCD2EC', muted: '#A698BC', faint: '#7E6373', brasaText: '#B08CFF',
+  track: '#2F2342', trackSoft: '#231A33', placeholder: '#251A35',
+  chipOn: '#F7F3FF', chipOnText: '#1E1029', switchOff: '#2F2342', switchOnTrack: '#8B4DFF',
+  okBg: '#3A2416', okText: '#FFB070', dangerBg: '#4A1A22', damasco: ['#2E2147', '#1E1530'] as const,
+  segmentedTrack: '#0E070B', segmentedOn: '#251A35', shadow: 'rgba(0,0,0,0.45)', tabBar: 'rgba(36,19,29,0.94)', scrim: 'rgba(0,0,0,0.6)',
+  glow: ['#2A1650', '#160E26', '#0F0A18'],
 };
 
 /** Onboarding: glass surfaces over the aurora background (same token names, translucent fills). */

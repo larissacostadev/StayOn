@@ -13,8 +13,8 @@ export function Button({ title, onPress, kind = 'primary', icon, size = 'l', ful
 }) {
   const t = useTheme();
   const h = size === 'l' ? 52 : 44;
-  // primary: sunrise → pink pill with ink text (white fails contrast on it); dark: ink pill (cloud on dark mode); ghost: soft glass.
-  const fg = kind === 'primary' ? '#2A1720' : kind === 'brasa' ? '#FFFFFF' : kind === 'dark' ? t.bg : kind === 'danger' ? t.brasaText : t.text;
+  // primary: sunrise → light violet pill with ink text (white fails contrast on the orange end); dark: ink pill (cloud on dark mode); ghost: soft glass.
+  const fg = kind === 'primary' ? '#1E1029' : kind === 'brasa' ? '#FFFFFF' : kind === 'dark' ? t.bg : kind === 'danger' ? t.brasaText : t.text;
   const grad = kind === 'primary' ? brand.ouro : kind === 'brasa' ? brand.brasa : null;
   const bg = kind === 'ghost' ? (t.mode === 'light' ? 'rgba(255,255,255,0.75)' : t.surface2) : kind === 'dark' ? t.text : 'transparent';
   const content = (
@@ -29,8 +29,8 @@ export function Button({ title, onPress, kind = 'primary', icon, size = 'l', ful
       disabled={disabled || loading}
       onPress={() => { Haptics.selectionAsync().catch(() => {}); onPress?.(); }}
       style={({ pressed }) => [{ borderRadius: 999, overflow: 'hidden', opacity: disabled ? 0.45 : pressed ? 0.85 : 1, alignSelf: full ? 'stretch' : 'auto', backgroundColor: bg,
-        borderWidth: kind === 'outline' || kind === 'danger' || kind === 'ghost' ? 1 : 0, borderColor: kind === 'danger' ? '#F5C2D2' : kind === 'ghost' ? (t.mode === 'light' ? '#FFFFFF' : t.border) : t.borderStrong,
-        shadowColor: kind === 'primary' ? '#F0568A' : '#7A3C8F', shadowOpacity: kind === 'primary' ? 0.3 : kind === 'ghost' && t.mode === 'light' ? 0.06 : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 8 },
+        borderWidth: kind === 'outline' || kind === 'danger' || kind === 'ghost' ? 1 : 0, borderColor: kind === 'danger' ? '#D9CCFF' : kind === 'ghost' ? (t.mode === 'light' ? '#FFFFFF' : t.border) : t.borderStrong,
+        shadowColor: kind === 'primary' ? '#8B4DFF' : '#5B2BD6', shadowOpacity: kind === 'primary' ? 0.3 : kind === 'ghost' && t.mode === 'light' ? 0.06 : 0, shadowRadius: 16, shadowOffset: { width: 0, height: 8 },
         transform: [{ scale: pressed ? 0.98 : 1 }] }, full && { flexGrow: 1 }, style]}>
       {grad ? <LinearGradient colors={grad} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }}>{content}</LinearGradient> : content}
     </Pressable>
@@ -45,7 +45,7 @@ export function IconButton({ name, label, onPress, size = 44, bg, color, bordere
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
       style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bg ?? (t.mode === 'light' ? 'rgba(255,255,255,0.8)' : t.surface),
         borderWidth: bordered ? 1 : 0, borderColor: t.mode === 'light' ? '#FFFFFF' : t.border, opacity: pressed ? 0.7 : 1,
-        shadowColor: '#7A3C8F', shadowOpacity: t.mode === 'light' && !bg ? 0.08 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } })}>
+        shadowColor: '#5B2BD6', shadowOpacity: t.mode === 'light' && !bg ? 0.08 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } })}>
       <Icon name={name} size={22} color={color ?? t.text} />
       {badge === 'dot' && <View style={{ position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: brand.brasaSolid, borderWidth: 2, borderColor: t.surface }} />}
       {typeof badge === 'number' && badge > 0 && (

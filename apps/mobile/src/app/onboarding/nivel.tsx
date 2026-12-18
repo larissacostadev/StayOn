@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { Button } from '@/components/Button';
-import { LevelBadge } from '@/components/Gamification';
+import { LevelBadge, startLevel } from '@/components/Gamification';
 import { Icon } from '@/components/Icon';
 import { Card, Row } from '@/components/Layout';
 import { Choice, OB, Title } from '@/components/Onboarding';
@@ -42,8 +42,8 @@ export default function Nivel() {
         </Card>
       ))}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: t.surface2 }}>
-        <LevelBadge level={levelFrom(d.levelAnswers)} size={40} />
-        <T v="caption" style={{ flex: 1 }}>Seu nível inicial. Ele sobe sozinho com os seus treinos.</T>
+        <LevelBadge level={startLevel(levelFrom(d.levelAnswers))} size={44} />
+        <T v="caption" style={{ flex: 1 }}>Você começa aqui. Cada treino, minuto ativo e conquista vale XP e faz você subir de nível.</T>
       </View>
     </OB>
   );

@@ -39,7 +39,7 @@ export default function ProgressoScreen() {
           <Pressable accessibilityRole="link" onPress={() => router.push('/conquistas')}>
             <GradientBox style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 24 }}>
               <LevelBadge level={q.data!.level} size={52} />
-              <T style={{ flex: 1, textAlign: 'right', fontFamily: fonts.bold, fontSize: 14, color: '#2A1720' }}>Medalhas e nível</T>
+              <T style={{ flex: 1, textAlign: 'right', fontFamily: fonts.bold, fontSize: 14, color: '#1E1029' }}>Medalhas e nível</T>
               <Icon name="chev-r" size={20} />
             </GradientBox>
           </Pressable>
@@ -93,8 +93,8 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
   }
   const last = comp[comp.length - 1], first = comp[0];
   const tiles: [string, keyof Measurement, string, number, string, boolean][] = [
-    ['PESO', 'weightKg', ' kg', 1, '#2A1720', false], ['GORDURA', 'bodyFatPct', ' %', 1, '#E0457E', false],
-    ['MASSA MUSCULAR', 'muscleKg', ' kg', 1, '#F0568A', true], ['ÁGUA CORPORAL', 'waterPct', ' %', 1, '#8A7280', true],
+    ['PESO', 'weightKg', ' kg', 1, '#1E1029', false], ['GORDURA', 'bodyFatPct', ' %', 1, '#FF7A2F', false],
+    ['MASSA MUSCULAR', 'muscleKg', ' kg', 1, '#8B4DFF', true], ['ÁGUA CORPORAL', 'waterPct', ' %', 1, '#74668A', true],
   ];
   const series = (k: keyof Measurement) => comp.map((x) => x[k] as number | null).filter((v): v is number => v != null);
   const mus = comp.map((x) => (x.muscleKg != null && first.muscleKg != null ? +(x.muscleKg - first.muscleKg).toFixed(1) : null));
@@ -122,7 +122,7 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
               <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{num(v, d)}<T style={{ fontFamily: fonts.display, fontSize: 15 }}>{u}</T></T>
               <Row gap={8}>
                 <Delta text={signed(diff, 1, unitDelta)} good={diff === 0 || (diff > 0) === upGood} />
-                <Spark values={s} color={t.mode === 'dark' && color === '#2A1720' ? '#FFF4F0' : color} />
+                <Spark values={s} color={t.mode === 'dark' && color === '#1E1029' ? '#F7F3FF' : color} />
               </Row>
             </View>
           );
@@ -131,7 +131,7 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
       {all.length > 1 && dMus != null && dFat != null ? (
         <View style={{ gap: 10 }}>
           <Label>{`Ganhos e perdas desde ${MONTHS3[Number(first.date.slice(5, 7)) - 1]} (kg)`}</Label>
-          <LineChart series={[{ values: mus, color: '#F0568A' }, { values: fat, color: '#E0457E', dashed: true }]} xLabels={comp.map((x) => MONTHS3[Number(x.date.slice(5, 7)) - 1])}
+          <LineChart series={[{ values: mus, color: '#8B4DFF' }, { values: fat, color: '#FF7A2F', dashed: true }]} xLabels={comp.map((x) => MONTHS3[Number(x.date.slice(5, 7)) - 1])}
             min={Math.min(-0.5, ...all) - 0.3} max={Math.max(0.5, ...all) + 0.3} ticks={4} height={170} fmt={(v) => signed(Math.round(v * 10) / 10)}
             label={`Massa muscular ${signed(dMus)} kg e gordura ${signed(dFat)} kg desde a primeira pesagem`} />
           <T v="caption" tone="text2">
@@ -139,8 +139,8 @@ function Composicao({ m, onAdd }: { m: Measurement[]; onAdd: () => void }) {
             {dMus > 0 && dFat < 0 ? ' Ganhou músculo e perdeu gordura ao mesmo tempo.' : ''}
           </T>
           <Row gap={16}>
-            <Legend color="#F0568A" text="Massa muscular" />
-            <Legend color="#E0457E" text="Gordura" dashed />
+            <Legend color="#8B4DFF" text="Massa muscular" />
+            <Legend color="#FF7A2F" text="Gordura" dashed />
           </Row>
         </View>
       ) : null}
@@ -210,9 +210,9 @@ function Resistencia({ p }: { p: Progress }) {
           <Hero radius={20} pad={16} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <GradientBox style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Icon name="trophy" size={26} /></GradientBox>
             <View style={{ flex: 1, gap: 3 }}>
-              <T v="label" color="#FFB38A">NOVO RECORDE PESSOAL (PR)</T>
-              <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#FFF4F0' }}>{p.lastPr.label}</T>
-              <T v="caption" color="#EBCFDD">Em {ddmm(p.lastPr.date)}</T>
+              <T v="label" color="#FFB070">NOVO RECORDE PESSOAL (PR)</T>
+              <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#F7F3FF' }}>{p.lastPr.label}</T>
+              <T v="caption" color="#DCD0F2">Em {ddmm(p.lastPr.date)}</T>
             </View>
           </Hero>
         </Pressable>

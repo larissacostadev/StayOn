@@ -67,10 +67,10 @@ export default function PerfilScreen() {
 
       <Hero radius={24} gap={10}>
         <Row>
-          <T style={{ flex: 1, fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFF4F0' }}>StayOn PRO</T>
+          <T style={{ flex: 1, fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#F7F3FF' }}>StayOn PRO</T>
           {subscription.status === 'trial' && daysLeft != null ? <Badge text={`TESTE GRÁTIS · ${daysLeft} ${daysLeft === 1 ? 'DIA' : 'DIAS'}`} gradient={brand.ouro} /> : null}
         </Row>
-        <T v="bodyS" color="#EBCFDD">Plano com personal e nutricionista, desafios virtuais e retrospectivas.</T>
+        <T v="bodyS" color="#DCD0F2">Plano com personal e nutricionista, desafios virtuais e retrospectivas.</T>
         <View style={{ alignSelf: 'flex-start' }}>
           <Button title="Ver planos" size="m" onPress={() => toast('Pagamentos ainda não estão ligados nesta versão de demonstração.')} />
         </View>

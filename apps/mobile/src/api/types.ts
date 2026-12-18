@@ -2,7 +2,7 @@ export type UserCard = { id: number; name: string; username: string; initials: s
 
 export type Profile = {
   id: number; email: string; role: 'user' | 'pro'; displayName: string; fullName: string | null; username: string; initials: string; bio: string; city: string;
-  avatarUrl: string | null; avatarTone: string; level: string; focusModality: string | null; modalities: string[]; goals: string[]; trainingDays: number[]; reminderSlot: string | null;
+  avatarUrl: string | null; avatarTone: string; level: string; startLevel: string; focusModality: string | null; modalities: string[]; goals: string[]; trainingDays: number[]; reminderSlot: string | null;
   phone: string | null; birthDate: string | null; sex: string | null; heightCm: number | null; address: Record<string, string>;
   showLevel: boolean; showStreak: boolean; theme: 'light' | 'dark' | 'auto'; unitsDistance: 'km' | 'mi'; unitsWeight: 'kg' | 'lb';
   notifications: { reminders?: boolean; messages?: boolean; reactions?: boolean; news?: boolean }; privacy: 'public' | 'followers'; hideRouteEnds: boolean;
@@ -63,11 +63,13 @@ export type Records = { k1: { time: number; date: string } | null; k5: { time: n
 export type Progress = {
   period: 'week' | 'month' | 'year'; from: string; to: string; total: number; delta: number; activeSeconds: number; streakDays: number; week: { done: number; goal: number };
   byType: { type: string; n: number }[]; buckets: { label: string; count: number; current: boolean }[]; measurements: Measurement[];
-  pace: { series: { date: string; paceSPerKm: number | null }[]; avgNow: number | null; avgPrev: number | null }; records: Records; lastPr: { activityId: number; date: string; label: string } | null; level: string;
+  pace: { series: { date: string; paceSPerKm: number | null }[]; avgNow: number | null; avgPrev: number | null }; records: Records; lastPr: { activityId: number; date: string; label: string } | null; level: LevelInfo;
 };
 
 export type Achievement = { code: string; title: string; icon: string; kind: 'medal' | 'badge'; earned: number; earned_at: string | null };
-export type Achievements = { level: string; levelIndex: number; levels: string[]; points: number; nextLevelAt: number; all: Achievement[] };
+/** Game-style level: XP from workouts, minutes and achievements; a named phase every few levels. */
+export type LevelInfo = { number: number; label: string; tier: string; tierIndex: number; nextTier: { name: string; level: number } | null; xp: number; levelStartXp: number; nextLevelXp: number };
+export type Achievements = { level: LevelInfo; tiers: { name: string; from: number }[]; xpRules: { activity: number; perTenMinutes: number; achievement: number }; all: Achievement[] };
 export type Challenge = { id: number; title: string; description: string; modality: string; goalKm: number; maxSessions: number | null; endsAt: string; physicalMedal: boolean; joined: boolean; progressKm: number; participants: number };
 
 export type PublicProfile = UserCard & { bio: string; city: string; modalities: string[]; counts: { followers: number; following: number; activities: number }; isFollowing: boolean; isMe: boolean; mutual: UserCard[]; mutualCount: number; private: boolean };

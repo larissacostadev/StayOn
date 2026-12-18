@@ -5,7 +5,7 @@ import { ICONS, type IconName } from './icons.data';
 export type { IconName };
 
 /** Default icon color for what sits inside it: white on the colored gradients, ink elsewhere. */
-export const IconColor = createContext('#2A1720');
+export const IconColor = createContext('#1E1029');
 
 export function Icon({ name, size = 24, color, strokeWidth = 2, fill = 'none' }: { name: IconName; size?: number; color?: string; strokeWidth?: number; fill?: string }) {
   const fallback = useContext(IconColor);

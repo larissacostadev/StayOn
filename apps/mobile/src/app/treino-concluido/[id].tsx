@@ -33,11 +33,11 @@ export default function TreinoConcluido() {
     <Screen gap={16}>
       <TopBar title="RESUMO" back="/(tabs)/inicio" />
       <Hero pad={24} gap={10} style={{ alignItems: 'center' }}>
-        <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 6, borderColor: '#FFB38A', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
-          <Icon name="check" size={40} strokeWidth={3} color="#FFB38A" />
+        <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 6, borderColor: '#FFB070', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+          <Icon name="check" size={40} strokeWidth={3} color="#FFB070" />
         </View>
-        <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: '#FFF4F0', textAlign: 'center' }}>{partial ? `${head} registrado.` : `${head} concluído.`}</T>
-        <T v="bodyS" color="#EBCFDD" center>{sub}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: '#F7F3FF', textAlign: 'center' }}>{partial ? `${head} registrado.` : `${head} concluído.`}</T>
+        <T v="bodyS" color="#DCD0F2" center>{sub}</T>
       </Hero>
       <Card pad={16} gap={0}>
         <Row gap={8}>
@@ -85,8 +85,8 @@ export default function TreinoConcluido() {
                 <T v="caption" color={t.muted}>{`${num(r.loadKg)} kg${r.reps ? ` × ${r.reps}` : ''}`}</T>
               </View>
               {r.deltaKg != null ? (
-                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#FFE3D6' }}>
-                  <T style={{ fontFamily: fonts.bold, fontSize: 11, color: '#B4462A' }}>{`+${num(r.deltaKg, 1)} kg`}</T>
+                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: '#FFE6D2' }}>
+                  <T style={{ fontFamily: fonts.bold, fontSize: 11, color: '#C2541A' }}>{`+${num(r.deltaKg, 1)} kg`}</T>
                 </View>
               ) : null}
             </Row>

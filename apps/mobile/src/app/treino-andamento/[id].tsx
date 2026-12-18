@@ -98,11 +98,11 @@ export default function TreinoAndamento() {
             onPress={() => setRest((r) => (r ? { ...r, until: r.until + 15000, total: r.total + 15 } : r))}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingLeft: 12, borderRadius: 22, backgroundColor: brand.cacau[0] }}>
             <Ring size={46} frac={restLeft / resting.total} stroke={4} track={brand.cacauLine}>
-              <T style={{ fontFamily: fonts.bold, fontSize: 12, color: '#FFF4F0' }}>{clock(restLeft)}</T>
+              <T style={{ fontFamily: fonts.bold, fontSize: 12, color: '#F7F3FF' }}>{clock(restLeft)}</T>
             </Ring>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <T style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: '#FFB38A' }}>DESCANSO</T>
-              <T style={{ fontFamily: fonts.semibold, fontSize: 14, color: '#FFF4F0' }} numberOfLines={1}>{resting.label}</T>
+              <T style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: '#FFB070' }}>DESCANSO</T>
+              <T style={{ fontFamily: fonts.semibold, fontSize: 14, color: '#F7F3FF' }} numberOfLines={1}>{resting.label}</T>
             </View>
             <Button title={resting.next} size="m" onPress={() => setRest(null)} />
           </Pressable>

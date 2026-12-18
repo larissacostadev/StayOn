@@ -66,7 +66,7 @@ function MediaTile({ m, style }: { m: Post['media'][number]; style: { width?: '1
   if (m.type === 'video') {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Assistir vídeo do treino" onPress={() => Linking.openURL(uri)}
-        style={[style, { backgroundColor: '#311A29', alignItems: 'center', justifyContent: 'center' }]}>
+        style={[style, { backgroundColor: '#251A35', alignItems: 'center', justifyContent: 'center' }]}>
         <GradientBox style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={24} /></GradientBox>
       </Pressable>
     );
@@ -88,7 +88,7 @@ function MediaCarousel({ media }: { media: Post['media'] }) {
           onScroll={(e) => w && setI(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={32}>
           {media.map((m) => <View key={m.id} style={{ width: w || 1 }}><MediaTile m={m} style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: 0 }} /></View>)}
         </ScrollView>
-        <View style={{ position: 'absolute', top: 12, right: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(42,23,32,0.6)' }}>
+        <View style={{ position: 'absolute', top: 12, right: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(30,16,41,0.6)' }}>
           <T style={{ fontFamily: fonts.medium, fontSize: 12, color: '#FFFFFF' }}>{`${i + 1}/${media.length}`}</T>
         </View>
       </View>
@@ -158,8 +158,8 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
           ) : null}
           {a?.isPr && a.prLabel ? (
             <GradientBox style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name="trophy" size={16} color="#2A1720" />
-              <T style={{ fontFamily: fonts.bold, fontSize: 13, color: '#2A1720' }}>Novo recorde: {a.prLabel}</T>
+              <Icon name="trophy" size={16} color="#1E1029" />
+              <T style={{ fontFamily: fonts.bold, fontSize: 13, color: '#1E1029' }}>Novo recorde: {a.prLabel}</T>
             </GradientBox>
           ) : null}
         </>

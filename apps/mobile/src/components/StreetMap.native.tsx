@@ -29,10 +29,10 @@ export function StreetMap({ points, height, interactive }: StreetMapProps) {
       scrollEnabled={!!interactive} zoomEnabled={!!interactive} pitchEnabled={false} rotateEnabled={false} toolbarEnabled={false} liteMode={Platform.OS === 'android' && !interactive}
       showsPointsOfInterests={false} showsBuildings={false} showsCompass={false} pointerEvents={interactive ? 'auto' : 'none'}
     >
-      <Polyline coordinates={coords} strokeColor="#2A1720" strokeWidth={9} lineCap="round" lineJoin="round" />
+      <Polyline coordinates={coords} strokeColor="#1E1029" strokeWidth={9} lineCap="round" lineJoin="round" />
       <Polyline coordinates={coords} strokeColors={colors} strokeColor={mix(0.5)} strokeWidth={5} lineCap="round" lineJoin="round" />
-      <Marker coordinate={coords[0]} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>{dot('#FFFFFF', '#F0568A')}</Marker>
-      <Marker coordinate={coords[coords.length - 1]} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>{dot('#E0457E', '#FFFFFF')}</Marker>
+      <Marker coordinate={coords[0]} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>{dot('#FFFFFF', '#8B4DFF')}</Marker>
+      <Marker coordinate={coords[coords.length - 1]} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>{dot('#FF7A2F', '#FFFFFF')}</Marker>
     </MapView>
   );
 }

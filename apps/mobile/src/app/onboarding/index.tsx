@@ -18,12 +18,12 @@ export default function BoasVindas() {
       <LinearGradient colors={['rgba(46,12,72,0)', 'rgba(46,12,72,0.55)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.42 }} />
       <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 24, gap: 22 }}>
         <View style={{ gap: 14 }}>
-          <Logo height={64} color="#FFF4F0" track="rgba(255,255,255,0.35)" />
-          <T style={{ fontSize: 18, lineHeight: 27, color: '#F6E6F4' }}>Treino, corrida, dieta e a sua turma num lugar só. Para você não desligar.</T>
+          <Logo height={64} color="#F7F3FF" track="rgba(255,255,255,0.35)" />
+          <T style={{ fontSize: 18, lineHeight: 27, color: '#EFE8FB' }}>Treino, corrida, dieta e a sua turma num lugar só. Para você não desligar.</T>
         </View>
         <Button title="Criar conta" full onPress={() => router.push('/onboarding/cadastro')} />
         <Pressable accessibilityRole="button" onPress={() => router.push('/onboarding/entrar')} style={{ height: 52, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ fontSize: 16, fontFamily: fonts.semibold, color: '#FFF4F0' }}>Já tenho conta</T>
+          <T style={{ fontSize: 16, fontFamily: fonts.semibold, color: '#F7F3FF' }}>Já tenho conta</T>
         </Pressable>
       </View>
     </View>

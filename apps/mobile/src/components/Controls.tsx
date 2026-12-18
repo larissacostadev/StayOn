@@ -12,7 +12,7 @@ export function Chip({ label, on, icon, onPress, style }: { label: string; on?: 
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
       style={({ pressed }) => [{ height: 36, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.8 : 1,
         backgroundColor: on ? t.chipOn : t.mode === 'light' ? 'rgba(255,255,255,0.8)' : t.surface, borderWidth: on ? 0 : 1, borderColor: t.mode === 'light' ? '#FFFFFF' : t.border,
-        shadowColor: '#7A3C8F', shadowOpacity: !on && t.mode === 'light' ? 0.06 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } }, style]}>
+        shadowColor: '#5B2BD6', shadowOpacity: !on && t.mode === 'light' ? 0.06 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } }, style]}>
       {icon && <Icon name={icon} size={18} color={on ? t.chipOnText : t.text} />}
       <T style={{ fontFamily: fonts.semibold, fontSize: 14, color: on ? t.chipOnText : t.text }}>{label}</T>
     </Pressable>
@@ -44,10 +44,10 @@ export function Segmented<T extends string>({ items, value, onChange }: { items:
         const on = it.key === value;
         return (
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)}
-            style={{ flex: 1, height: 40, borderRadius: 999, overflow: 'hidden', shadowColor: '#F0568A', shadowOpacity: on ? 0.3 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: on ? 2 : 0 }}>
+            style={{ flex: 1, height: 40, borderRadius: 999, overflow: 'hidden', shadowColor: '#8B4DFF', shadowOpacity: on ? 0.3 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: on ? 2 : 0 }}>
             {on ? <LinearGradient colors={brand.ouro} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', inset: 0 }} /> : null}
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <T style={{ fontFamily: fonts.medium, fontSize: 14, color: on ? '#2A1720' : t.text2 }}>{it.label}</T>
+              <T style={{ fontFamily: fonts.medium, fontSize: 14, color: on ? '#1E1029' : t.text2 }}>{it.label}</T>
             </View>
           </Pressable>
         );
@@ -112,7 +112,7 @@ export function CheckCircle({ on, size = 28 }: { on: boolean; size?: number }) {
   if (!on) return <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: t.borderStrong }} />;
   return (
     <LinearGradient colors={brand.ouro} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="check" size={size * 0.57} color="#2A1720" strokeWidth={3} />
+      <Icon name="check" size={size * 0.57} color="#1E1029" strokeWidth={3} />
     </LinearGradient>
   );
 }

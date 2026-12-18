@@ -79,7 +79,7 @@ export default function Comentarios() {
             <Card key={c.id} pad={16} gap={12}>
               <Label>EDITANDO SEU COMENTÁRIO</Label>
               <TextInput value={editing.body} onChangeText={(v) => setEditing({ id: c.id, body: v })} multiline autoFocus maxLength={500} accessibilityLabel="Editar comentário"
-                style={{ minHeight: 70, borderRadius: 16, backgroundColor: t.surfaceSunk, borderWidth: 2, borderColor: '#F0568A', paddingHorizontal: 14, paddingVertical: 12, fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: t.text, textAlignVertical: 'top' }} />
+                style={{ minHeight: 70, borderRadius: 16, backgroundColor: t.surfaceSunk, borderWidth: 2, borderColor: '#8B4DFF', paddingHorizontal: 14, paddingVertical: 12, fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: t.text, textAlignVertical: 'top' }} />
               <Row gap={8} style={{ justifyContent: 'flex-end' }}>
                 <Button title="Cancelar" kind="ghost" size="m" onPress={() => setEditing(null)} />
                 <Button title="Salvar" size="m" loading={edit.isPending} disabled={!editing.body.trim()} onPress={saveEdit} />

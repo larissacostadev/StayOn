@@ -1,6 +1,6 @@
 import { db } from '../../db/index.js';
 import { addDays, today, weekStart } from '../../lib/util.js';
-import { dayStreak, personalRecords, weekSummary } from '../stats.js';
+import { dayStreak, levelOf, personalRecords, weekSummary } from '../stats.js';
 
 type R = Record<string, any>;
 
@@ -17,7 +17,7 @@ export function userFacts(userId: number) {
   const coach = db.prepare(`SELECT p.display_name AS name FROM coaching c JOIN profiles p ON p.user_id = c.pro_id WHERE c.client_id = ? AND c.kind = 'training' LIMIT 1`).get(userId) as R | undefined;
   const sessions = db.prepare(`SELECT title, modality, workout_id, est_minutes FROM plan_sessions WHERE user_id = ? AND date = ? ORDER BY id`).all(userId, t) as R[];
   return {
-    name: p.display_name as string, level: p.level as string, focus: p.focus_modality as string | null, coachName: coach?.name as string | undefined,
+    name: p.display_name as string, level: `${levelOf(userId).label}, fase ${levelOf(userId).tier}`, focus: p.focus_modality as string | null, coachName: coach?.name as string | undefined,
     monthCount: count(monthStart, addDays(t, 1)), prevMonthCount: count(prevStart, addDays(sameDayPrev, 1)),
     paceNow: pace(addDays(t, -30), addDays(t, 1)), pacePrev: pace(addDays(t, -60), addDays(t, -30)),
     latest: m[0] ?? null, previous: m[1] ?? null, streak: dayStreak(userId), week: weekSummary(userId), weekStart: weekStart(t),

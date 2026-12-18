@@ -69,7 +69,7 @@ export default function AlterarSenha() {
             <T style={{ flex: 1, fontSize: 12, fontFamily: fonts.semibold }} tone="text2">Força da senha</T>
             {next ? <T style={{ fontSize: 12, fontFamily: fonts.bold, color: score >= 3 ? t.okText : t.brasaText }}>{STRENGTH[score]}</T> : null}
           </Row>
-          <Row gap={4}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 999, backgroundColor: i < score ? '#F0568A' : t.trackSoft }} />)}</Row>
+          <Row gap={4}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 999, backgroundColor: i < score ? '#8B4DFF' : t.trackSoft }} />)}</Row>
         </View>
         <View style={{ gap: 6 }}>
           {RULES.map(([l], i) => (

@@ -4,7 +4,7 @@ import { useAchievements, useChallenges, useJoinChallenge, useRanking } from '@/
 import type { Challenge } from '@/api/types';
 import { Button } from '@/components/Button';
 import { ErrorState, Loading, Sheet, useToast } from '@/components/Feedback';
-import { LEVELS, Medal } from '@/components/Gamification';
+import { Medal, levelFrac } from '@/components/Gamification';
 import { Icon, type IconName } from '@/components/Icon';
 import { Card, GradientBox, H2, Hero, ProgressBar, Row, Screen, TopBar } from '@/components/Layout';
 import { Ring } from '@/components/Ring';
@@ -24,7 +24,8 @@ export default function Conquistas() {
   if (a.isLoading) return <Screen><TopBar title="CONQUISTAS" /><Loading /></Screen>;
   if (a.isError) return <Screen><TopBar title="CONQUISTAS" /><ErrorState error={a.error} onRetry={() => a.refetch()} /></Screen>;
   const d = a.data!;
-  const next = d.levels[d.levelIndex + 1];
+  const l = d.level;
+  const toNext = Math.max(0, l.nextLevelXp - l.xp);
   const medals = d.all.filter((x) => x.kind === 'medal');
   const badges = d.all.filter((x) => x.kind === 'badge');
   const earnedMedals = medals.filter((m) => m.earned).length;
@@ -33,25 +34,54 @@ export default function Conquistas() {
       <TopBar title="CONQUISTAS" back="/progresso" />
       <Hero pad={22} gap={16}>
         <Row gap={16}>
-          <Ring size={96} frac={(d.levelIndex + 1) / d.levels.length} track={brand.cacauLine} stroke={13} label={`Nível ${d.levelIndex + 1} de ${d.levels.length}`}>
-            <T style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFF4F0' }}>{d.levelIndex + 1}/{d.levels.length}</T>
+          <Ring size={104} frac={levelFrac(l)} track={brand.cacauLine} stroke={13} label={`${l.label}, ${num(l.xp - l.levelStartXp)} de ${num(l.nextLevelXp - l.levelStartXp)} XP para o próximo`}>
+            <T style={{ fontFamily: fonts.bold, fontSize: 10, letterSpacing: 0.8, color: '#FFB070' }}>NÍVEL</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: '#F7F3FF' }}>{l.number}</T>
           </Ring>
           <View style={{ flex: 1, gap: 4 }}>
-            <T v="label" color="#FFB38A">SEU NÍVEL</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: '#FFF4F0' }} adjustsFontSizeToFit numberOfLines={1}>{d.level}</T>
-            <T v="bodyS" color="#EBCFDD">{next ? `Faltam ${num(Math.max(0, d.nextLevelAt - d.points))} pontos on para ${next}.` : 'Você está no nível mais alto.'}</T>
+            <T style={{ fontFamily: fonts.semibold, fontSize: 13, color: '#FFB070' }}>{`Fase ${l.tier}`}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: '#F7F3FF' }}>{l.label}</T>
+            <T v="bodyS" color="#DCD0F2">{`Faltam ${num(toNext)} XP para o nível ${l.number + 1}.`}</T>
           </View>
         </Row>
-        <ProgressBar frac={next ? d.points / d.nextLevelAt : 1} track={brand.cacauLine} />
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {LEVELS.map(([n, fr], i) => (
-            <View key={n} style={{ flex: 1, alignItems: 'center', gap: 6, opacity: i <= d.levelIndex ? 1 : 0.55 }}>
-              <Ring size={40} frac={fr} track={brand.cacauLine} stroke={14} />
-              <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: '#FFF4F0', textAlign: 'center' }}>{n}</T>
-            </View>
-          ))}
+        <View style={{ gap: 6 }}>
+          <ProgressBar frac={levelFrac(l)} track={brand.cacauLine} />
+          <Row>
+            <T style={{ flex: 1, fontSize: 12, fontFamily: fonts.semibold, color: '#DCD0F2' }}>{`${num(l.xp)} XP no total`}</T>
+            <T style={{ fontSize: 12, fontFamily: fonts.semibold, color: '#DCD0F2' }}>{l.nextTier ? `Fase ${l.nextTier.name} no nível ${l.nextTier.level}` : 'Fase máxima'}</T>
+          </Row>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {d.tiers.map((tr, i) => {
+            const done = i < l.tierIndex; const now = i === l.tierIndex;
+            return (
+              <View key={tr.name} style={{ flex: 1, alignItems: 'center', gap: 6, opacity: i <= l.tierIndex ? 1 : 0.5 }}>
+                {now ? (
+                  <GradientBox colors={brand.ouro} style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
+                    <T style={{ fontFamily: fonts.display, fontSize: 14, color: '#1E1029' }}>{tr.from}</T>
+                  </GradientBox>
+                ) : (
+                  <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: done ? '#FFB070' : brand.cacauLine }}>
+                    {done ? <Icon name="check" size={16} color="#FFB070" strokeWidth={3} /> : <T style={{ fontFamily: fonts.display, fontSize: 14, color: '#F7F3FF' }}>{tr.from}</T>}
+                  </View>
+                )}
+                <T style={{ fontSize: 10, fontFamily: fonts.semibold, color: '#F7F3FF', textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>{tr.name}</T>
+              </View>
+            );
+          })}
         </View>
       </Hero>
+
+      <Card gap={10}>
+        <H2>Como ganhar XP</H2>
+        {([['dumbbell', `+${d.xpRules.activity} XP`, 'a cada treino registrado'], ['clock', `+${d.xpRules.perTenMinutes} XP`, 'a cada 10 minutos ativos'], ['medal', `+${d.xpRules.achievement} XP`, 'a cada medalha ou selo conquistado']] as [IconName, string, string][]).map(([ic, xp, what]) => (
+          <Row key={what} gap={12}>
+            <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={ic} size={18} color={t.text} /></View>
+            <T style={{ fontFamily: fonts.bold, fontSize: 15, width: 64 }}>{xp}</T>
+            <T v="bodyS" tone="text2" style={{ flex: 1 }}>{what}</T>
+          </Row>
+        ))}
+      </Card>
 
       {ch.isLoading ? <Loading /> : big.map((c) => <ChallengeCard key={c.id} c={c} />)}
 
@@ -114,11 +144,11 @@ function ChallengeCard({ c }: { c: Challenge }) {
   const join = useJoinChallenge();
   const [open, setOpen] = useState(false);
   const ranking = useRanking(open ? c.id : 0);
-  const dark = '#2A1720';
+  const dark = '#1E1029';
   return (
     <GradientBox colors={brand.damasco} style={{ gap: 14, padding: 20, borderRadius: 28 }}>
       <Row>
-        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: '#4A1D44' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#FFB38A' }}>DESAFIO VIRTUAL</T></View>
+        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: '#4A1D44' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: '#FFB070' }}>DESAFIO VIRTUAL</T></View>
         <View style={{ flex: 1 }} />
         <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: dark }}>até {ddmm(c.endsAt)}</T>
       </Row>
@@ -128,7 +158,7 @@ function ChallengeCard({ c }: { c: Challenge }) {
           <T v="bodyS" color={dark}>{c.description}</T>
         </View>
         {c.physicalMedal ? (
-          <GradientBox colors={brand.cacau} style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={32} color="#FFB38A" /></GradientBox>
+          <GradientBox colors={brand.cacau} style={{ width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={32} color="#FFB070" /></GradientBox>
         ) : null}
       </Row>
       {c.joined ? (

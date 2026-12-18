@@ -4,7 +4,7 @@ import { db, parseJson } from '../db/index.js';
 import { HttpError, parse } from '../lib/http.js';
 import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
 import { hashPassword, initialsOf, today, verifyPassword } from '../lib/util.js';
-import { achievementsOf, dayStreak, followCounts, weekStreak, weekSummary } from '../services/stats.js';
+import { achievementsOf, dayStreak, levelOf, followCounts, weekStreak, weekSummary } from '../services/stats.js';
 
 export const me = Router();
 
@@ -16,7 +16,7 @@ export function serializeProfile(userId: number) {
   return {
     id: userId, email: p.email, role: p.role,
     displayName: p.display_name, fullName: p.full_name, username: p.username, initials: p.initials, bio: p.bio, city: p.city,
-    avatarUrl: p.avatar_url, avatarTone: p.avatar_tone, level: p.level, focusModality: p.focus_modality,
+    avatarUrl: p.avatar_url, avatarTone: p.avatar_tone, level: levelOf(userId).label, startLevel: p.level, focusModality: p.focus_modality,
     modalities: parseJson<string[]>(p.modalities, []), goals: parseJson<string[]>(p.goals, []), trainingDays: parseJson<number[]>(p.training_days, []), reminderSlot: p.reminder_slot,
     phone: p.phone, birthDate: p.birth_date, sex: p.sex, heightCm: p.height_cm, address: parseJson<Record<string, string>>(p.address, {}),
     showLevel: !!p.show_level, showStreak: !!p.show_streak, theme: p.theme, unitsDistance: p.units_distance, unitsWeight: p.units_weight,

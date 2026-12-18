@@ -68,7 +68,7 @@ function TrainingTab({ d }: { d: ProClientDetail }) {
   return (
     <>
       <Pressable accessibilityRole="button" onPress={newWorkout} style={{ height: 64, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: brand.brasaSolid }}>
-        <Icon name="plus" size={22} color="#2A1720" /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: '#2A1720' }}>Receitar treino</T>
+        <Icon name="plus" size={22} color="#1E1029" /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: '#1E1029' }}>Receitar treino</T>
       </Pressable>
       <Card gap={0}>
         <H2 right={<T style={{ fontSize: 13, fontFamily: fonts.bold }}>{d.workouts.length}</T>}>Plano de treino</H2>
@@ -100,7 +100,7 @@ function DietTab({ d }: { d: ProClientDetail }) {
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => router.push(`/pro/dieta/${d.client.id}`)} style={{ height: 64, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: brand.brasaSolid }}>
-        <Icon name={d.diet.meals.length ? 'edit' : 'plus'} size={22} color="#2A1720" /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: '#2A1720' }}>{d.diet.meals.length ? 'Editar dieta' : 'Receitar dieta'}</T>
+        <Icon name={d.diet.meals.length ? 'edit' : 'plus'} size={22} color="#1E1029" /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: '#1E1029' }}>{d.diet.meals.length ? 'Editar dieta' : 'Receitar dieta'}</T>
       </Pressable>
       {tg ? (
         <Card gap={10}>
