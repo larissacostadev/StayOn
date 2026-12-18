@@ -20,6 +20,7 @@ export function applySchema(): void {
   // Lightweight migrations for databases created by older versions
   const cols = (db.prepare('PRAGMA table_info(activities)').all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes('route')) db.exec('ALTER TABLE activities ADD COLUMN route TEXT');
+  if (!cols.includes('completion')) db.exec('ALTER TABLE activities ADD COLUMN completion TEXT');
   const pcols = (db.prepare('PRAGMA table_info(profiles)').all() as { name: string }[]).map((c) => c.name);
   if (!pcols.includes('pro_profile')) db.exec("ALTER TABLE profiles ADD COLUMN pro_profile TEXT NOT NULL DEFAULT '{}'");
   const ecols = (db.prepare('PRAGMA table_info(exercises)').all() as { name: string }[]).map((c) => c.name);

@@ -10,6 +10,7 @@ import { Icon } from '@/components/Icon';
 import { Row } from '@/components/Layout';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
+import { cancelRestEnd, scheduleRestEnd } from '@/lib/restAlert';
 import { restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
 
@@ -39,6 +40,12 @@ export default function Descanso() {
     const sub = AppState.addEventListener('change', tick);
     return () => { clearInterval(id); sub.remove(); };
   }, []);
+
+  // Alert at the end of the rest, also with the phone locked; follows +/- and is cancelled on leaving.
+  useEffect(() => {
+    scheduleRestEnd(endAt.current, p.next || 'Próxima série', p.label || '');
+  }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { cancelRestEnd(); }, []);
 
   const adjust = (d: number) => {
     const nextTotal = Math.min(MAX, Math.max(0, total + d));

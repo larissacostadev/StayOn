@@ -15,6 +15,7 @@ import { gymSession } from '@/lib/session';
 import { itemDone, restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
+import { cancelRestEnd, scheduleRestEnd } from '@/lib/restAlert';
 
 const repsNum = (r: string) => { const n = Number(r.replace(/\D/g, '')); return r.trim() && Number.isFinite(n) && n > 0 ? n : null; };
 const kgNum = (s: string) => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : null; };
@@ -41,6 +42,13 @@ export default function TreinoAndamento() {
     const h = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(h);
   }, []);
+
+  // Buzz when the rest ends, also with the phone locked; moved by +15 s and cancelled by "next set".
+  useEffect(() => {
+    if (rest && rest.until > Date.now()) scheduleRestEnd(rest.until, rest.next, rest.label);
+    else cancelRestEnd();
+  }, [rest]);
+  useEffect(() => () => { cancelRestEnd(); }, []);
 
   if (w.isLoading) return <Screen><Loading /></Screen>;
   if (w.isError || !w.data) return <Screen><ErrorState error={w.error ?? new Error('Treino não encontrado.')} onRetry={() => w.refetch()} /></Screen>;

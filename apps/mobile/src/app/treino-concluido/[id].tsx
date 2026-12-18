@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon';
 import { Card, Hero, IconTile, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
 import { longDate, num, plural } from '@/lib/format';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** After "Concluir treino": summary, today's records, then publish to the feed or make a transparent sticker for stories. */
@@ -27,6 +27,8 @@ export default function TreinoConcluido() {
     { label: 'VOLUME', value: a.volumeKg != null ? num(a.volumeKg) : '—', unit: a.volumeKg != null ? 'kg' : '' },
   ];
   const records = a.records ?? [];
+  const c = a.completion;
+  const partial = !!c && c.done < c.total;
   return (
     <Screen gap={16}>
       <TopBar title="RESUMO" back="/(tabs)/inicio" />
@@ -34,7 +36,7 @@ export default function TreinoConcluido() {
         <View style={{ width: 96, height: 96, borderRadius: 48, borderWidth: 6, borderColor: '#FFB38A', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
           <Icon name="check" size={40} strokeWidth={3} color="#FFB38A" />
         </View>
-        <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: '#FFF4F0', textAlign: 'center' }}>{`${head} concluído.`}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: '#FFF4F0', textAlign: 'center' }}>{partial ? `${head} registrado.` : `${head} concluído.`}</T>
         <T v="bodyS" color="#EBCFDD" center>{sub}</T>
       </Hero>
       <Card pad={16} gap={0}>
@@ -50,6 +52,25 @@ export default function TreinoConcluido() {
           ))}
         </Row>
       </Card>
+      {partial && c ? (
+        <Card pad={16} gap={12}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T v="h2">Treino parcial</T>
+            <T style={{ fontFamily: fonts.bold, fontSize: 12, color: t.brasaText }}>{`${c.done} de ${c.total} exercícios`}</T>
+          </Row>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: t.track }}>
+            <View style={{ width: `${Math.round((c.done / c.total) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: brand.brasaSolid }} />
+          </View>
+          <T v="bodyS" tone="text2">Ficou registrado no seu histórico, com o que faltou.</T>
+          {c.missing.map((m) => (
+            <Row key={m.name} gap={12}>
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: m.setsDone ? brand.ouroSolid : t.track }} />
+              <T style={{ flex: 1, fontFamily: fonts.medium, fontSize: 14 }}>{m.name}</T>
+              <T v="caption" color={t.muted}>{m.setsDone ? `${m.setsDone} de ${m.setsTarget} séries` : 'não feito'}</T>
+            </Row>
+          ))}
+        </Card>
+      ) : null}
       {records.length ? (
         <Card pad={16} gap={12}>
           <Row style={{ justifyContent: 'space-between' }}>

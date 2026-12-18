@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import { fileUrl } from '@/api/client';
 import { useDeletePost, useToggleLike } from '@/api/hooks';
 import type { Post } from '@/api/types';
 import { clock, km, num, pace, when } from '@/lib/format';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Avatar } from './Avatar';
 import { IconButton } from './Button';
@@ -77,6 +77,31 @@ function MediaTile({ m, style }: { m: Post['media'][number]; style: { width?: '1
   return <Image source={{ uri }} style={[style, { backgroundColor: t.placeholder }]} contentFit="cover" accessibilityLabel="Foto do treino" />;
 }
 
+/** Swipeable carousel of the post's photos and videos, one per page, with dots and a "2/4" counter. */
+function MediaCarousel({ media }: { media: Post['media'] }) {
+  const t = useTheme();
+  const [w, setW] = useState(0);
+  const [i, setI] = useState(0);
+  if (media.length === 1) return <MediaTile m={media[0]} style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: 22 }} />;
+  return (
+    <View style={{ gap: 10 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View style={{ borderRadius: 22, overflow: 'hidden' }}>
+        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} accessibilityLabel={`Fotos do treino, ${media.length} itens`}
+          onMomentumScrollEnd={(e) => w && setI(Math.round(e.nativeEvent.contentOffset.x / w))}
+          onScroll={(e) => w && setI(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={32}>
+          {media.map((m) => <View key={m.id} style={{ width: w || 1 }}><MediaTile m={m} style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: 0 }} /></View>)}
+        </ScrollView>
+        <View style={{ position: 'absolute', top: 12, right: 12, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(42,23,32,0.6)' }}>
+          <T style={{ fontFamily: fonts.medium, fontSize: 12, color: '#FFFFFF' }}>{`${i + 1}/${media.length}`}</T>
+        </View>
+      </View>
+      <Row gap={6} style={{ justifyContent: 'center' }}>
+        {media.map((m, k) => <View key={m.id} style={{ width: k === i ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === i ? brand.brasaSolid : t.track }} />)}
+      </Row>
+    </View>
+  );
+}
+
 export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolean }) {
   const t = useTheme();
   const toast = useToast();
@@ -126,16 +151,14 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
             </View>
           ) : null}
           {post.body ? <T v="body" style={{ fontSize: 15 }}>{post.body}</T> : null}
-          {post.media.length > 0 && (
-            <View style={{ gap: 6 }}>
-              {post.media.slice(0, 1).map((m) => <MediaTile key={m.id} m={m} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18 }} />)}
-              {post.media.length > 1 && (
-                <Row gap={6}>{post.media.slice(1, 4).map((m) => <MediaTile key={m.id} m={m} style={{ flex: 1, aspectRatio: 1, borderRadius: 12 }} />)}</Row>
-              )}
-            </View>
-          )}
+          {post.media.length > 0 && <MediaCarousel media={post.media} />}
           {a ? <Stats3 items={activityStats(a)} /> : null}
           {showMap ? <View style={{ marginHorizontal: -20 }}><RouteMap height={170} radius={0} points={a?.route?.map(([lat, lng]) => ({ lat, lng }))} label={`Mapa de ${post.title}`} /></View> : null}
+          {a?.completion && a.completion.done < a.completion.total ? (
+            <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.surface2 }}>
+              <T style={{ fontFamily: fonts.medium, fontSize: 13, color: t.text2 }}>{`Treino parcial · ${a.completion.done} de ${a.completion.total} exercícios`}</T>
+            </View>
+          ) : null}
           {a?.isPr && a.prLabel ? (
             <GradientBox style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="trophy" size={16} color="#2A1720" />

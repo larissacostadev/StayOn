@@ -48,7 +48,8 @@
           "savePhotosPermission": "O StayOn salva o card do seu treino na sua galeria.",
           "isAccessMediaLocationEnabled": false
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "scheme": "stayon",
     "splash": {

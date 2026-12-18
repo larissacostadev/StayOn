@@ -20,6 +20,7 @@ export type Activity = {
   id: number; userId: number; type: string; title: string; description: string; place: string; startedAt: string; durationS: number; distanceM: number | null;
   paceSPerKm: number | null; speedKmh: number | null; calories: number | null; elevationGainM: number | null; elevationMaxM: number | null; avgHr: number | null;
   setsCount: number | null; volumeKg: number | null; workoutId: number | null; visibility: string; isPr: boolean; prLabel: string | null; route: [number, number][] | null;
+  completion: { done: number; total: number; missing: { name: string; setsDone: number; setsTarget: number }[] } | null;
   /** Only on GET /activities/:id: strength records set in this workout. */
   records?: { exercise: string; loadKg: number; reps: number | null; deltaKg: number | null }[];
 };

@@ -289,15 +289,20 @@ training.post('/activities', (req, res) => {
   const startedAt = b.startedAt ?? new Date().toISOString().replace('T', ' ').slice(0, 19);
   const before = personalRecords(req.userId);
   const id = tx(() => {
-    let sets: number | null = null, volume: number | null = null;
+    let sets: number | null = null, volume: number | null = null, completion: string | null = null;
     if (b.workoutId) {
       ownWorkout(b.workoutId, req.userId);
       const logs = db.prepare(`SELECT sl.id, sl.reps, sl.load_kg FROM set_logs sl JOIN workout_exercises we ON we.id = sl.workout_exercise_id WHERE sl.user_id = ? AND sl.session_date = ? AND we.workout_id = ? AND sl.activity_id IS NULL`).all(req.userId, today(), b.workoutId) as R[];
       sets = logs.length; volume = Math.round(logs.reduce((s, l) => s + (l.load_kg ?? 0) * (l.reps ?? 0), 0));
+      // A workout can be finished early: record which exercises were done and which were left out or half done.
+      const plan = db.prepare(`SELECT we.id, we.sets, e.name, (SELECT COUNT(*) FROM set_logs sl WHERE sl.workout_exercise_id = we.id AND sl.user_id = ? AND sl.session_date = ? AND sl.activity_id IS NULL AND sl.done = 1) AS done_sets
+        FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.position`).all(req.userId, today(), b.workoutId) as R[];
+      const missing = plan.filter((p) => p.done_sets < p.sets).map((p) => ({ name: p.name as string, setsDone: p.done_sets as number, setsTarget: p.sets as number }));
+      completion = plan.length ? JSON.stringify({ done: plan.length - missing.length, total: plan.length, missing }) : null;
     }
     const route = b.route?.length ? JSON.stringify(b.route.map(([la, ln]) => [Math.round(la * 1e5) / 1e5, Math.round(ln * 1e5) / 1e5])) : null;
-    const aid = Number(db.prepare(`INSERT INTO activities (user_id, type, title, description, place, started_at, duration_s, distance_m, calories, elevation_gain_m, elevation_max_m, avg_hr, sets_count, volume_kg, workout_id, visibility, route)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(req.userId, b.type, b.title, b.description, b.place, startedAt, b.durationS, b.distanceM ?? null, b.calories ?? null, b.elevationGainM ?? null, b.elevationMaxM ?? null, b.avgHr ?? null, sets, volume, b.workoutId ?? null, b.visibility, route).lastInsertRowid);
+    const aid = Number(db.prepare(`INSERT INTO activities (user_id, type, title, description, place, started_at, duration_s, distance_m, calories, elevation_gain_m, elevation_max_m, avg_hr, sets_count, volume_kg, workout_id, visibility, route, completion)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(req.userId, b.type, b.title, b.description, b.place, startedAt, b.durationS, b.distanceM ?? null, b.calories ?? null, b.elevationGainM ?? null, b.elevationMaxM ?? null, b.avgHr ?? null, sets, volume, b.workoutId ?? null, b.visibility, route, completion).lastInsertRowid);
     if (b.workoutId) db.prepare(`UPDATE set_logs SET activity_id = ? WHERE user_id = ? AND session_date = ? AND activity_id IS NULL AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ?)`).run(aid, req.userId, today(), b.workoutId);
     // personal record check for runs
     if (b.type === 'run' && b.distanceM && b.distanceM >= 5000) {

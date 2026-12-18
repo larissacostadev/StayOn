@@ -139,6 +139,7 @@ CREATE TABLE IF NOT EXISTS activities (
   is_pr              INTEGER NOT NULL DEFAULT 0,
   pr_label           TEXT,
   route              TEXT,                      -- JSON [[lat, lng], …] recorded by the phone GPS
+  completion         TEXT,                      -- JSON {done, total, missing:[{name, setsDone, setsTarget}]} for plan workouts
   created_at         TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

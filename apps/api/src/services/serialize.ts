@@ -32,6 +32,7 @@ export function activityDto(a: R | undefined | null) {
     speedKmh: a.distance_m && a.duration_s ? Math.round((a.distance_m / 1000) / (a.duration_s / 3600) * 10) / 10 : null,
     calories: a.calories, elevationGainM: a.elevation_gain_m, elevationMaxM: a.elevation_max_m, avgHr: a.avg_hr,
     setsCount: a.sets_count, volumeKg: a.volume_kg, workoutId: a.workout_id, visibility: a.visibility, isPr: !!a.is_pr, prLabel: a.pr_label,
+    completion: a.completion ? (JSON.parse(a.completion) as { done: number; total: number; missing: { name: string; setsDone: number; setsTarget: number }[] }) : null,
   };
 }
 
