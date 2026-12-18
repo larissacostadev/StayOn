@@ -112,7 +112,7 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
 
   return (
     <Screen bottom={<Button title="Salvar treino" icon="check" full loading={saving} onPress={save} />}>
-      <TopBar title={clientId ? (workout ? 'Editar treino do cliente' : 'Receitar treino') : workout ? 'EDITAR TREINO' : 'NOVO TREINO'} right={workout ? <IconButton name="trash" label="Excluir treino" color={t.brasaText} onPress={remove} /> : undefined} />
+      <TopBar title={clientId ? (workout ? 'Editar treino' : 'Receitar treino') : workout ? 'EDITAR TREINO' : 'NOVO TREINO'} right={workout ? <IconButton name="trash" label="Excluir treino" color={t.brasaText} onPress={remove} /> : undefined} />
       <Field label="Nome do treino" value={name} onChangeText={setName} placeholder="Treino E · Pernas em casa" />
       <View style={{ gap: 8 }}>
         <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="text2">Modalidade</T>
@@ -136,14 +136,16 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
         const isOpen = open === d.key;
         return (
           <View key={d.key} style={{ gap: 14, padding: isOpen ? 14 : 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: isOpen ? 2 : 1, borderColor: isOpen ? brand.ouroDeep : t.border }}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? null : d.key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <ExerciseThumb url={d.mediaUrl} frames={d.mediaFrames} size={52} name={d.name} />
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i + 1}. {d.name}</T>
-                <T v="caption" tone="muted">{d.sets} séries · {d.reps} reps · descanso {restLabel(d.restSeconds)}</T>
-              </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? null : d.key)} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <ExerciseThumb url={d.mediaUrl} frames={d.mediaFrames} size={52} name={d.name} />
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i + 1}. {d.name}</T>
+                  <T v="caption" tone="muted">{d.sets} séries · {d.reps} reps · descanso {restLabel(d.restSeconds)}</T>
+                </View>
+              </Pressable>
               <IconButton name="more" label={`Opções de ${d.name}`} bordered={false} bg="transparent" color={t.muted} onPress={() => setMenu(d)} />
-            </Pressable>
+            </View>
             {isOpen ? (
               <>
                 <Row gap={10}>
