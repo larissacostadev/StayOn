@@ -45,7 +45,7 @@ const postSchema = z.object({
   activityId: z.coerce.number().int().positive().optional(),
 });
 
-posts.post('/posts', upload.array('media', 6), (req, res) => {
+posts.post('/posts', upload.array('media', 5), (req, res) => {
   const b = parse(postSchema, req.body);
   if (b.activityId) {
     const a = db.prepare('SELECT user_id FROM activities WHERE id = ?').get(b.activityId) as R | undefined;
@@ -68,7 +68,7 @@ const editSchema = z.object({
   removeMediaIds: z.array(z.coerce.number()).optional(),
 });
 
-posts.patch('/posts/:id', upload.array('media', 6), (req, res) => {
+posts.patch('/posts/:id', upload.array('media', 5), (req, res) => {
   const id = idParam(req);
   const p = own(id, req.userId);
   const raw = { ...req.body, removeMediaIds: typeof req.body.removeMediaIds === 'string' ? JSON.parse(req.body.removeMediaIds || '[]') : req.body.removeMediaIds };
@@ -80,6 +80,8 @@ posts.patch('/posts/:id', upload.array('media', 6), (req, res) => {
       const m = db.prepare('SELECT url FROM post_media WHERE id = ? AND post_id = ?').get(mid, id) as R | undefined;
       if (m) { db.prepare('DELETE FROM post_media WHERE id = ?').run(mid); deleteUpload(m.url); }
     }
+    const left = (db.prepare('SELECT COUNT(*) AS n FROM post_media WHERE post_id = ?').get(id) as R).n as number;
+    if (left + files.length > 5) throw new HttpError(400, 'Cada publicação aceita até 5 fotos ou vídeos.');
     const start = (db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM post_media WHERE post_id = ?').get(id) as R).n as number;
     files.forEach((f, i) => db.prepare('INSERT INTO post_media (post_id, url, type, position) VALUES (?, ?, ?, ?)').run(id, publicUrl(f.filename), f.mimetype.startsWith('video') ? 'video' : 'image', start + i));
   });

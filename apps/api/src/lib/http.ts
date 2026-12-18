@@ -44,6 +44,10 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(413).json({ error: 'Arquivo grande demais. O limite é 10 MB.' });
     return;
   }
+  if (e?.code === 'LIMIT_UNEXPECTED_FILE' || e?.code === 'LIMIT_FILE_COUNT') {
+    res.status(400).json({ error: 'Cada publicação aceita até 5 fotos ou vídeos.' });
+    return;
+  }
   console.error(err);
   res.status(500).json({ error: 'Algo deu errado no servidor. Tente de novo.' });
 }

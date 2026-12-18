@@ -28,12 +28,12 @@ export default function Foco() {
         <RadioCard icon="globe" title="Híbrido, tudo igual" sub="Nenhuma modalidade na frente" on={key === 'hybrid'} onPress={() => set({ focusModality: 'hybrid' })} />
       </View>
       {prev ? (
-        <LinearGradient colors={brand.cacau} style={{ gap: 10, padding: 18, borderRadius: 22 }}>
-          <T v="label" color="#FFB38A">{prev[0]}</T>
+        <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ gap: 10, padding: 18, borderRadius: 22 }}>
+          <T v="label" color="#FFFFFF">{prev[0]}</T>
           {prev[1].map(([i, text]) => (
             <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Icon name={i} size={18} color="#FFB38A" />
-              <T style={{ fontSize: 14, color: '#EBCFDD' }}>{text}</T>
+              <Icon name={i} size={18} color="#FFFFFF" />
+              <T style={{ fontSize: 14, color: 'rgba(255,255,255,0.9)' }}>{text}</T>
             </View>
           ))}
         </LinearGradient>

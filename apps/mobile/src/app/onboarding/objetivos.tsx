@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Controls';
 import { Note, Row } from '@/components/Layout';
-import { OB, Pill, Title, toggle } from '@/components/Onboarding';
+import { Choice, OB, Pill, Title, toggle } from '@/components/Onboarding';
 import { T } from '@/components/Text';
 import { useDraft } from '@/lib/onboarding';
 import { fonts } from '@/theme/tokens';
@@ -30,12 +30,7 @@ export default function Objetivos() {
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {DAYS.map(([l, full], i) => {
             const on = d.trainingDays.includes(i);
-            return (
-              <Pressable key={full} accessibilityRole="checkbox" accessibilityLabel={full} accessibilityState={{ checked: on }} onPress={() => set({ trainingDays: toggle(d.trainingDays, i).sort() })}
-                style={{ flex: 1, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.chipOn : t.surface, borderWidth: on ? 0 : 1, borderColor: t.borderStrong }}>
-                <T style={{ fontSize: 15, fontFamily: fonts.bold, color: on ? t.chipOnText : t.text }}>{l}</T>
-              </Pressable>
-            );
+            return <Choice key={full} label={l} on={on} onPress={() => set({ trainingDays: toggle(d.trainingDays, i).sort() })} style={{ flex: 1 }} />;
           })}
         </View>
       </View>

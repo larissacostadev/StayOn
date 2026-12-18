@@ -18,3 +18,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 export const useTheme = () => useContext(ThemeCtx);
+
+/** Paints a part of the app with another palette (onboarding uses the glass palettes). */
+export function ThemeScope({ palette, children }: { palette: Palette; children: ReactNode }) {
+  return <ThemeCtx.Provider value={palette}>{children}</ThemeCtx.Provider>;
+}

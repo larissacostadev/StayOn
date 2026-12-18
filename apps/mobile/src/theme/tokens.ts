@@ -12,6 +12,8 @@ export const brand = {
   /** Soft peach-to-blush for light highlight cards. */
   damasco: ['#FFDCC8', '#F8C9E0'] as const,
   violeta: ['#A77BFF', '#7B4DFF'] as const,
+  /** Sunrise → pink → violet, from the login photo: onboarding selections and highlights. */
+  aurora: ['#FF8A3D', '#F0568A', '#8B4DFF'] as const,
   ouroSolid: '#FF7A59',
   ouroDeep: '#F0568A',
   brasaSolid: '#E0457E',
@@ -53,6 +55,22 @@ export const dark: Palette = {
   okBg: '#45202E', okText: '#FFB08A', dangerBg: '#4A1A2A', damasco: ['#4A2338', '#341829'] as const,
   segmentedTrack: '#0E070B', segmentedOn: '#311A29', shadow: 'rgba(0,0,0,0.45)', tabBar: 'rgba(36,19,29,0.94)', scrim: 'rgba(0,0,0,0.6)',
   glow: ['#4A1B3E', '#2A1020', '#160B12'],
+};
+
+/** Onboarding: glass surfaces over the aurora background (same token names, translucent fills). */
+export const glassLight: Palette = {
+  ...light,
+  bg: '#F7F1FF', surface: 'rgba(255,255,255,0.62)', surface2: 'rgba(255,255,255,0.72)', surfaceSunk: 'rgba(255,255,255,0.5)',
+  border: 'rgba(255,255,255,0.9)', borderStrong: 'rgba(91,52,140,0.16)', divider: 'rgba(30,16,41,0.07)',
+  text: '#1E1029', text2: '#4A3A5C', muted: '#74668A', faint: '#A396B5', trackSoft: 'rgba(30,16,41,0.10)', track: 'rgba(30,16,41,0.10)',
+  chipOn: '#1E1029', chipOnText: '#FFFFFF', segmentedTrack: 'rgba(255,255,255,0.5)', tabBar: 'rgba(255,255,255,0.7)',
+};
+export const glassDark: Palette = {
+  ...dark,
+  bg: '#0F0716', surface: 'rgba(255,255,255,0.08)', surface2: 'rgba(255,255,255,0.13)', surfaceSunk: 'rgba(255,255,255,0.06)',
+  border: 'rgba(255,255,255,0.14)', borderStrong: 'rgba(255,255,255,0.24)', divider: 'rgba(255,255,255,0.08)',
+  text: '#FFF6FB', text2: '#E4D6EE', muted: '#BBA9CB', faint: '#7F6E8F', trackSoft: 'rgba(255,255,255,0.14)', track: 'rgba(255,255,255,0.14)',
+  chipOn: '#FFF6FB', chipOnText: '#1E1029', segmentedTrack: 'rgba(0,0,0,0.25)', tabBar: 'rgba(20,10,28,0.6)',
 };
 
 export const fonts = {

@@ -8,7 +8,7 @@ import { fetchDemoAccounts } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Feedback';
 import { Icon, type IconName } from '@/components/Icon';
-import { GradientBox } from '@/components/Layout';
+import { Glass } from '@/components/Glass';
 import { OB, Title } from '@/components/Onboarding';
 import { T } from '@/components/Text';
 import { useDraft } from '@/lib/onboarding';
@@ -20,19 +20,19 @@ function Big({ icon, title, sub, on, onPress }: { icon: IconName; title: string;
   const inner = (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        {on ? <GradientBox style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={26} /></GradientBox>
+        {on ? <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={26} color="#FFFFFF" /></View>
           : <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={26} color={t.text} /></View>}
-        {on ? <GradientBox style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} /></GradientBox>
+        {on ? <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} color="#C2306A" /></View>
           : <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: t.borderStrong }} />}
       </View>
       <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: on ? '#FFF4F0' : t.text }}>{title}</T>
-      <T style={{ fontSize: 15, lineHeight: 22, color: on ? '#EBCFDD' : t.muted }}>{sub}</T>
+      <T style={{ fontSize: 15, lineHeight: 22, color: on ? 'rgba(255,255,255,0.9)' : t.muted }}>{sub}</T>
     </>
   );
   const st = { gap: 14, padding: 20, borderRadius: 24 };
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={onPress}>
-      {on ? <LinearGradient colors={brand.cacau} style={st}>{inner}</LinearGradient> : <View style={[st, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }]}>{inner}</View>}
+      {on ? <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st}>{inner}</LinearGradient> : <Glass radius={24} style={st}>{inner}</Glass>}
     </Pressable>
   );
 }

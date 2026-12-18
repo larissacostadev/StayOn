@@ -41,7 +41,7 @@ export default function Permissoes() {
       <Card gap={18}>
         <Perm icon="nav" title="Localização durante o treino" sub="Para desenhar o percurso e medir distância e pace. Só quando um treino estiver rolando." />
         <Divider />
-        <Perm icon="bell" title="Notificações" sub={'Lembrete nos seus dias, recado do seu personal e quando alguém disser "Tá on" para você. (O envio de notificações chega numa próxima versão.)'} />
+        <Perm icon="bell" title="Notificações" sub={'Lembrete nos seus dias, recado do seu personal e quando alguém curtir seu treino. (O envio de notificações chega numa próxima versão.)'} />
       </Card>
     </OB>
   );

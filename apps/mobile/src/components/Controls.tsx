@@ -102,9 +102,9 @@ export function Stepper({ label, value, onMinus, onPlus }: { label: string; valu
   );
 }
 
-export function Radio({ on }: { on: boolean }) {
+export function Radio({ on, light }: { on: boolean; light?: boolean }) {
   const t = useTheme();
-  return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7 : 2, borderColor: on ? brand.ouroDeep : t.borderStrong }} />;
+  return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7 : 2, borderColor: light ? '#FFFFFF' : on ? brand.ouroDeep : t.borderStrong }} />;
 }
 
 export function CheckCircle({ on, size = 28 }: { on: boolean; size?: number }) {

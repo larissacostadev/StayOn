@@ -4,6 +4,7 @@ import { useOnboarding } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Feedback';
 import { Icon, type IconName } from '@/components/Icon';
+import { Glass } from '@/components/Glass';
 import { OB } from '@/components/Onboarding';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
@@ -38,23 +39,23 @@ export default function Pronto() {
     }, { onSuccess: () => router.replace('/inicio'), onError: (e) => toast(e.message, 'error') });
   };
   return (
-    <OB dark back={false} footer={<Button title="Fazer meu primeiro Tô on" icon="flame" full loading={save.isPending} onPress={finish} />}>
+    <OB back={false} footer={<Button title="Fazer meu primeiro Tô on" icon="flame" full loading={save.isPending} onPress={finish} />}>
       <View style={{ alignItems: 'center', gap: 18, paddingTop: 20 }}>
-        <Ring size={150} frac={0.25} track={brand.cacauLine} stroke={12} label="Dia 1">
-          <T style={{ fontFamily: fonts.display, fontSize: 26, color: '#FFB38A' }}>DIA 1</T>
+        <Ring size={150} frac={0.25} track="rgba(139,77,255,0.18)" stroke={12} label="Dia 1">
+          <T style={{ fontFamily: fonts.display, fontSize: 26, color: brand.ouroDeep }}>DIA 1</T>
         </Ring>
-        <T style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 43, color: '#FFF4F0', textAlign: 'center' }}>{'SEU StayOn\nESTÁ ON.'}</T>
-        <T style={{ fontSize: 16, lineHeight: 24, color: '#EBCFDD', textAlign: 'center', maxWidth: 320 }}>{sub}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 43, textAlign: 'center' }}>{'SEU StayOn\nESTÁ ON.'}</T>
+        <T style={{ fontSize: 16, lineHeight: 24, textAlign: 'center', maxWidth: 320 }}>{sub}</T>
       </View>
-      <View style={{ paddingVertical: 6, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(255,243,227,0.05)', borderWidth: 1, borderColor: 'rgba(255,243,227,0.1)' }}>
+      <Glass radius={22} style={{ paddingVertical: 6, paddingHorizontal: 18 }}>
         {lines.map(([icon, l, v], i) => (
-          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: i === lines.length - 1 ? 0 : 1, borderBottomColor: 'rgba(255,243,227,0.1)' }}>
-            <Icon name={icon} size={20} color="#FFB38A" />
-            <T style={{ flex: 1, fontSize: 15, color: '#EBCFDD' }}>{l}</T>
-            <T style={{ fontSize: 15, fontFamily: fonts.bold, color: '#FFF4F0' }}>{v}</T>
+          <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: i === lines.length - 1 ? 0 : 1, borderBottomColor: 'rgba(139,77,255,0.14)' }}>
+            <Icon name={icon} size={20} color={brand.ouroDeep} />
+            <T style={{ flex: 1, fontSize: 15 }} tone="text2">{l}</T>
+            <T style={{ fontSize: 15, fontFamily: fonts.bold }}>{v}</T>
           </View>
         ))}
-      </View>
+      </Glass>
     </OB>
   );
 }

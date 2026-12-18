@@ -55,7 +55,7 @@ pro.get('/pro/dashboard', (req, res) => {
     if (pr) {
       const post = db.prepare('SELECT id FROM posts WHERE activity_id = ?').get(pr.id) as R | undefined;
       const liked = post ? !!db.prepare('SELECT 1 FROM likes WHERE post_id = ? AND user_id = ?').get(post.id, req.userId) : false;
-      alerts.push({ client: card, kind: 'record', text: `Bateu PR: ${pr.pr_label}`, action: liked ? 'Tá on dado' : 'Dar Tá on', activityId: pr.id, postId: post?.id, liked });
+      alerts.push({ client: card, kind: 'record', text: `Bateu PR: ${pr.pr_label}`, action: liked ? 'Curtido' : 'Curtir', activityId: pr.id, postId: post?.id, liked });
     }
   }
   const todayActs = (db.prepare(`SELECT * FROM activities WHERE user_id IN (${inList}) AND substr(started_at, 1, 10) = ? ORDER BY started_at DESC LIMIT 10`).all(...ids, t) as R[]).map((a) => ({

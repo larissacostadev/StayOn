@@ -27,10 +27,10 @@ export default function Convite() {
   return (
     <OB step={7} total={7} skip={go} footer={<Button title="Continuar" full onPress={go} />}>
       <Title sub="Seus clientes de hoje entram em minutos.">TRAGA A SUA TURMA</Title>
-      <LinearGradient colors={brand.cacau} style={{ alignItems: 'center', gap: 14, padding: 24, borderRadius: 26 }}>
-        <T v="label" color="#FFB38A">SEU CÓDIGO DE CONVITE</T>
+      <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ alignItems: 'center', gap: 14, padding: 24, borderRadius: 26 }}>
+        <T v="label" color="#FFFFFF">SEU CÓDIGO DE CONVITE</T>
         <T style={{ fontFamily: fonts.display, fontSize: 54, lineHeight: 56, letterSpacing: 3, color: '#FFF4F0' }} selectable>{code}</T>
-        <T v="bodyS" color="#EBCFDD" center>Quem digitar esse código no cadastro já entra no seu plano.</T>
+        <T v="bodyS" color="rgba(255,255,255,0.9)" center>Quem digitar esse código no cadastro já entra no seu plano.</T>
         <Row gap={8}>
           <Button title="Copiar" size="m" icon="plan" onPress={() => Clipboard.setStringAsync(code).then(() => toast('Código copiado.'))} />
           <Button title="Compartilhar" kind="ghost" size="m" icon="share" onPress={() => Share.share({ message: msg })} />

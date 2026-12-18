@@ -8,7 +8,7 @@ import { Label } from './Layout';
 import { T } from './Text';
 
 export type MediaItem = { key: string; uri: string; type: 'image' | 'video'; existingId?: number; picked?: PickedMedia };
-const MAX = 6;
+const MAX = 5;
 let n = 0;
 
 /** "Fotos e vídeos" block: big first slot + Foto / Vídeo buttons; every item removable. */

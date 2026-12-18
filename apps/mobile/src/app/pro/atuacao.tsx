@@ -5,14 +5,17 @@ import { Button } from '@/components/Button';
 import { Field, Stepper } from '@/components/Controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { ProgressBar } from '@/components/Layout';
-import { OB, Pill, Title, toggle } from '@/components/Onboarding';
+import { AuroraBox, OB, Pill, Title, toggle } from '@/components/Onboarding';
 import { T } from '@/components/Text';
 import { useProStep } from '@/lib/pro';
 import { fonts } from '@/theme/tokens';
+import { Glass } from '@/components/Glass';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const SPECS = ['Hipertrofia', 'Emagrecimento', 'Corrida de rua', 'Primeira prova', 'Hyrox', 'Mobilidade', 'Pessoas 60+', 'Gestantes'];
 const FORMATS: ['online' | 'presencial' | 'ambos', IconName, string][] = [['online', 'globe', 'Online'], ['presencial', 'pin', 'Presencial'], ['ambos', 'users', 'Os dois']];
+
+const box = { height: 76, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6 };
 
 export default function Atuacao() {
   const t = useTheme();
@@ -36,10 +39,9 @@ export default function Atuacao() {
           {FORMATS.map(([k, icon, l]) => {
             const on = format === k;
             return (
-              <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setFormat(k)}
-                style={{ flex: 1, height: 76, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: on ? t.chipOn : t.surface, borderWidth: on ? 0 : 1, borderColor: t.borderStrong }}>
-                <Icon name={icon} size={22} color={on ? t.chipOnText : t.text} />
-                <T style={{ fontSize: 14, fontFamily: fonts.semibold, color: on ? t.chipOnText : t.text }}>{l}</T>
+              <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setFormat(k)} style={{ flex: 1 }}>
+                {on ? <AuroraBox style={box}><Icon name={icon} size={22} color="#FFFFFF" /><T style={{ fontSize: 14, fontFamily: fonts.semibold, color: '#FFFFFF' }}>{l}</T></AuroraBox>
+                  : <Glass radius={18} style={box}><Icon name={icon} size={22} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold }}>{l}</T></Glass>}
               </Pressable>
             );
           })}

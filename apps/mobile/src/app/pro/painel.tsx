@@ -35,7 +35,7 @@ export default function Painel() {
   const act = async (a: ProAlert) => {
     if (a.kind === 'message' && a.conversationId) return router.push(`/conversa/${a.conversationId}`);
     if (a.kind === 'record' && a.postId && !a.liked) {
-      try { await api(`/posts/${a.postId}/like`, { method: 'POST' }); toast(`Você deu Tá on para ${a.client.name.split(' ')[0]}.`); q.refetch(); } catch (e) { toast((e as Error).message, 'error'); }
+      try { await api(`/posts/${a.postId}/like`, { method: 'POST' }); toast(`Você curtiu o treino de ${a.client.name.split(' ')[0]}.`); q.refetch(); } catch (e) { toast((e as Error).message, 'error'); }
       return;
     }
     if (a.kind === 'record') return router.push(`/usuario/${a.client.id}`);

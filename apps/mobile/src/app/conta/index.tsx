@@ -28,7 +28,7 @@ export default function MinhaConta() {
   if (me.isError) return <Screen><TopBar title="MINHA CONTA" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const { profile: p, subscription, week } = me.data!;
   const n = p.notifications;
-  const notifSub = [n.reminders && 'Lembretes', n.messages && 'mensagens', n.reactions && 'Tá on'].filter(Boolean).join(', ') || 'Desligadas';
+  const notifSub = [n.reminders && 'Lembretes', n.messages && 'mensagens', n.reactions && 'curtidas'].filter(Boolean).join(', ') || 'Desligadas';
   const exportData = async () => {
     try {
       const data = await api<unknown>('/me/export');

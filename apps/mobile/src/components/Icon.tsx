@@ -7,12 +7,12 @@ export type { IconName };
 /** Default icon color for what sits inside it: white on the colored gradients, ink elsewhere. */
 export const IconColor = createContext('#2A1720');
 
-export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+export function Icon({ name, size = 24, color, strokeWidth = 2, fill = 'none' }: { name: IconName; size?: number; color?: string; strokeWidth?: number; fill?: string }) {
   const fallback = useContext(IconColor);
   color = color ?? fallback;
   const els = ICONS[name] as readonly (readonly (string | number)[])[];
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {els.map((e, i) => {
         if (e[0] === 'p') return <Path key={i} d={e[1] as string} />;
         if (e[0] === 'c') return <Circle key={i} cx={e[1] as number} cy={e[2] as number} r={e[3] as number} />;

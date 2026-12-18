@@ -63,8 +63,12 @@ tx(() => {
   const ana = mk('ana', 'ana@email.com', 'pro', { display_name: 'Ana Prado', full_name: 'Ana Paula Prado', username: 'anaprado', avatar_tone: 'ouro', level: 'Avançado', pro_title: 'Personal e nutricionista', bio: 'Personal, treinadora de corrida e nutricionista há 8 anos.' });
   const rafael = mk('rafael', 'rafael@email.com', 'pro', { display_name: 'Rafael Lima', username: 'rafaellima', avatar_tone: 'brasa', level: 'Intermediário', pro_title: 'Nutricionista', bio: 'Nutrição esportiva.' });
 
+  // Profile photos (static/people). Rafael keeps his initials: not everyone uploads a photo.
+  const setAvatar = db.prepare('UPDATE profiles SET avatar_url = ? WHERE user_id = ?');
+  for (const [id, f] of [[bia, 'bia'], [camila, 'camila'], [julia, 'julia'], [lucas, 'lucas'], [theo, 'theo'], [ana, 'ana']] as const) setAvatar.run(`/static/people/avatar-${f}.jpg`, id);
+
   const follow = db.prepare('INSERT INTO follows (follower_id, following_id) VALUES (?, ?)');
-  for (const [a, b] of [[bia, camila], [bia, lucas], [bia, julia], [bia, theo], [bia, ana], [camila, bia], [lucas, bia], [julia, bia], [ana, bia], [lucas, camila], [julia, camila], [theo, camila], [ana, camila]]) follow.run(a, b);
+  for (const [a, b] of [[bia, camila], [bia, lucas], [bia, julia], [bia, theo], [bia, ana], [camila, bia], [lucas, bia], [julia, bia], [ana, bia], [lucas, camila], [julia, camila], [theo, camila], [ana, camila], [bia, rafael]]) follow.run(a, b);
 
   db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(ana, bia, 'training', 'ANA-4821');
   db.prepare('INSERT INTO coaching (pro_id, client_id, kind, invite_code) VALUES (?, ?, ?, ?)').run(rafael, bia, 'nutrition', 'RAF-1180');
@@ -184,6 +188,26 @@ tx(() => {
   const p3 = Number(insPost.run(julia, null, 'achievement', '30 dias on', 'Júlia apareceu todos os dias de novembro.', 'streak30', at(addDays(T, -1), '08:03')).lastInsertRowid);
   for (const u of [bia, camila, lucas]) insLike.run(p3, u);
 
+  // Posts with several photos (carousel)
+  const insMedia = db.prepare("INSERT INTO post_media (post_id, url, type, position) VALUES (?, ?, 'image', ?)");
+  const media = (postId: number, files: string[]) => files.forEach((f, i) => insMedia.run(postId, `/static/people/post-${f}.jpg`, i));
+  media(p1, ['camila-10k']);
+  const biaTread = act({ user_id: bia, type: 'run', title: 'Esteira de 5 km', place: 'Academia Movimento', started_at: at(T, '07:12'), duration_s: 30 * 60 + 15, distance_m: 5020, calories: 360, gain: 0, max: 0, hr: 152 });
+  const p4 = Number(insPost.run(bia, biaTread, 'activity', 'Esteira de 5 km', '5 km em 30:15 com 5% de inclinação. Pace de 6:01 e muito suor.', null, at(T, '07:50')).lastInsertRowid);
+  media(p4, ['bia-espelho', 'bia-relogio', 'bia-esteira']);
+  for (const u of [camila, ana, julia, lucas]) insLike.run(p4, u);
+  insCom.run(p4, ana, 'Inclinação em 5% e pace firme. Boa, Bia!', at(T, '08:05'), null);
+  const p5 = Number(insPost.run(ana, null, 'text', 'Aula de força de hoje', 'Turma das 18h voando: rosca, desenvolvimento e muita risada no meio.', null, at(addDays(T, -1), '19:30')).lastInsertRowid);
+  media(p5, ['ana-halteres', 'aula-risada']);
+  for (const u of [bia, camila, lucas]) insLike.run(p5, u);
+  const p6 = Number(insPost.run(rafael, null, 'text', 'Bowl pós-treino', 'Arroz integral, frango, batata-doce assada e salada. Fácil de levar na marmita.', null, at(addDays(T, -1), '12:40')).lastInsertRowid);
+  media(p6, ['bowl-pos-treino', 'bowl-cozinha']);
+  for (const u of [bia, julia]) insLike.run(p6, u);
+  const theoRun = act({ user_id: theo, type: 'run', title: 'Corrida no fim de tarde', place: 'Parque Marinha do Brasil', started_at: at(addDays(T, -2), '18:20'), duration_s: 34 * 60, distance_m: 6100, calories: 430, gain: 12, max: 20, hr: 149 });
+  const p7 = Number(insPost.run(theo, theoRun, 'activity', 'Corrida no fim de tarde', 'Trocando a bike pela corrida de vez em quando.', null, at(addDays(T, -2), '19:05')).lastInsertRowid);
+  media(p7, ['theo-por-do-sol']);
+  for (const u of [camila, bia]) insLike.run(p7, u);
+
   // Camila's profile history
   const camHistory: [number, string, string, string, number, number | null, number][] = [
     [-4, 'run', 'Longão de domingo', 'Orla do Guaíba', 6334, 18200, 1120],
@@ -197,7 +221,7 @@ tx(() => {
   }
 
   // Bia's own recent posts (from her latest runs)
-  const biaRuns = db.prepare(`SELECT id, title, started_at FROM activities WHERE user_id = ? AND type = 'run' ORDER BY started_at DESC LIMIT 2`).all(bia) as { id: number; title: string; started_at: string }[];
+  const biaRuns = db.prepare(`SELECT id, title, started_at FROM activities WHERE user_id = ? AND type = 'run' AND id != ? ORDER BY started_at DESC LIMIT 2`).all(bia, biaTread) as { id: number; title: string; started_at: string }[];
   for (const r of biaRuns) {
     const pid = Number(insPost.run(bia, r.id, 'activity', r.title, '', null, r.started_at).lastInsertRowid);
     for (const u of [camila, ana]) insLike.run(pid, u);

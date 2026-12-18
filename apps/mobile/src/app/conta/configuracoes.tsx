@@ -59,7 +59,7 @@ export default function Configuracoes() {
       <Group title="NOTIFICAÇÕES">
         {tg('Lembretes de treino', p.reminderSlot ? `Nos seus dias, ${p.reminderSlot}` : 'Nos seus dias de treino', !!n.reminders, (v) => set({ notifications: { reminders: v } }))}
         {tg('Mensagens', 'Do seu personal e nutricionista', !!n.messages, (v) => set({ notifications: { messages: v } }))}
-        {tg('Tá on e comentários', 'Quando alguém reagir aos seus treinos', !!n.reactions, (v) => set({ notifications: { reactions: v } }))}
+        {tg('Curtidas e comentários', 'Quando alguém reagir aos seus treinos', !!n.reactions, (v) => set({ notifications: { reactions: v } }))}
         {tg('Novidades do StayOn', 'Desafios e recursos novos', !!n.news, (v) => set({ notifications: { news: v } }), true)}
       </Group>
       <T style={{ fontSize: 12, marginTop: -10 }} tone="muted">As preferências ficam salvas. O envio de notificações push chega numa próxima versão.</T>

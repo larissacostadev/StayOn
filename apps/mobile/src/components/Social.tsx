@@ -39,17 +39,14 @@ export function Stats3({ items, size = 24, color, labelColor }: { items: [string
 export function PostActions({ post, compact }: { post: Post; compact?: boolean }) {
   const t = useTheme();
   const like = useToggleLike();
-  const kud = (
-    <View style={{ height: 40, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Icon name="flame" size={18} color="#2A1720" />
-      <T style={{ fontFamily: fonts.bold, fontSize: 14, color: post.liked ? '#2A1720' : t.text }}>Tá on · {post.likes}</T>
-    </View>
-  );
+  const heart = post.liked ? brand.brasaSolid : t.text;
   return (
     <Row gap={4}>
-      <Pressable accessibilityRole="button" accessibilityLabel={post.liked ? 'Remover Tá on' : 'Dar Tá on'} accessibilityState={{ selected: post.liked }}
-        onPress={() => like.mutate({ id: post.id, liked: post.liked })} style={{ borderRadius: 999, overflow: 'hidden', backgroundColor: post.liked ? undefined : t.surface2 }}>
-        {post.liked ? <GradientBox>{kud}</GradientBox> : <View>{kud}</View>}
+      <Pressable accessibilityRole="button" accessibilityLabel={post.liked ? 'Remover curtida' : 'Curtir'} accessibilityState={{ selected: post.liked }}
+        onPress={() => like.mutate({ id: post.id, liked: post.liked })}
+        style={{ height: 40, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icon name="heart" size={22} color={heart} fill={post.liked ? heart : 'none'} />
+        <T style={{ fontFamily: fonts.semibold, fontSize: 14 }}>{post.likes}</T>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`${post.comments} comentários`} onPress={() => router.push(`/comentarios/${post.id}`)}
         style={{ height: 40, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>

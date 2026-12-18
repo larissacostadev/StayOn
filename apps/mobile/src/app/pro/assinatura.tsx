@@ -10,6 +10,7 @@ import { OB, Title } from '@/components/Onboarding';
 import { T } from '@/components/Text';
 import { useProStep } from '@/lib/pro';
 import { brand, fonts } from '@/theme/tokens';
+import { Glass } from '@/components/Glass';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const PLANS: ['start' | 'pro' | 'equipe', string, string, string, string[], string?][] = [
@@ -29,28 +30,28 @@ export default function Assinatura() {
       <View style={{ gap: 10 }}>
         {PLANS.map(([k, name, lim, price, feats, tag]) => {
           const on = plan === k;
-          const sub = on ? '#EBCFDD' : t.muted;
+          const sub = on ? 'rgba(255,255,255,0.9)' : t.muted;
           const inner = (
             <>
               <Row gap={8}>
                 <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 25, color: on ? '#FFF4F0' : t.text }}>{name}</T>
-                {tag ? <Badge text={tag} gradient={brand.ouro} /> : null}
+                {tag ? <Badge text={tag} bg={on ? '#FFFFFF' : undefined} color={on ? '#C2306A' : undefined} gradient={on ? undefined : brand.ouro} /> : null}
                 <View style={{ flex: 1 }} />
-                <Radio on={on} />
+                <Radio on={on} light={on} />
               </Row>
               <Row gap={6} style={{ alignItems: 'baseline' }}>
                 <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 31, color: on ? '#FFF4F0' : t.text }}>{price}</T>
                 <T style={{ fontSize: 13, color: sub }}>/ mês · {lim}</T>
               </Row>
               <View style={{ gap: 4 }}>
-                {feats.map((f) => <Row key={f} gap={6}><Icon name="check" size={14} color="#F0568A" strokeWidth={3} /><T style={{ fontSize: 13, color: sub }}>{f}</T></Row>)}
+                {feats.map((f) => <Row key={f} gap={6}><Icon name="check" size={14} color={on ? '#FFFFFF' : '#F0568A'} strokeWidth={3} /><T style={{ fontSize: 13, color: sub }}>{f}</T></Row>)}
               </View>
             </>
           );
           const st = { gap: 10, padding: 18, borderRadius: 22 };
           return (
             <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setPlan(k)}>
-              {on ? <LinearGradient colors={brand.cacau} style={st}>{inner}</LinearGradient> : <View style={[st, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }]}>{inner}</View>}
+              {on ? <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st}>{inner}</LinearGradient> : <Glass radius={22} style={st}>{inner}</Glass>}
             </Pressable>
           );
         })}
