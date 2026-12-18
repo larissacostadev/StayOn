@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useMe, useProgress } from '@/api/hooks';
 import type { Measurement, Progress, Records } from '@/api/types';
 import { Button, IconButton } from '@/components/Button';
@@ -8,30 +9,41 @@ import { Bars, LineChart, Spark } from '@/components/Charts';
 import { Segmented } from '@/components/Controls';
 import { EmptyHero, ErrorState, Loading } from '@/components/Feedback';
 import { LevelBadge } from '@/components/Gamification';
+import { Glass } from '@/components/Glass';
+import { Ring } from '@/components/Ring';
 import { ACTIVITY, Icon } from '@/components/Icon';
-import { Card, Delta, GradientBox, H2, Hero, Label, LinkMore, Note, Row, Screen, Stat, TopBar } from '@/components/Layout';
+import { Card, Delta, GradientBox, H2, Hero, Label, LinkMore, Note, Row, Screen, TopBar } from '@/components/Layout';
 import { MeasurementsSheet } from '@/components/Measurements';
 import { T } from '@/components/Text';
 import { clock, ddmm, km, monthName, num, pace } from '@/lib/format';
-import { fonts } from '@/theme/tokens';
-import { useTheme } from '@/theme/ThemeProvider';
+import { brand, fonts, glassDark, glassLight, type Palette } from '@/theme/tokens';
+import { ThemeScope, useTheme } from '@/theme/ThemeProvider';
+import type { IconName } from '@/components/Icon';
 
 type Period = 'week' | 'month' | 'year';
 const MONTHS3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const signed = (v: number, d = 1, unit = '') => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), d)}${unit}`;
 
+/** Progresso is built from glass: aurora behind, frosted cards in front, in light and dark. */
 export default function ProgressoScreen() {
+  const t = useTheme();
+  return <ThemeScope palette={t.mode === 'dark' ? glassDark : glassLight}><ProgressoBody /></ThemeScope>;
+}
+
+function ProgressoBody() {
   const [period, setPeriod] = useState<Period>('month');
   const me = useMe();
   const q = useProgress(period);
   const [sheet, setSheet] = useState(false);
   if (me.data && me.data.counts.activities === 0 && !q.data?.measurements.length) return <ProgressoVazio />;
   return (
-    <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+    <Screen aurora refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
       <TopBar title="PROGRESSO" back={false} right={<IconButton name="cal" label="Escolher período" onPress={() => setPeriod(period === 'week' ? 'month' : period === 'month' ? 'year' : 'week')} />} />
       <Segmented items={[{ key: 'week', label: 'Semana' }, { key: 'month', label: 'Mês' }, { key: 'year', label: 'Ano' }]} value={period} onChange={setPeriod} />
       {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
         <>
+          <Pulso p={q.data!} />
+          <Destaques p={q.data!} />
           <Rotina p={q.data!} />
           <Composicao m={q.data!.measurements} onAdd={() => setSheet(true)} />
           <Medidas m={q.data!.measurements} heightCm={me.data?.profile.heightCm ?? null} onUpdate={() => setSheet(true)} />
@@ -54,15 +66,9 @@ function Rotina({ p }: { p: Progress }) {
   const t = useTheme();
   const title = p.period === 'week' ? 'Rotina da semana' : p.period === 'month' ? `Rotina de ${monthName(p.from)}` : `Rotina de ${p.from.slice(0, 4)}`;
   const prevName = p.period === 'week' ? 'semana passada' : p.period === 'month' ? MONTHS3[(Number(p.from.slice(5, 7)) + 10) % 12] : String(Number(p.from.slice(0, 4)) - 1);
-  const h = Math.round(p.activeSeconds / 3600);
   return (
     <Card gap={20}>
       <H2 right={<Delta text={`${p.delta >= 0 ? '+' : '−'}${Math.abs(p.delta)} vs ${prevName}`} good={p.delta >= 0} />}>{title}</H2>
-      <Row gap={16} style={{ justifyContent: 'space-between' }}>
-        <Stat value={String(p.total)} label="TREINOS" size={40} />
-        <Stat value={String(p.streakDays)} unit=" dias" label="SEQUÊNCIA" size={40} />
-        <Stat value={h ? `${h}h` : `${Math.round(p.activeSeconds / 60)}`} unit={h ? '' : ' min'} label="ATIVA" size={40} />
-      </Row>
       <Bars values={p.buckets.map((b) => b.count)} labels={p.buckets.map((b) => b.label)} highlight={undefined}
         label={`Treinos por ${p.period === 'year' ? 'mês' : p.period === 'month' ? 'semana' : 'dia'}: ${p.buckets.map((b) => b.count).join(', ')}`} />
       {p.byType.length ? (
@@ -76,6 +82,104 @@ function Rotina({ p }: { p: Progress }) {
         </Row>
       ) : <T v="bodyS" tone="muted">Nenhum treino neste período ainda.</T>}
     </Card>
+  );
+}
+
+const periodWord = (p: Progress) => (p.period === 'week' ? 'nesta semana' : p.period === 'month' ? `em ${monthName(p.from)}` : `em ${p.from.slice(0, 4)}`);
+const activeText = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 60)} min`);
+
+/** Hero: the period's workouts as a big number inside a gauge, with glass stat cards floating over its corners. */
+function Pulso({ p }: { p: Progress }) {
+  const goal = Math.max(1, p.week.goal);
+  const weekFrac = p.week.done / goal;
+  return (
+    <View style={{ paddingTop: 26, paddingBottom: 34 }}>
+      <LinearGradient colors={brand.aurora} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }}
+        style={{ borderRadius: 32, paddingTop: 34, paddingBottom: 46, alignItems: 'center', gap: 10, overflow: 'hidden',
+          shadowColor: '#5B2BD6', shadowOpacity: 0.3, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }}>
+        <Ring size={210} frac={weekFrac} stroke={10} track="rgba(255,255,255,0.28)" colors={['#FFFFFF', '#FFFFFF']}
+          label={`${p.total} treinos ${periodWord(p)}. Semana: ${p.week.done} de ${goal}.`}>
+          <T style={{ fontFamily: fonts.display, fontSize: 72, color: '#FFFFFF' }}>{String(p.total)}</T>
+          <T style={{ fontSize: 13, fontFamily: fonts.medium, color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>{`treinos\n${periodWord(p)}`}</T>
+        </Ring>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }}>
+          <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} />
+          <T style={{ fontSize: 13, fontFamily: fonts.medium, color: '#FFFFFF' }}>{`Semana: ${p.week.done} de ${goal} treinos`}</T>
+        </View>
+      </LinearGradient>
+      <Float icon="flame" label="Sequência" value={String(p.streakDays)} unit=" dias" style={{ position: 'absolute', top: 0, right: -6 }} />
+      <Float icon="clock" label="Tempo ativo" value={activeText(p.activeSeconds)} style={{ position: 'absolute', bottom: 0, left: -6 }} />
+      <Pressable accessibilityRole="link" accessibilityLabel={`${p.level.label}, fase ${p.level.tier}. Ver conquistas`} onPress={() => router.push('/conquistas')}
+        style={{ position: 'absolute', bottom: 0, right: -6 }}>
+        <Float icon="medal" label={`Fase ${p.level.tier}`} value={p.level.label} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Small frosted card that floats over the hero's edge. */
+function Float({ icon, label, value, unit, style }: { icon: IconName; label: string; value: string; unit?: string; style?: object }) {
+  const t = useTheme();
+  return (
+    <View style={[{ shadowColor: '#5B2BD6', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }, style]}>
+      <ThemeScope palette={(t.mode === 'dark' ? { ...glassDark, surface2: 'rgba(30,16,41,0.72)' } : { ...glassLight, surface2: 'rgba(255,255,255,0.82)' }) as Palette}>
+        <Glass strong radius={22} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
+          <View style={{ width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(139,77,255,0.12)' }}>
+            <Icon name={icon} size={18} color={icon === 'flame' ? '#FF7A2F' : '#8B4DFF'} />
+          </View>
+          <View>
+            <T style={{ fontSize: 11, fontFamily: fonts.medium }} tone="muted">{label}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 19, lineHeight: 22 }}>{value}{unit ? <T style={{ fontSize: 12, fontFamily: fonts.medium }} tone="muted">{unit}</T> : null}</T>
+          </View>
+        </Glass>
+      </ThemeScope>
+    </View>
+  );
+}
+
+/** Swipeable highlights: one frosted card each, with dots below. */
+function Destaques({ p }: { p: Progress }) {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  const [page, setPage] = useState(0);
+  const cardW = Math.min(width, 520) - 40 - 56;
+  const weights = p.measurements.filter((m) => m.weightKg != null);
+  const lastW = weights[weights.length - 1], firstW = weights[0];
+  const top = [...p.byType].sort((a, b) => b.n - a.n)[0];
+  const paceDiff = p.pace.avgNow && p.pace.avgPrev ? p.pace.avgNow - p.pace.avgPrev : null;
+  const items: { icon: IconName; title: string; value: string; sub: string; colors: readonly [string, string]; go?: () => void }[] = [];
+  if (p.lastPr) items.push({ icon: 'trophy', title: 'Último recorde', value: p.lastPr.label, sub: `Em ${ddmm(p.lastPr.date)} · toque para compartilhar`, colors: ['#FF8A3D', '#FFB070'], go: () => router.push(`/compartilhar/${p.lastPr!.activityId}`) });
+  if (p.pace.avgNow) items.push({ icon: 'run', title: 'Pace médio', value: `${pace(p.pace.avgNow)}/km`, sub: paceDiff != null ? `${Math.abs(paceDiff)} s/km ${paceDiff <= 0 ? 'mais rápido' : 'mais lento'} que o mês anterior` : 'Corridas dos últimos 30 dias', colors: ['#8B4DFF', '#A877FF'] });
+  if (lastW) items.push({ icon: 'scale', title: 'Peso', value: `${num(lastW.weightKg!, 1)} kg`, sub: firstW && firstW !== lastW ? `${signed(lastW.weightKg! - firstW.weightKg!, 1, ' kg')} desde ${ddmm(firstW.date)}` : `Pesagem de ${ddmm(lastW.date)}`, colors: ['#5B2BD6', '#8B4DFF'] });
+  if (top) items.push({ icon: ACTIVITY[top.type]?.icon ?? 'plus', title: 'Mais feito', value: ACTIVITY[top.type]?.label ?? top.type, sub: `${top.n} ${top.n === 1 ? 'treino' : 'treinos'} ${periodWord(p)}`, colors: ['#FF7A2F', '#A44DFF'] });
+  if (!items.length) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <H2>Destaques</H2>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={cardW + 12} decelerationRate="fast"
+        style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 14 }}
+        onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (cardW + 12)))} scrollEventThrottle={32}>
+        {items.map((it) => (
+          <Pressable key={it.title} disabled={!it.go} onPress={it.go} accessibilityRole={it.go ? 'button' : undefined} accessibilityLabel={`${it.title}: ${it.value}. ${it.sub}`}
+            style={{ width: cardW, shadowColor: '#5B2BD6', shadowOpacity: t.mode === 'light' ? 0.12 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } }}>
+            <Card gap={12} pad={18}>
+              <Row gap={10}>
+                <LinearGradient colors={it.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={it.icon} size={20} color="#FFFFFF" />
+                </LinearGradient>
+                <T style={{ flex: 1, fontSize: 14, fontFamily: fonts.medium }} tone="text2">{it.title}</T>
+                {it.go ? <Icon name="chev-r" size={18} color={t.muted} /> : null}
+              </Row>
+              <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 34 }} numberOfLines={1}>{it.value}</T>
+              <T v="caption" tone="text2" numberOfLines={2}>{it.sub}</T>
+            </Card>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Row gap={6} style={{ justifyContent: 'center', marginTop: -4 }}>
+        {items.map((it, i) => <View key={it.title} style={{ width: i === page ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: i === page ? '#8B4DFF' : t.track }} />)}
+      </Row>
+    </View>
   );
 }
 

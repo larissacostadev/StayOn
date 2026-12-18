@@ -215,7 +215,8 @@ me.get('/export', (req, res) => {
 /** Demo sign-in check: validates e-mail and password of the demo account (real sessions arrive with auth). */
 me.post('/check-login', (req, res) => {
   const b = parse(z.object({ email: z.string().trim().toLowerCase(), password: z.string() }), req.body);
-  const row = db.prepare('SELECT email, password_hash FROM users WHERE id = ?').get(req.userId) as P;
-  if (row.email.toLowerCase() !== b.email || !verifyPassword(b.password, row.password_hash)) throw new HttpError(400, 'E-mail ou senha incorretos.');
-  res.json({ ok: true });
+  // Demo login: any seeded account can sign in; the app then acts as that account through x-user-id.
+  const row = db.prepare('SELECT id, role, password_hash FROM users WHERE lower(email) = ?').get(b.email) as P | undefined;
+  if (!row || !verifyPassword(b.password, row.password_hash)) throw new HttpError(400, 'E-mail ou senha incorretos.');
+  res.json({ ok: true, id: row.id, role: row.role });
 });

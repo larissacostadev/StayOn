@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
+import { BlurView } from 'expo-blur';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -8,10 +9,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { IconButton } from './Button';
 import { Icon, IconColor, type IconName } from './Icon';
 import { T } from './Text';
+import { Aurora } from './Glass';
 
 /** Scrollable screen with the design's 20 px margins and 20 px gaps. */
-export function Screen({ children, bottom, refreshing, onRefresh, bg, gap = 20, padTop = true, scroll = true, dark }: {
+export function Screen({ children, bottom, refreshing, onRefresh, bg, gap = 20, padTop = true, scroll = true, dark, aurora }: {
   children: ReactNode; bottom?: ReactNode; refreshing?: boolean; onRefresh?: () => void; bg?: string; gap?: number; padTop?: boolean; scroll?: boolean; dark?: boolean;
+  /** Soft orange/violet blobs behind the content, for screens built from glass cards. */
+  aurora?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -24,7 +28,7 @@ export function Screen({ children, bottom, refreshing, onRefresh, bg, gap = 20, 
   ) : content;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      {dark ? <LinearGradient colors={brand.cacau} style={{ position: 'absolute', inset: 0 }} /> : (
+      {aurora ? <Aurora /> : dark ? <LinearGradient colors={brand.cacau} style={{ position: 'absolute', inset: 0 }} /> : (
         <View style={{ position: 'absolute', inset: 0, backgroundColor: bg ?? t.bg }}>
           {bg ? null : <LinearGradient colors={t.glow} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 520 }} />}
         </View>
@@ -49,9 +53,19 @@ export function TopBar({ title, back = true, right, onBack }: { title: string; b
 
 export function Card({ children, pad = 20, gap = 14, style, bg }: { children: ReactNode; pad?: number; gap?: number; style?: ViewStyle; bg?: string }) {
   const t = useTheme();
+  // Inside a glass palette (translucent surface) the card frosts what is behind it.
+  const glass = !bg && t.surface.startsWith('rgba') && Platform.OS !== 'android';
   return (
-    <View style={[{ padding: pad, gap, borderRadius: 28, backgroundColor: bg ?? t.surface, borderWidth: 1, borderColor: t.mode === 'light' ? 'rgba(255,255,255,0.9)' : t.border,
-      shadowColor: '#5B2BD6', shadowOpacity: t.mode === 'light' ? 0.08 : 0, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: t.mode === 'light' ? 2 : 0 }, style]}>{children}</View>
+    <View style={[{ padding: pad, gap, borderRadius: 28, backgroundColor: glass ? 'transparent' : bg ?? t.surface, borderWidth: 1, borderColor: t.mode === 'light' ? 'rgba(255,255,255,0.9)' : t.border,
+      shadowColor: '#5B2BD6', shadowOpacity: t.mode === 'light' ? 0.08 : 0, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: t.mode === 'light' ? 2 : 0 }, style]}>
+      {glass ? (
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 27, overflow: 'hidden' }} pointerEvents="none">
+          <BlurView intensity={t.mode === 'dark' ? 30 : 45} tint={t.mode === 'dark' ? 'dark' : 'light'} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.surface }} />
+        </View>
+      ) : null}
+      {children}
+    </View>
   );
 }
 
