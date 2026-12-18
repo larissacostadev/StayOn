@@ -23,16 +23,16 @@ export default function ProPronto() {
   return (
     <OB dark back={false} footer={<Button title="Ir para o meu painel" full onPress={() => router.replace('/pro/painel')} />}>
       <View style={{ alignItems: 'center', gap: 18, paddingTop: 30 }}>
-        <Ring size={150} frac={0.25} track={brand.cacauLine} stroke={12} label="Primeiros passos"><Icon name="users" size={54} color="#FFC23D" /></Ring>
-        <T style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 43, color: '#FFF3E3', textAlign: 'center' }}>{'SEU ESPAÇO\nESTÁ ON.'}</T>
-        <T style={{ fontSize: 16, lineHeight: 24, color: '#F2D9C2', textAlign: 'center', maxWidth: 300 }}>Agora é montar o primeiro plano e trazer a sua turma.</T>
+        <Ring size={150} frac={0.25} track={brand.cacauLine} stroke={12} label="Primeiros passos"><Icon name="users" size={54} color="#FFB38A" /></Ring>
+        <T style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 43, color: '#FFF4F0', textAlign: 'center' }}>{'SEU ESPAÇO\nESTÁ ON.'}</T>
+        <T style={{ fontSize: 16, lineHeight: 24, color: '#EBCFDD', textAlign: 'center', maxWidth: 300 }}>Agora é montar o primeiro plano e trazer a sua turma.</T>
       </View>
       <View style={{ paddingVertical: 6, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(255,243,227,0.05)', borderWidth: 1, borderColor: 'rgba(255,243,227,0.1)' }}>
         {lines.map(([icon, l, v], i) => (
           <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, borderBottomWidth: i === lines.length - 1 ? 0 : 1, borderBottomColor: 'rgba(255,243,227,0.1)' }}>
-            <Icon name={icon} size={20} color="#FFC23D" />
-            <T style={{ flex: 1, fontSize: 15, color: '#F2D9C2' }}>{l}</T>
-            <T style={{ fontSize: 15, fontFamily: fonts.bold, color: '#FFF3E3' }}>{v}</T>
+            <Icon name={icon} size={20} color="#FFB38A" />
+            <T style={{ flex: 1, fontSize: 15, color: '#EBCFDD' }}>{l}</T>
+            <T style={{ fontSize: 15, fontFamily: fonts.bold, color: '#FFF4F0' }}>{v}</T>
           </View>
         ))}
       </View>

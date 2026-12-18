@@ -36,11 +36,11 @@ export default function IniciarTreino() {
           <Hero radius={24} pad={16} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <GradientBox style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Icon name="dumbbell" size={26} /></GradientBox>
             <View style={{ flex: 1, gap: 3 }}>
-              <T v="label" color="#FFC23D">{today.isToday ? 'DO SEU PLANO · HOJE' : 'DO SEU PLANO · PRÓXIMO'}</T>
-              <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#FFF3E3' }}>{`${today.letter ? `TREINO ${today.letter} · ` : ''}${today.name.toUpperCase()}`}</T>
-              <T v="caption" color="#F2D9C2">{[`${today.exerciseCount} exercícios`, today.estMinutes ? `~${today.estMinutes} min` : null, today.author && !today.byMe ? `por ${today.author.name}` : null].filter(Boolean).join(' · ')}</T>
+              <T v="label" color="#FFB38A">{today.isToday ? 'DO SEU PLANO · HOJE' : 'DO SEU PLANO · PRÓXIMO'}</T>
+              <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 22, color: '#FFF4F0' }}>{`${today.letter ? `TREINO ${today.letter} · ` : ''}${today.name}`}</T>
+              <T v="caption" color="#EBCFDD">{[`${today.exerciseCount} exercícios`, today.estMinutes ? `~${today.estMinutes} min` : null, today.author && !today.byMe ? `por ${today.author.name}` : null].filter(Boolean).join(' · ')}</T>
             </View>
-            <Icon name="chev-r" size={22} color="#FFF3E3" />
+            <Icon name="chev-r" size={22} color="#FFF4F0" />
           </Hero>
         </Pressable>
       ) : null}
@@ -49,7 +49,7 @@ export default function IniciarTreino() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {TYPES.map((k) => {
             const on = k === type;
-            const inner = (<><Icon name={ACTIVITY[k].icon} size={28} color={on ? '#2E140A' : t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold, color: on ? '#2E140A' : t.text }}>{ACTIVITY[k].label}</T></>);
+            const inner = (<><Icon name={ACTIVITY[k].icon} size={28} color={on ? '#2A1720' : t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold, color: on ? '#2A1720' : t.text }}>{ACTIVITY[k].label}</T></>);
             const st = { height: 96, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8 };
             return (
               <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setType(k)} style={{ width: '30%', flexGrow: 1 }}>

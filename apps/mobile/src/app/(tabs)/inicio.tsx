@@ -25,15 +25,15 @@ function StreakFlame({ weeks }: { weeks: number }) {
         <Svg width={54} height={62} viewBox="0 0 24 26">
           <Defs>
             <LinearGradient id="streakFlame" x1="0.3" y1="0" x2="0.7" y2="1">
-              <Stop offset="0" stopColor="#FFC23D" />
-              <Stop offset="1" stopColor="#E2364C" />
+              <Stop offset="0" stopColor="#FFB38A" />
+              <Stop offset="1" stopColor="#E0457E" />
             </LinearGradient>
           </Defs>
           <Path d="M12 25c-5.2 0-9-3.7-9-8.6 0-6 4.8-8.4 6-14.4 2.4 2.4 3.6 4.8 3.6 7.2 1.2 0 2.4-1.2 2.4-3.6 2.4 2.4 4.8 6 4.8 10.8 0 4.9-2.6 8.6-7.8 8.6z" fill="url(#streakFlame)" />
         </Svg>
-        <T style={{ position: 'absolute', left: 0, right: 0, top: 25, textAlign: 'center', fontFamily: fonts.display, fontSize: 26, lineHeight: 28, color: '#2E140A' }}>{weeks}</T>
+        <T style={{ position: 'absolute', left: 0, right: 0, top: 25, textAlign: 'center', fontFamily: fonts.display, fontSize: 26, lineHeight: 28, color: '#2A1720' }}>{weeks}</T>
       </View>
-      <T style={{ fontFamily: fonts.display, fontSize: 15, lineHeight: 16, color: '#FFC23D' }}>{weeks === 1 ? 'SEMANA' : 'SEMANAS'}</T>
+      <T style={{ fontFamily: fonts.display, fontSize: 15, lineHeight: 16, color: '#FFB38A' }}>{weeks === 1 ? 'SEMANA' : 'SEMANAS'}</T>
     </View>
   );
 }
@@ -47,16 +47,16 @@ function StreakDay({ d, i }: { d: WeekDay; i: number }) {
   return (
     <View accessible accessibilityLabel={label} style={{ alignItems: 'center', gap: 8 }}>
       {first ? (
-        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFF3E3', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={first.icon} size={17} strokeWidth={2.2} color="#2E140A" />
-          {d.count > 1 && <View style={{ position: 'absolute', top: -4, right: -4, width: 13, height: 13, borderRadius: 7, backgroundColor: '#FFC23D', borderWidth: 3, borderColor: '#2A140B' }} />}
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#FFF4F0', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={first.icon} size={17} strokeWidth={2.2} color="#2A1720" />
+          {d.count > 1 && <View style={{ position: 'absolute', top: -4, right: -4, width: 13, height: 13, borderRadius: 7, backgroundColor: '#FFB38A', borderWidth: 3, borderColor: '#24131D' }} />}
         </View>
       ) : (
-        <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: d.isToday ? 2 : 1.5, borderColor: d.isToday ? '#FFC23D' : '#5A3020', alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: d.isToday ? '#FFC23D' : '#C29C85' }}>{dayNum}</T>
+        <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: d.isToday ? 2 : 1.5, borderColor: d.isToday ? '#FFB38A' : '#6A2F5E', alignItems: 'center', justifyContent: 'center' }}>
+          <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: d.isToday ? '#FFB38A' : '#B497A7' }}>{dayNum}</T>
         </View>
       )}
-      <T style={{ fontSize: 12, fontFamily: fonts.bold, color: d.isToday ? '#FFC23D' : '#C29C85' }}>{WEEKDAYS[i]}</T>
+      <T style={{ fontSize: 12, fontFamily: fonts.bold, color: d.isToday ? '#FFB38A' : '#B497A7' }}>{WEEKDAYS[i]}</T>
     </View>
   );
 }
@@ -73,16 +73,16 @@ function StreakCard() {
       <View accessibilityLabel={`Sua sequência: ${weeks} ${weeks === 1 ? 'semana seguida' : 'semanas seguidas'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <StreakFlame weeks={weeks} />
         <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
-          <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#F2D9C2' }}>Sua sequência</T>
+          <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#EBCFDD' }}>Sua sequência</T>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {(week.daily ?? []).map((d, i) => <StreakDay key={d.date} d={d} i={i} />)}
           </View>
         </View>
       </View>
       <Row gap={12} style={{ paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,243,227,0.12)' }}>
-        <T style={{ flex: 1, fontSize: 14, lineHeight: 20, color: '#F2D9C2' }}>
+        <T style={{ flex: 1, fontSize: 14, lineHeight: 20, color: '#EBCFDD' }}>
           {left === 0 ? 'Meta da semana fechada. Agora é manter.' : (
-            <>Falta{left === 1 ? '' : 'm'} <T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#FFF3E3' }}>{left} {left === 1 ? 'treino' : 'treinos'}</T> para fechar a meta da semana.</>
+            <>Falta{left === 1 ? '' : 'm'} <T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#FFF4F0' }}>{left} {left === 1 ? 'treino' : 'treinos'}</T> para fechar a meta da semana.</>
           )}
         </T>
         <Button title="Treinar" icon="flame" size="m" onPress={() => router.push('/iniciar-treino')} />
@@ -107,7 +107,7 @@ export default function Inicio() {
       </Row>
 
       <Pressable accessibilityRole="button" accessibilityLabel="Pergunte ao On: como foi a minha semana?" onPress={() => router.push('/assistente')}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10, borderRadius: 22, backgroundColor: t.surface, borderWidth: 1.5, borderColor: '#FFC23D' }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10, borderRadius: 22, backgroundColor: t.surface, borderWidth: 1.5, borderColor: '#FFB38A' }}>
         <Ring size={40} frac={0.75} stroke={14} />
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <T v="label" tone="brasa">PERGUNTE AO ON</T>

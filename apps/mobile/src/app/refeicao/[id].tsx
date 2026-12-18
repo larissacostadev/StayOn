@@ -22,12 +22,12 @@ export default function RefeicaoEscolher() {
   const open = (o: MealOption, i: number) => router.push({ pathname: '/refeicao-opcao', params: { mealId: String(meal.id), index: String(i) } });
   return (
     <Screen>
-      <TopBar title={meal.name.toUpperCase()} right={coach ? <MessagesButton /> : undefined} />
+      <TopBar title={meal.name} right={coach ? <MessagesButton /> : undefined} />
       <Stepper step={0} />
       <Hero pad={16} gap={4}>
-        <T v="label" color="#FFC23D">META DESTA REFEIÇÃO · {meal.time.replace(/^0(\d)/, '$1')}</T>
-        <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: '#FFF3E3' }}>≈ {meal.kcal} KCAL</T>
-        <T v="caption" color="#F2D9C2">{meal.proteinG} g de proteína · {meal.carbsG} g de carboidrato · {meal.fatG} g de gordura</T>
+        <T v="label" color="#FFB38A">META DESTA REFEIÇÃO · {meal.time.replace(/^0(\d)/, '$1')}</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: '#FFF4F0' }}>≈ {meal.kcal} KCAL</T>
+        <T v="caption" color="#EBCFDD">{meal.proteinG} g de proteína · {meal.carbsG} g de carboidrato · {meal.fatG} g de gordura</T>
       </Hero>
       {done ? (
         <Note icon="check">Você já concluiu esta refeição hoje. Escolher outra opção troca o registro.</Note>
@@ -43,7 +43,7 @@ export default function RefeicaoEscolher() {
           const chosen = done && o.id === chosenOptionId;
           return (
             <Pressable key={o.id ?? `m${i}`} accessibilityRole="button" accessibilityLabel={`${o.title}, ${o.kcal} quilocalorias, ${o.proteinG} gramas de proteína${chosen ? ', escolhida hoje' : ''}`} onPress={() => open(o, i)}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: chosen ? 2 : 1, borderColor: chosen ? '#FFA21A' : t.border, opacity: pressed ? 0.85 : 1 })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: chosen ? 2 : 1, borderColor: chosen ? '#F0568A' : t.border, opacity: pressed ? 0.85 : 1 })}>
               <FoodTile category={o.recipeId ? null : 'Café da manhã'} size={72} />
               <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                 <T style={{ fontFamily: fonts.bold, fontSize: 16 }}>{o.title}</T>
@@ -71,8 +71,8 @@ export default function RefeicaoEscolher() {
 function Tag({ text, strong }: { text: string; strong?: boolean }) {
   const t = useTheme();
   return (
-    <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: strong ? '#FFEFC7' : t.surface2 }}>
-      <T style={{ fontSize: 11, fontFamily: fonts.bold, color: strong ? '#8A5A00' : t.text2 }}>{text}</T>
+    <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: strong ? '#FFE3D6' : t.surface2 }}>
+      <T style={{ fontSize: 11, fontFamily: fonts.bold, color: strong ? '#B4462A' : t.text2 }}>{text}</T>
     </View>
   );
 }

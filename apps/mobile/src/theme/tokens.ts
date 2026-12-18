@@ -1,18 +1,24 @@
 /**
- * StayOn design tokens — mirror of the "Design system v1" board (Âmbar Solar).
+ * StayOn design tokens — v2 "Pulso": ink, sunrise, pulse pink, plum and violet on cloud.
  * Same token names in light and dark; ouro, brasa and cacau keep their values.
  */
 export const brand = {
-  ouro: ['#FFC23D', '#FFA21A'] as const,
-  brasa: ['#FF5E52', '#E2364C'] as const,
-  cacau: ['#3D1C0E', '#200D06'] as const,
-  damasco: ['#FFE2A8', '#FFC98A'] as const,
-  ouroSolid: '#FFB21F',
-  ouroDeep: '#FFA21A',
-  brasaSolid: '#E2364C',
-  creme: '#FFF3E3',
-  cacauText: '#2E140A',
-  cacauLine: '#4E2614',
+  /** Main accent gradient: sunrise into pulse pink. Kept under the old name so every screen picks it up. */
+  ouro: ['#FF8A3D', '#F0568A'] as const,
+  /** Pink into plum, for alerts, PRs and "now" badges. */
+  brasa: ['#F0568A', '#A2439A'] as const,
+  /** Deep plum-ink for hero cards ("the moment"). */
+  cacau: ['#5A2152', '#231019'] as const,
+  /** Soft peach-to-blush for light highlight cards. */
+  damasco: ['#FFDCC8', '#F8C9E0'] as const,
+  violeta: ['#A77BFF', '#7B4DFF'] as const,
+  ouroSolid: '#FF7A59',
+  ouroDeep: '#F0568A',
+  brasaSolid: '#E0457E',
+  creme: '#FFF4F0',
+  cacauText: '#2A1720',
+  cacauLine: '#5E2A56',
+  violet: '#7B4DFF',
 };
 
 export type Palette = {
@@ -23,36 +29,43 @@ export type Palette = {
   chipOn: string; chipOnText: string; switchOff: string; switchOnTrack: string;
   okBg: string; okText: string; dangerBg: string; damasco: readonly [string, string];
   segmentedTrack: string; segmentedOn: string; shadow: string; tabBar: string; scrim: string;
+  /** Soft glow painted behind the top of every screen. */
+  glow: readonly [string, string, string];
 };
 
 export const light: Palette = {
   mode: 'light',
-  bg: '#FFF8EF', surface: '#FFFFFF', surface2: '#FFF0DE', surfaceSunk: '#FFF8EF', border: '#EFDCCB', borderStrong: '#E3CDB8', divider: '#F3E4D4',
-  text: '#2E140A', text2: '#5E4032', muted: '#7A5646', faint: '#B79A86', brasaText: '#C02A3F',
-  track: '#F3E2D0', trackSoft: '#F0DCC8', placeholder: '#F3E2D0',
-  chipOn: '#3D1C0E', chipOnText: '#FFF3E3', switchOff: '#EAD6C2', switchOnTrack: '#3D1C0E',
-  okBg: '#FFEFC7', okText: '#8A5A00', dangerBg: '#FFE4E4', damasco: brand.damasco,
-  segmentedTrack: '#F6E6D4', segmentedOn: '#FFFFFF', shadow: 'rgba(46,20,10,0.08)', tabBar: '#FFFFFF', scrim: 'rgba(32,13,6,0.55)',
+  bg: '#FFF4F0', surface: '#FFFFFF', surface2: '#FBEAE8', surfaceSunk: '#FFF7F4', border: '#F3E2E0', borderStrong: '#E9D2D2', divider: '#F5E7E5',
+  text: '#2A1720', text2: '#5B4250', muted: '#8A7280', faint: '#BCA9B3', brasaText: '#D2386F',
+  track: '#F3E1E3', trackSoft: '#F7E9EA', placeholder: '#F3E1E3',
+  chipOn: '#2A1720', chipOnText: '#FFFFFF', switchOff: '#EBDADC', switchOnTrack: '#2A1720',
+  okBg: '#FFE6D9', okText: '#B4462A', dangerBg: '#FFE3EA', damasco: brand.damasco,
+  segmentedTrack: '#F5E4E4', segmentedOn: '#FFFFFF', shadow: 'rgba(122,60,143,0.10)', tabBar: 'rgba(255,255,255,0.94)', scrim: 'rgba(42,23,32,0.5)',
+  glow: ['#FFDCC9', '#F9D7E8', '#FFF4F0'],
 };
 
 export const dark: Palette = {
   mode: 'dark',
-  bg: '#160803', surface: '#2A140B', surface2: '#3A1D10', surfaceSunk: '#160803', border: '#4A2516', borderStrong: '#5A2E1B', divider: '#3A1D10',
-  text: '#FFF3E3', text2: '#E6C9B2', muted: '#C29C85', faint: '#8C6A57', brasaText: '#FF8A80',
-  track: '#4E2614', trackSoft: '#3A1D10', placeholder: '#3F2013',
-  chipOn: '#5A2E1B', chipOnText: '#FFF3E3', switchOff: '#4A2516', switchOnTrack: '#5A2E1B',
-  okBg: '#4A3410', okText: '#FFC23D', dangerBg: '#4A1A1E', damasco: ['#4A2A12', '#3A1E0E'] as const,
-  segmentedTrack: '#0E0502', segmentedOn: '#2A140B', shadow: 'rgba(0,0,0,0.45)', tabBar: '#2A140B', scrim: 'rgba(0,0,0,0.6)',
+  bg: '#160B12', surface: '#24131D', surface2: '#311A29', surfaceSunk: '#160B12', border: '#3A2132', borderStrong: '#4A2A40', divider: '#2E1826',
+  text: '#FFF4F0', text2: '#E5CFDA', muted: '#B497A7', faint: '#7E6373', brasaText: '#FF7FA8',
+  track: '#3A2132', trackSoft: '#2E1826', placeholder: '#311A29',
+  chipOn: '#FFF4F0', chipOnText: '#2A1720', switchOff: '#3A2132', switchOnTrack: '#F0568A',
+  okBg: '#45202E', okText: '#FFB08A', dangerBg: '#4A1A2A', damasco: ['#4A2338', '#341829'] as const,
+  segmentedTrack: '#0E070B', segmentedOn: '#311A29', shadow: 'rgba(0,0,0,0.45)', tabBar: 'rgba(36,19,29,0.94)', scrim: 'rgba(0,0,0,0.6)',
+  glow: ['#4A1B3E', '#2A1020', '#160B12'],
 };
 
 export const fonts = {
-  display: 'SairaCondensed_900Black',
-  displayBold: 'SairaCondensed_800ExtraBold',
-  body: 'Archivo_400Regular',
-  medium: 'Archivo_500Medium',
-  semibold: 'Archivo_600SemiBold',
-  bold: 'Archivo_700Bold',
+  /** Headings: Outfit, sentence case. */
+  display: 'Outfit_600SemiBold',
+  displayBold: 'Outfit_600SemiBold',
+  /** Dot-matrix digits for big numbers (picked automatically by <T> for numeric display text). */
+  digits: 'Doto_900Black',
+  body: 'Outfit_400Regular',
+  medium: 'Outfit_500Medium',
+  semibold: 'Outfit_500Medium',
+  bold: 'Outfit_600SemiBold',
 };
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 24, xxxl: 32 };
-export const radius = { icon: 12, field: 16, tile: 20, card: 24, hero: 28, pill: 999 };
+export const radius = { icon: 14, field: 18, tile: 22, card: 28, hero: 32, pill: 999 };

@@ -19,7 +19,7 @@ export default function Foco() {
   const { d, set } = useDraft();
   const opts = MODALITIES.filter(([k]) => d.modalities.includes(k));
   const key = d.focusModality ?? '';
-  const prev = PREVIEW[key] ?? (key ? [`COM ${(MODALITIES.find(([k]) => k === key)?.[2] ?? '').toUpperCase()} NO CENTRO, SEU APP MOSTRA`, [['trend', 'Seus números principais em destaque'], ['target', 'Desafios da modalidade'], ['users', 'Gente da modalidade no feed']]] : null) as [string, [IconName, string][]] | null;
+  const prev = PREVIEW[key] ?? (key ? [`Com ${(MODALITIES.find(([k]) => k === key)?.[2] ?? '')} no centro, seu app mostra`, [['trend', 'Seus números principais em destaque'], ['target', 'Desafios da modalidade'], ['users', 'Gente da modalidade no feed']]] : null) as [string, [IconName, string][]] | null;
   return (
     <OB step={3} footer={<Button title="Continuar" full disabled={!key} onPress={() => router.push('/onboarding/nivel')} />}>
       <Title sub="As outras modalidades continuam no app. Este é só o centro da sua experiência.">E O SEU FOCO PRINCIPAL?</Title>
@@ -29,11 +29,11 @@ export default function Foco() {
       </View>
       {prev ? (
         <LinearGradient colors={brand.cacau} style={{ gap: 10, padding: 18, borderRadius: 22 }}>
-          <T v="label" color="#FFC23D">{prev[0]}</T>
+          <T v="label" color="#FFB38A">{prev[0]}</T>
           {prev[1].map(([i, text]) => (
             <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Icon name={i} size={18} color="#FFC23D" />
-              <T style={{ fontSize: 14, color: '#F2D9C2' }}>{text}</T>
+              <Icon name={i} size={18} color="#FFB38A" />
+              <T style={{ fontSize: 14, color: '#EBCFDD' }}>{text}</T>
             </View>
           ))}
         </LinearGradient>

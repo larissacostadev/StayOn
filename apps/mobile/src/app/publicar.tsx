@@ -56,12 +56,12 @@ export default function Publicar() {
     <Screen>
       <TopBar title="RESUMO" onBack={() => router.dismissTo('/inicio')} />
       <Hero pad={24} gap={12} style={{ alignItems: 'center' }}>
-        <Ring size={120} frac={1} track={brand.cacauLine} stroke={12} label="Treino concluído"><Icon name="check" size={46} color="#FFC23D" strokeWidth={3} /></Ring>
-        <T style={{ fontFamily: fonts.display, fontSize: 40, lineHeight: 38, color: '#FFF3E3', textAlign: 'center' }}>MANDOU BEM.{'\n'}TREINO ON.</T>
+        <Ring size={120} frac={1} track={brand.cacauLine} stroke={12} label="Treino concluído"><Icon name="check" size={46} color="#FFB38A" strokeWidth={3} /></Ring>
+        <T style={{ fontFamily: fonts.display, fontSize: 40, lineHeight: 38, color: '#FFF4F0', textAlign: 'center' }}>MANDOU BEM.{'\n'}TREINO ON.</T>
         {act.isPr && act.prLabel ? (
           <GradientBox style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
             <Icon name="trophy" size={16} />
-            <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#2E140A' }}>Novo recorde pessoal: {act.prLabel}</T>
+            <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#2A1720' }}>Novo recorde pessoal: {act.prLabel}</T>
           </GradientBox>
         ) : null}
       </Hero>

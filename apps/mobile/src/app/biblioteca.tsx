@@ -42,7 +42,7 @@ export default function Biblioteca() {
   const sections = Object.entries(data.reduce<Record<string, Exercise[]>>((a, e) => ({ ...a, [e.muscleGroup]: [...(a[e.muscleGroup] ?? []), e] }), {}));
   return (
     <Screen bottom={<Button title="Salvar treino" icon="check" full onPress={() => router.back()} />}>
-      <TopBar title={`EDITAR ${label.toUpperCase()}`} />
+      <TopBar title={`Editar ${label}`} />
       <Field placeholder="Buscar exercício ou aparelho" value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel="Buscar exercício ou aparelho"
         right={<View style={{ padding: 10 }}><Icon name="search" size={20} color={t.muted} /></View>} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
@@ -73,7 +73,7 @@ export default function Biblioteca() {
       </Card>
       {list.isLoading ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : sections.length ? sections.map(([g, ex]) => (
         <Card key={g} pad={14} gap={0}>
-          <T v="label" tone="muted" style={{ paddingBottom: 6 }}>{`${g} · ${plural(ex.length, 'exercício', 'exercícios')}`.toUpperCase()}</T>
+          <T v="label" tone="muted" style={{ paddingBottom: 6 }}>{`${g} · ${plural(ex.length, 'exercício', 'exercícios')}`}</T>
           {ex.map((e, k) => {
             const on = inW.some((i) => i.exerciseId === e.id);
             return (

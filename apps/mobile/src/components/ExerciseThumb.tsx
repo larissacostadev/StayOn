@@ -41,7 +41,7 @@ export function ExerciseThumb({ url, frames, size = 64, big, name, radius }: { u
         ) : null}
         {big ? (
           <View style={{ position: 'absolute', left: 10, bottom: 10, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(46,20,10,0.72)' }}>
-            <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: '#FFF3E3' }}>Foto: Free Exercise DB · domínio público</T>
+            <T style={{ fontSize: 11, fontFamily: fonts.semibold, color: '#FFF4F0' }}>Foto: Free Exercise DB · domínio público</T>
           </View>
         ) : null}
       </View>

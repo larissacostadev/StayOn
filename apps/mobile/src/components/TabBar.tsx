@@ -3,10 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brand, fonts } from '@/theme/tokens';
+import { brand } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
-import { T } from './Text';
 
 const TABS: Record<string, { icon: IconName; label: string }> = {
   inicio: { icon: 'home', label: 'Início' },
@@ -15,7 +14,10 @@ const TABS: Record<string, { icon: IconName; label: string }> = {
   perfil: { icon: 'user', label: 'Perfil' },
 };
 
-/** 5 items; the central "+" starts a workout from any screen. Active item in cacau with a brasa dot. */
+/**
+ * Floating glass pill: 4 tabs plus the central "+" (start a workout). The active tab is a filled ink circle,
+ * the others are bare icons; labels stay for screen readers.
+ */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -24,29 +26,27 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const item = (r: (typeof routes)[number]) => {
     const meta = TABS[r.name];
     const focused = state.routes[state.index]?.key === r.key;
-    const c = focused ? t.text : t.muted;
     return (
       <Pressable key={r.key} accessibilityRole="tab" accessibilityLabel={meta.label} accessibilityState={{ selected: focused }}
         onPress={() => { const e = emitter.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigateToTab(r.key); }}
-        style={{ width: 64, alignItems: 'center', gap: 3 }}>
-        <Icon name={meta.icon} size={24} color={c} strokeWidth={focused ? 2.2 : 1.8} />
-        <T style={{ fontSize: 11, fontFamily: focused ? fonts.bold : fonts.medium, color: c }}>{meta.label}</T>
-        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: focused ? brand.brasaSolid : 'transparent' }} />
+        style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: focused ? t.text : 'transparent' }}>
+        <Icon name={meta.icon} size={22} color={focused ? t.bg : t.text} strokeWidth={focused ? 2.2 : 1.8} />
       </Pressable>
     );
   };
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) + 4,
-      backgroundColor: t.tabBar, borderTopWidth: 1, borderTopColor: t.border }}>
-      {left.map(item)}
-      <Pressable accessibilityRole="button" accessibilityLabel="Iniciar treino" onPress={() => router.push('/iniciar-treino')}
-        style={{ marginTop: -26, width: 70, height: 70, borderRadius: 35, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <LinearGradient colors={brand.ouro} style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center',
-          shadowColor: '#FFA21A', shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 8 } }}>
-          <Icon name="plus" size={28} color="#2E140A" strokeWidth={2.6} />
-        </LinearGradient>
-      </Pressable>
-      {right.map(item)}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingBottom: Math.max(insets.bottom, 12) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6, borderRadius: 999, backgroundColor: t.tabBar,
+        borderWidth: 1, borderColor: t.mode === 'light' ? '#FFFFFF' : t.border,
+        shadowColor: '#7A3C8F', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}>
+        {left.map(item)}
+        <Pressable accessibilityRole="button" accessibilityLabel="Iniciar treino" onPress={() => router.push('/iniciar-treino')}>
+          <LinearGradient colors={brand.ouro} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="plus" size={26} color="#FFFFFF" strokeWidth={2.6} />
+          </LinearGradient>
+        </Pressable>
+        {right.map(item)}
+      </View>
     </View>
   );
 }

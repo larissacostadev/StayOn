@@ -27,7 +27,7 @@ function Bubble({ m, group, onLongPress }: { m: Message; group: boolean; onLongP
   const inner = (
     <>
       {group && !m.mine ? <T style={{ fontSize: 12, fontFamily: fonts.bold }} tone="brasa">{m.sender.name.split(' ')[0]}</T> : null}
-      <T style={{ fontSize: 15, lineHeight: 22, color: m.mine ? '#2E140A' : t.text }}>{m.body}</T>
+      <T style={{ fontSize: 15, lineHeight: 22, color: m.mine ? '#2A1720' : t.text }}>{m.body}</T>
       {att && !m.mine && att.workoutId ? (
         <Pressable accessibilityRole="link" onPress={() => router.push(`/treino/${att.workoutId}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <T style={{ fontSize: 14, fontFamily: fonts.bold }} tone="brasa">{att.title.startsWith('Ver ') ? att.title : `Ver ${att.title.split(' · ')[0]}`}</T>
@@ -36,14 +36,14 @@ function Bubble({ m, group, onLongPress }: { m: Message; group: boolean; onLongP
       ) : att ? (
         <Pressable onPress={() => (att.workoutId ? router.push(`/treino/${att.workoutId}`) : undefined)} disabled={!att.workoutId}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, backgroundColor: m.mine ? 'rgba(255,248,239,0.85)' : t.surfaceSunk, borderWidth: 1, borderColor: t.border }}>
-          <GradientBox colors={brand.cacau} style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="dumbbell" size={20} color="#FFC23D" /></GradientBox>
+          <GradientBox colors={brand.cacau} style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="dumbbell" size={20} color="#FFB38A" /></GradientBox>
           <View style={{ flex: 1 }}>
-            <T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#2E140A' }}>{att.title}</T>
-            {att.subtitle ? <T style={{ fontSize: 12, color: '#7A5646' }}>{att.subtitle}</T> : null}
+            <T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#2A1720' }}>{att.title}</T>
+            {att.subtitle ? <T style={{ fontSize: 12, color: '#8A7280' }}>{att.subtitle}</T> : null}
           </View>
         </Pressable>
       ) : null}
-      <T style={{ fontSize: 11, alignSelf: 'flex-end', color: m.mine ? '#5E4032' : t.muted }}>{hm(m.createdAt)}</T>
+      <T style={{ fontSize: 11, alignSelf: 'flex-end', color: m.mine ? '#5B4250' : t.muted }}>{hm(m.createdAt)}</T>
     </>
   );
   return (

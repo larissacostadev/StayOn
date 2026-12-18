@@ -92,7 +92,7 @@ export default function ExercicioScreen() {
         <IconButton name="chev-l" label="Voltar" onPress={() => router.back()} />
         <View style={{ flex: 1, gap: 2 }}>
           <T v="label" tone="muted">EXERCÍCIO {idx + 1} DE {items.length}</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 30 }} numberOfLines={2} adjustsFontSizeToFit>{it.name.toUpperCase()}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 30 }} numberOfLines={2} adjustsFontSizeToFit>{it.name}</T>
         </View>
       </Row>
       <ExerciseThumb url={it.mediaUrl} frames={it.mediaFrames} big name={it.name} />

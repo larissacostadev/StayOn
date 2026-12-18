@@ -20,7 +20,7 @@ export function Select<K extends string>({ label, value, options, onChange }: { 
         <T style={{ flex: 1, fontSize: 16 }}>{cur?.label}</T>
         <Icon name="chev-d" size={20} color={t.muted} />
       </Pressable>
-      <Sheet visible={open} onClose={() => setOpen(false)} title={label.toUpperCase()}>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
         {options.map((o) => (
           <Pressable key={o.key} accessibilityRole="radio" accessibilityState={{ selected: o.key === value }} onPress={() => { onChange(o.key); setOpen(false); }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderBottomWidth: 1, borderBottomColor: t.divider }}>

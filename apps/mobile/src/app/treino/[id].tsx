@@ -32,7 +32,7 @@ export default function TreinoScreen() {
   const current = items.find((it) => !itemDone(s.data, it));
   const anyLogged = (s.data ?? []).some((l) => l.done);
   const isToday = wk.weekday != null && plan.data?.todayWeekday === wk.weekday;
-  const title = wk.letter ? `TREINO ${wk.letter}` : wk.name.toUpperCase();
+  const title = wk.letter ? `TREINO ${wk.letter}` : wk.name;
 
   const open = (it: WorkoutItem) => { gymSession.start(id); router.push({ pathname: '/exercicio/[itemId]', params: { itemId: String(it.id), workoutId: String(id) } }); };
   const finish = () => {
@@ -61,17 +61,17 @@ export default function TreinoScreen() {
       <Hero gap={12}>
         <Row gap={14}>
           <GradientBox style={{ width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>
-            {wk.letter ? <T style={{ fontFamily: fonts.display, fontSize: 32, color: '#2E140A' }}>{wk.letter}</T> : <Icon name="dumbbell" size={28} />}
+            {wk.letter ? <T style={{ fontFamily: fonts.display, fontSize: 32, color: '#2A1720' }}>{wk.letter}</T> : <Icon name="dumbbell" size={28} />}
           </GradientBox>
           <View style={{ flex: 1, gap: 3 }}>
-            <T v="label" color="#FFC23D">{isToday ? `HOJE · ${WEEKDAYS[wk.weekday!].toUpperCase()}` : wk.weekday != null ? WEEKDAYS[wk.weekday].toUpperCase() : wk.modality.toUpperCase()}</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#FFF3E3' }}>{wk.name.toUpperCase()}</T>
+            <T v="label" color="#FFB38A">{isToday ? `Hoje · ${WEEKDAYS[wk.weekday!]}` : ((w: string) => w.charAt(0).toUpperCase() + w.slice(1))(wk.weekday != null ? WEEKDAYS[wk.weekday] : wk.modality)}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#FFF4F0' }}>{wk.name}</T>
           </View>
         </Row>
         <Row gap={14} wrap>
-          <Row gap={6}><Icon name="dumbbell" size={16} color="#F2D9C2" /><T v="caption" color="#F2D9C2">{items.length} exercícios</T></Row>
-          {wk.estMinutes ? <Row gap={6}><Icon name="clock" size={16} color="#F2D9C2" /><T v="caption" color="#F2D9C2">~{wk.estMinutes} min</T></Row> : null}
-          <Row gap={6}><Icon name="user" size={16} color="#F2D9C2" /><T v="caption" color="#F2D9C2">{wk.byMe || !wk.author ? 'por você' : `por ${wk.author.name}`}</T></Row>
+          <Row gap={6}><Icon name="dumbbell" size={16} color="#EBCFDD" /><T v="caption" color="#EBCFDD">{items.length} exercícios</T></Row>
+          {wk.estMinutes ? <Row gap={6}><Icon name="clock" size={16} color="#EBCFDD" /><T v="caption" color="#EBCFDD">~{wk.estMinutes} min</T></Row> : null}
+          <Row gap={6}><Icon name="user" size={16} color="#EBCFDD" /><T v="caption" color="#EBCFDD">{wk.byMe || !wk.author ? 'por você' : `por ${wk.author.name}`}</T></Row>
         </Row>
       </Hero>
       {wk.notes ? <CoachNote name={wk.byMe || !wk.author ? 'Nota' : firstName(wk.author.name)} text={wk.notes} /> : null}

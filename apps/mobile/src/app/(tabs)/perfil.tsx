@@ -24,7 +24,7 @@ export default function PerfilScreen() {
   if (me.isError) return <Screen><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const { profile: p, counts, coaches, subscription, medals } = me.data!;
   const earned = (ach.data?.all ?? []).filter((a) => a.kind === 'medal' && a.earned).slice(0, 3);
-  const mods = p.modalities.map((m) => MODALITY_LABEL[m] ?? m).slice(0, 2).join(' · ').toUpperCase();
+  const mods = p.modalities.map((m) => MODALITY_LABEL[m] ?? m).slice(0, 2).join(' · ');
   const daysLeft = subscription.trialEndsAt ? Math.max(0, Math.ceil((Date.parse(`${subscription.trialEndsAt.slice(0, 10)}T23:59:59`) - Date.parse(`${todayISO()}T12:00:00`)) / 864e5)) : null;
   const share = () => Share.share({ message: `Me segue no StayOn: @${p.username}` }).catch(() => {});
   const stats: [number, string][] = [[counts.activities, 'treinos'], [counts.followers, 'seguidores'], [counts.following, 'seguindo']];
@@ -36,10 +36,10 @@ export default function PerfilScreen() {
         <Row gap={16}>
           <Avatar initials={p.initials} url={p.avatarUrl} tone={p.avatarTone} size={84} ring={me.data!.week.goal ? me.data!.week.done / me.data!.week.goal : 0} />
           <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-            <T style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 32 }} numberOfLines={2}>{p.displayName.toUpperCase()}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 32, lineHeight: 32 }} numberOfLines={2}>{p.displayName}</T>
             <T style={{ fontSize: 14 }} tone="muted">@{p.username}{p.city ? ` · ${p.city}` : ''}</T>
             <Row gap={6} wrap>
-              {p.showLevel ? <Badge text={p.level.toUpperCase()} gradient={brand.ouro} /> : null}
+              {p.showLevel ? <Badge text={p.level} gradient={brand.ouro} /> : null}
               {mods ? <Badge text={mods} /> : null}
             </Row>
           </View>
@@ -67,10 +67,10 @@ export default function PerfilScreen() {
 
       <Hero radius={24} gap={10}>
         <Row>
-          <T style={{ flex: 1, fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFF3E3' }}>StayOn PRO</T>
+          <T style={{ flex: 1, fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFF4F0' }}>StayOn PRO</T>
           {subscription.status === 'trial' && daysLeft != null ? <Badge text={`TESTE GRÁTIS · ${daysLeft} ${daysLeft === 1 ? 'DIA' : 'DIAS'}`} gradient={brand.ouro} /> : null}
         </Row>
-        <T v="bodyS" color="#F2D9C2">Plano com personal e nutricionista, desafios virtuais e retrospectivas.</T>
+        <T v="bodyS" color="#EBCFDD">Plano com personal e nutricionista, desafios virtuais e retrospectivas.</T>
         <View style={{ alignSelf: 'flex-start' }}>
           <Button title="Ver planos" size="m" onPress={() => toast('Pagamentos ainda não estão ligados nesta versão de demonstração.')} />
         </View>

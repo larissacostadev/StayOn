@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 import { IconButton } from './Button';
-import { Icon, type IconName } from './Icon';
+import { Icon, IconColor, type IconName } from './Icon';
 import { T } from './Text';
 
 /** Scrollable screen with the design's 20 px margins and 20 px gaps. */
@@ -18,15 +18,20 @@ export function Screen({ children, bottom, refreshing, onRefresh, bg, gap = 20, 
   const content = <View style={{ gap, paddingHorizontal: 20, paddingTop: padTop ? insets.top + 12 : 12, paddingBottom: bottom ? 20 : insets.bottom + 110 }}>{children}</View>;
   const body = scroll ? (
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={brand.ouroDeep} /> : undefined}>
+      refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={brand.brasaSolid} /> : undefined}>
       {content}
     </ScrollView>
   ) : content;
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      {dark ? <LinearGradient colors={brand.cacau} style={{ position: 'absolute', inset: 0 }} /> : <View style={{ position: 'absolute', inset: 0, backgroundColor: bg ?? t.bg }} />}
+      {dark ? <LinearGradient colors={brand.cacau} style={{ position: 'absolute', inset: 0 }} /> : (
+        <View style={{ position: 'absolute', inset: 0, backgroundColor: bg ?? t.bg }}>
+          {bg ? null : <LinearGradient colors={t.glow} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 520 }} />}
+        </View>
+      )}
       <View style={{ flex: 1 }}>{body}</View>
-      {bottom ? <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: dark ? 'transparent' : t.surface, borderTopWidth: dark ? 0 : 1, borderTopColor: t.border }}>{bottom}</View> : null}
+      {bottom ? <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: dark ? 'transparent' : t.tabBar, borderTopLeftRadius: 28, borderTopRightRadius: 28,
+        shadowColor: '#7A3C8F', shadowOpacity: dark ? 0 : 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -6 }, elevation: dark ? 0 : 6 }}>{bottom}</View> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -44,20 +49,39 @@ export function TopBar({ title, back = true, right, onBack }: { title: string; b
 
 export function Card({ children, pad = 20, gap = 14, style, bg }: { children: ReactNode; pad?: number; gap?: number; style?: ViewStyle; bg?: string }) {
   const t = useTheme();
-  return <View style={[{ padding: pad, gap, borderRadius: 24, backgroundColor: bg ?? t.surface, borderWidth: 1, borderColor: t.border }, style]}>{children}</View>;
+  return (
+    <View style={[{ padding: pad, gap, borderRadius: 28, backgroundColor: bg ?? t.surface, borderWidth: 1, borderColor: t.mode === 'light' ? 'rgba(255,255,255,0.9)' : t.border,
+      shadowColor: '#7A3C8F', shadowOpacity: t.mode === 'light' ? 0.08 : 0, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: t.mode === 'light' ? 2 : 0 }, style]}>{children}</View>
+  );
 }
 
 /** Dark cacau hero card ("cacau para o momento"). */
-export function Hero({ children, pad = 20, gap = 14, style, radius = 28 }: { children: ReactNode; pad?: number; gap?: number; style?: ViewStyle; radius?: number }) {
+export function Hero({ children, pad = 20, gap = 14, style, radius = 32 }: { children: ReactNode; pad?: number; gap?: number; style?: ViewStyle; radius?: number }) {
   return (
-    <LinearGradient colors={brand.cacau} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={[{ padding: pad, gap, borderRadius: radius }, style]}>
-      {children}
+    <LinearGradient colors={brand.cacau} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} style={[{ padding: pad, gap, borderRadius: radius, overflow: 'hidden' }, style]}>
+      {/* pink bloom in the corner, like light through glass */}
+      <LinearGradient colors={['rgba(240,86,138,0.45)', 'rgba(240,86,138,0)']} start={{ x: 1, y: 0 }} end={{ x: 0.3, y: 0.7 }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} pointerEvents="none" />
+      <IconColor.Provider value="#FFFFFF">{children}</IconColor.Provider>
     </LinearGradient>
   );
 }
 
+/** True for pale colors (luminance > 0.7), where ink reads better than white. */
+export function isPale(hex: string) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex);
+  if (!m) return false;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.7;
+}
+
 export function GradientBox({ colors = brand.ouro, children, style }: { colors?: readonly [string, string]; children?: ReactNode; style?: ViewStyle }) {
-  return <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={style}>{children}</LinearGradient>;
+  // Icons on the saturated gradients are white; on the pale ones (damasco) they stay ink.
+  const light = isPale(colors[0]);
+  return (
+    <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={style}>
+      <IconColor.Provider value={light ? '#2A1720' : '#FFFFFF'}>{children}</IconColor.Provider>
+    </LinearGradient>
+  );
 }
 
 export function Row({ children, gap = 12, style, wrap }: { children: ReactNode; gap?: number; style?: ViewStyle; wrap?: boolean }) {
@@ -100,7 +124,7 @@ export function Divider() {
 
 export function IconTile({ name, size = 40, bg, color, radius = 12, gradient }: { name: IconName; size?: number; bg?: string; color?: string; radius?: number; gradient?: boolean }) {
   const t = useTheme();
-  if (gradient) return <GradientBox style={{ width: size, height: size, borderRadius: radius, alignItems: 'center', justifyContent: 'center' }}><Icon name={name} size={size * 0.52} color="#2E140A" /></GradientBox>;
+  if (gradient) return <GradientBox style={{ width: size, height: size, borderRadius: radius, alignItems: 'center', justifyContent: 'center' }}><Icon name={name} size={size * 0.52} color="#2A1720" /></GradientBox>;
   return <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: bg ?? t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name={name} size={size * 0.52} color={color ?? t.text} /></View>;
 }
 
@@ -158,7 +182,7 @@ export function Delta({ text, good = true }: { text: string; good?: boolean }) {
 
 export function Badge({ text, gradient, bg, color }: { text: string; gradient?: readonly [string, string]; bg?: string; color?: string }) {
   const t = useTheme();
-  const inner = <T style={{ fontFamily: fonts.bold, fontSize: 12, color: color ?? (gradient ? '#2E140A' : t.text) }}>{text}</T>;
+  const inner = <T style={{ fontFamily: fonts.bold, fontSize: 12, color: color ?? (gradient ? '#2A1720' : t.text) }}>{text}</T>;
   if (gradient) return <GradientBox colors={gradient} style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' }}>{inner}</GradientBox>;
   return <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: bg ?? t.surface2, alignSelf: 'flex-start' }}>{inner}</View>;
 }

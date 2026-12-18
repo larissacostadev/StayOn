@@ -1,5 +1,5 @@
-import { Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold } from '@expo-google-fonts/archivo';
-import { SairaCondensed_800ExtraBold, SairaCondensed_900Black } from '@expo-google-fonts/saira-condensed';
+import { Doto_900Black } from '@expo-google-fonts/doto';
+import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -30,8 +30,8 @@ function Root() {
 
 export default function RootLayout() {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } }));
-  const [loaded] = useFonts({ SairaCondensed_900Black, SairaCondensed_800ExtraBold, Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#200D06' }} />;
+  const [loaded] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Doto_900Black });
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#FFF4F0' }} />;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

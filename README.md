@@ -70,6 +70,8 @@ Na primeira abertura o app mostra o onboarding. Para ver o onboarding de novo ou
 
 ## O que funciona
 
+**Visual “Pulso” (v2):** fundo nuvem com brilho pêssego e rosa, cards brancos bem arredondados com sombra suave, cards de destaque em degradê laranja → rosa → ameixa, tipografia Outfit em caixa normal (sem caixa alta), números grandes em pontos (Doto), anéis pontilhados com marcador branco, barra de abas flutuante em pílula e controles segmentados com a pílula ativa em degradê. A estrutura das telas e todas as funções continuam as mesmas.
+
 Todas as telas do design, em **claro e escuro** (Configurações → Aparência: claro, escuro ou automático), com estados de carregando, vazio e erro.
 
 - **Onboarding do cliente (13 telas):** boas-vindas, entrar (valida e-mail e senha da conta de teste), cadastro, perfil de uso, modalidades, foco, nível por modalidade, objetivos e rotina, código do profissional (busca o profissional pelo código), aparelhos, dados do corpo, permissões (pede a localização de verdade) e “pronto”. Tudo é salvo no perfil.
@@ -138,4 +140,4 @@ A chave fica só no servidor (no seu Mac). **Nunca** coloque a chave no app nem 
 
 **API** (`apps/api/src`): `db/schema.sql` (tabelas), `db/seed.ts` (dados de demonstração), `routes/` (me, users, posts, training, nutrition, progress, messages, ai, pro), `services/` (estatísticas, serialização, IA), `api.test.ts` (8 testes de ponta a ponta).
 
-**App** (`apps/mobile/src`): `app/` (rotas do Expo Router: abas, onboarding, pro, conta e telas de fluxo), `components/` (design system em React Native: textos, botões, controles, cards, anel de progresso, gráficos, mapa do percurso, medalhas, folhas inferiores), `theme/` (tokens Âmbar Solar claro e escuro), `api/` (cliente, tipos e hooks), `lib/` (formatação pt-BR, GPS, mídia, sessão de treino).
+**App** (`apps/mobile/src`): `app/` (rotas do Expo Router: abas, onboarding, pro, conta e telas de fluxo), `components/` (design system em React Native: textos, botões, controles, cards, anel de progresso, gráficos, mapa do percurso, medalhas, folhas inferiores), `theme/` (tokens do visual Pulso, claro e escuro), `api/` (cliente, tipos e hooks), `lib/` (formatação pt-BR, GPS, mídia, sessão de treino).

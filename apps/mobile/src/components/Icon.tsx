@@ -1,9 +1,15 @@
+import { createContext, useContext } from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { ICONS, type IconName } from './icons.data';
 
 export type { IconName };
 
-export function Icon({ name, size = 24, color = '#2E140A', strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+/** Default icon color for what sits inside it: white on the colored gradients, ink elsewhere. */
+export const IconColor = createContext('#2A1720');
+
+export function Icon({ name, size = 24, color, strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
+  const fallback = useContext(IconColor);
+  color = color ?? fallback;
   const els = ICONS[name] as readonly (readonly (string | number)[])[];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">

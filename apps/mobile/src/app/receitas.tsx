@@ -36,7 +36,7 @@ export default function Receitas() {
   const open = (id: number) => router.push({ pathname: '/receita/[id]', params: { id: String(id) } });
   return (
     <Screen>
-      <TopBar title={favs ? 'FAVORITAS' : 'RECEITAS'} right={<IconButton name="heart" label={favs ? 'Mostrar todas as receitas' : 'Mostrar favoritas'} bg={favs ? '#FFC23D' : undefined} onPress={() => setFavs((f) => !f)} />} />
+      <TopBar title={favs ? 'FAVORITAS' : 'RECEITAS'} right={<IconButton name="heart" label={favs ? 'Mostrar todas as receitas' : 'Mostrar favoritas'} bg={favs ? '#FFB38A' : undefined} onPress={() => setFavs((f) => !f)} />} />
       <Field placeholder="Buscar receita ou ingrediente" value={q} onChangeText={setQ} accessibilityLabel="Buscar receita" returnKeyType="search"
         right={<Icon name="search" size={20} color={t.muted} />} />
       <View style={{ gap: 8 }}>
@@ -50,9 +50,9 @@ export default function Receitas() {
       {s && !favs && !q && cat === 'Todas' && !quick.length ? (
         <Pressable accessibilityRole="button" onPress={() => open(s.recipe.id)}>
           <Hero pad={16} gap={6}>
-            <T v="label" color="#FFC23D">SUGESTÃO {s.coach.name ? `DO ${firstName(s.coach.name).toUpperCase()}` : ''}{s.coach.proTitle ? ` · ${s.coach.proTitle.toUpperCase()}` : ''}</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#FFF3E3' }}>{`${s.recipe.name} no ${s.meal.toLowerCase().replace(' da manhã', '')}`.toUpperCase()}</T>
-            <T v="bodyS" color="#F2D9C2">{s.recipe.kcal} kcal e {s.recipe.proteinG} g de proteína.{s.swapFor ? ` Troca equivalente ao ${lower(s.swapFor)} do seu plano.` : ''}</T>
+            <T v="label" color="#FFB38A">{`Sugestão${s.coach.name ? ` do ${firstName(s.coach.name)}` : ''}${s.coach.proTitle ? ` · ${s.coach.proTitle}` : ''}`}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26, color: '#FFF4F0' }}>{`${s.recipe.name} no ${s.meal.toLowerCase().replace(' da manhã', '')}`}</T>
+            <T v="bodyS" color="#EBCFDD">{s.recipe.kcal} kcal e {s.recipe.proteinG} g de proteína.{s.swapFor ? ` Troca equivalente ao ${lower(s.swapFor)} do seu plano.` : ''}</T>
           </Hero>
         </Pressable>
       ) : null}

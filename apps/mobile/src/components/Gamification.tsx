@@ -22,7 +22,7 @@ export function Medal({ size = 76, icon, locked, label }: { size?: number; icon:
   return (
     <Ring size={size} frac={1} stroke={11} label={label}>
       <LinearGradient colors={brand.cacau} style={{ width: inner, height: inner, borderRadius: inner / 2, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={size * 0.32} color="#FFC23D" strokeWidth={2.2} />
+        <Icon name={icon} size={size * 0.32} color="#FFB38A" strokeWidth={2.2} />
       </LinearGradient>
     </Ring>
   );
@@ -33,8 +33,8 @@ export function LevelBadge({ level, size = 44, dark }: { level: string; size?: n
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Ring size={size} frac={levelFrac(level)} stroke={13} track={dark ? brand.cacauLine : undefined} />
       <View>
-        <T style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: dark ? '#FFC23D' : undefined }} tone="muted">NÍVEL</T>
-        <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 22, color: dark ? '#FFF3E3' : undefined }}>{level.toUpperCase()}</T>
+        <T style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.6, color: dark ? '#FFB38A' : undefined }} tone="muted">NÍVEL</T>
+        <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 22, color: dark ? '#FFF4F0' : undefined }}>{level}</T>
       </View>
     </View>
   );

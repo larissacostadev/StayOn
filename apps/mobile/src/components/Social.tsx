@@ -41,8 +41,8 @@ export function PostActions({ post, compact }: { post: Post; compact?: boolean }
   const like = useToggleLike();
   const kud = (
     <View style={{ height: 40, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Icon name="flame" size={18} color="#2E140A" />
-      <T style={{ fontFamily: fonts.bold, fontSize: 14, color: post.liked ? '#2E140A' : t.text }}>Tá on · {post.likes}</T>
+      <Icon name="flame" size={18} color="#2A1720" />
+      <T style={{ fontFamily: fonts.bold, fontSize: 14, color: post.liked ? '#2A1720' : t.text }}>Tá on · {post.likes}</T>
     </View>
   );
   return (
@@ -69,7 +69,7 @@ function MediaTile({ m, style }: { m: Post['media'][number]; style: { width?: '1
   if (m.type === 'video') {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Assistir vídeo do treino" onPress={() => Linking.openURL(uri)}
-        style={[style, { backgroundColor: '#3A1D10', alignItems: 'center', justifyContent: 'center' }]}>
+        style={[style, { backgroundColor: '#311A29', alignItems: 'center', justifyContent: 'center' }]}>
         <GradientBox style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={24} /></GradientBox>
       </Pressable>
     );
@@ -113,7 +113,7 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
         <Row gap={16}>
           <Medal icon={post.achievement.icon as IconName} label={post.achievement.title} />
           <View style={{ flex: 1, gap: 4 }}>
-            <T v="h2">{post.achievement.title.toUpperCase()}</T>
+            <T v="h2">{post.achievement.title}</T>
             <T v="bodyS" tone="text2">{post.body}</T>
           </View>
         </Row>
@@ -121,7 +121,7 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
         <>
           {post.title ? (
             <View style={{ gap: 2 }}>
-              <T v="h2" style={{ fontSize: 22 }}>{post.title.toUpperCase()}</T>
+              <T v="h2" style={{ fontSize: 22 }}>{post.title}</T>
               {hideAuthor && meta ? <T v="caption" tone="muted" numberOfLines={1}>{[meta, a ? ACTIVITY[a.type]?.label.toLowerCase() : null].filter(Boolean).join(' · ')}</T> : null}
             </View>
           ) : null}
@@ -138,8 +138,8 @@ export function PostCard({ post, hideAuthor }: { post: Post; hideAuthor?: boolea
           {showMap ? <View style={{ marginHorizontal: -20 }}><RouteMap height={170} radius={0} points={a?.route?.map(([lat, lng]) => ({ lat, lng }))} label={`Mapa de ${post.title}`} /></View> : null}
           {a?.isPr && a.prLabel ? (
             <GradientBox style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name="trophy" size={16} color="#2E140A" />
-              <T style={{ fontFamily: fonts.bold, fontSize: 13, color: '#2E140A' }}>Novo recorde: {a.prLabel}</T>
+              <Icon name="trophy" size={16} color="#2A1720" />
+              <T style={{ fontFamily: fonts.bold, fontSize: 13, color: '#2A1720' }}>Novo recorde: {a.prLabel}</T>
             </GradientBox>
           ) : null}
         </>

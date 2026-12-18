@@ -51,8 +51,8 @@ export default function Registro() {
         {doc ? <Row gap={4} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: t.okBg }}><Icon name="check" size={13} color={t.okText} strokeWidth={3} /><T style={{ fontSize: 12, fontFamily: fonts.bold, color: t.okText }}>Anexada</T></Row> : null}
       </Pressable>
       <LinearGradient colors={brand.cacau} style={{ gap: 10, padding: 18, borderRadius: 20 }}>
-        <Row gap={10}><Icon name="shield" size={24} color="#FFC23D" /><T style={{ flex: 1, fontSize: 16, fontFamily: fonts.bold, color: '#FFF3E3' }}>Selo de profissional verificado</T></Row>
-        <T v="bodyS" color="#F2D9C2">A conferência do registro ainda não está ligada nesta demonstração. Na versão final, conferimos em até 2 dias úteis e o selo aparece para os clientes.</T>
+        <Row gap={10}><Icon name="shield" size={24} color="#FFB38A" /><T style={{ flex: 1, fontSize: 16, fontFamily: fonts.bold, color: '#FFF4F0' }}>Selo de profissional verificado</T></Row>
+        <T v="bodyS" color="#EBCFDD">A conferência do registro ainda não está ligada nesta demonstração. Na versão final, conferimos em até 2 dias úteis e o selo aparece para os clientes.</T>
       </LinearGradient>
     </OB>
   );

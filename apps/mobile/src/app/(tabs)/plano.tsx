@@ -58,7 +58,7 @@ function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
 }
 
 const CARD_TONES: { colors: readonly [string, string]; fg: string }[] = [
-  { colors: brand.ouro, fg: '#2E140A' }, { colors: brand.brasa, fg: '#FFFFFF' }, { colors: brand.cacau, fg: '#FFC23D' }, { colors: brand.damasco, fg: '#2E140A' },
+  { colors: brand.ouro, fg: '#2A1720' }, { colors: brand.brasa, fg: '#FFFFFF' }, { colors: brand.cacau, fg: '#FFB38A' }, { colors: brand.damasco, fg: '#2A1720' },
 ];
 const DAY_LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
@@ -89,7 +89,7 @@ function WorkoutGrid({ workouts }: { workouts: Workout[] }) {
                 <T style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 20, color: tone.fg }}>{w.letter ?? '·'}</T>
               </GradientBox>
               <View style={{ padding: 12, paddingBottom: 14, gap: 8 }}>
-                <T style={{ fontFamily: fonts.display, fontSize: 21, lineHeight: 22 }} numberOfLines={2}>{w.name.toUpperCase()}</T>
+                <T style={{ fontFamily: fonts.display, fontSize: 21, lineHeight: 22 }} numberOfLines={2}>{w.name}</T>
                 {w.setCount ? <Row gap={6}><Icon name="target" size={15} color={t.text2} /><T v="caption" tone="text2">{w.setCount} séries</T></Row> : null}
                 <Row gap={6}><Icon name="dumbbell" size={15} color={t.text2} /><T v="caption" tone="text2">{w.exerciseCount} exercícios</T></Row>
                 <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={w.weekday != null ? `Dia do treino: ${WEEKDAYS[w.weekday]}` : 'Sem dia fixo'}>
@@ -119,11 +119,11 @@ function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
       <Row gap={12} style={{ marginBottom: 6 }}>
         {w.letter ? (
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: brand.cacau[1], alignItems: 'center', justifyContent: 'center' }}>
-            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFC23D' }}>{w.letter}</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 26, color: '#FFB38A' }}>{w.letter}</T>
           </View>
         ) : null}
         <View style={{ flex: 1, gap: 2 }}>
-          <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{w.name.toUpperCase()}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{w.name}</T>
           <T v="caption" tone="muted">{[`${w.exerciseCount} exercícios`, w.setCount ? `${w.setCount} séries` : null, w.estMinutes ? `~${w.estMinutes} min` : null, w.author && !w.byMe ? `por ${w.author.name}` : null].filter(Boolean).join(' · ')}</T>
         </View>
       </Row>
@@ -188,8 +188,8 @@ function Macro({ name, v, tot, color }: { name: string; v: number; tot: number; 
   return (
     <View style={{ gap: 6 }}>
       <Row>
-        <T style={{ flex: 1, fontSize: 13, fontFamily: fonts.semibold, color: '#F2D9C2' }}>{name}</T>
-        <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#FFF3E3' }}>{v} / {tot} g</T>
+        <T style={{ flex: 1, fontSize: 13, fontFamily: fonts.semibold, color: '#EBCFDD' }}>{name}</T>
+        <T style={{ fontSize: 13, fontFamily: fonts.bold, color: '#FFF4F0' }}>{v} / {tot} g</T>
       </Row>
       <View style={{ height: 8, borderRadius: 999, backgroundColor: brand.cacauLine, overflow: 'hidden' }}>
         <View style={{ width: `${Math.min(100, tot ? (v / tot) * 100 : 0)}%`, height: '100%', borderRadius: 999, backgroundColor: color }} />
@@ -226,13 +226,13 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
       <Hero gap={16}>
         <Row gap={18}>
           <Ring size={112} frac={tgt.kcal ? eaten.kcal / tgt.kcal : 0} track={brand.cacauLine} stroke={12} label={`${eaten.kcal} de ${tgt.kcal} kcal`}>
-            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#FFF3E3' }}>{num(eaten.kcal)}</T>
-            <T style={{ fontSize: 11, color: '#F2D9C2' }}>de {num(tgt.kcal)} kcal</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: '#FFF4F0' }}>{num(eaten.kcal)}</T>
+            <T style={{ fontSize: 11, color: '#EBCFDD' }}>de {num(tgt.kcal)} kcal</T>
           </Ring>
           <View style={{ flex: 1, gap: 12 }}>
-            <Macro name="Proteína" v={eaten.p} tot={tgt.proteinG} color="#FFC23D" />
+            <Macro name="Proteína" v={eaten.p} tot={tgt.proteinG} color="#FFB38A" />
             <Macro name="Carboidrato" v={eaten.c} tot={tgt.carbsG} color="#FF8A3D" />
-            <Macro name="Gordura" v={eaten.f} tot={tgt.fatG} color="#FF5E52" />
+            <Macro name="Gordura" v={eaten.f} tot={tgt.fatG} color="#F0568A" />
           </View>
         </Row>
       </Hero>
@@ -291,7 +291,7 @@ function RecipesStrip({ kcalLeft, proteinLeft }: { kcalLeft: number; proteinLeft
               <FoodTile category={r.category} height={110} />
               {r.inPlan ? <View style={{ position: 'absolute', top: 8, left: 8 }}><PlanTag /></View> : null}
               <View style={{ position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(46,20,10,0.75)' }}>
-                <Icon name="clock" size={11} color="#FFF3E3" /><T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFF3E3' }}>{r.minutes} min</T>
+                <Icon name="clock" size={11} color="#FFF4F0" /><T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFF4F0' }}>{r.minutes} min</T>
               </View>
             </View>
             <View style={{ paddingHorizontal: 4, gap: 2 }}>
@@ -319,7 +319,7 @@ function WaterCard({ d }: { d: NutritionDay }) {
         {Array.from({ length: cups }, (_, i) => (
           <Pressable key={i} accessibilityRole="button" accessibilityLabel={i === filled - 1 ? 'Desfazer último copo' : `Copo ${i + 1}`} disabled={i !== filled - 1} onPress={() => water.undo.mutate()}
             style={{ flex: 1, height: 34, borderRadius: 10, backgroundColor: i < filled ? brand.ouroSolid : t.track, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="drop" size={16} color={i < filled ? '#2E140A' : t.faint} />
+            <Icon name="drop" size={16} color={i < filled ? '#2A1720' : t.faint} />
           </Pressable>
         ))}
       </View>

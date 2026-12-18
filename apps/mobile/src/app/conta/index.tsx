@@ -44,7 +44,7 @@ export default function MinhaConta() {
         style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
         <Avatar initials={p.initials} url={p.avatarUrl} tone={p.avatarTone} size={60} ring={week.goal ? week.done / week.goal : 0} />
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 23 }} numberOfLines={1}>{p.displayName.toUpperCase()}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 23 }} numberOfLines={1}>{p.displayName}</T>
           <T style={{ fontSize: 13 }} tone="muted" numberOfLines={1}>{p.email} · @{p.username}</T>
           <T style={{ fontSize: 13, fontFamily: fonts.bold }} tone="brasa">Editar perfil</T>
         </View>

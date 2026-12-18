@@ -29,21 +29,21 @@ export default function Assinatura() {
       <View style={{ gap: 10 }}>
         {PLANS.map(([k, name, lim, price, feats, tag]) => {
           const on = plan === k;
-          const sub = on ? '#F2D9C2' : t.muted;
+          const sub = on ? '#EBCFDD' : t.muted;
           const inner = (
             <>
               <Row gap={8}>
-                <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 25, color: on ? '#FFF3E3' : t.text }}>{name}</T>
+                <T style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 25, color: on ? '#FFF4F0' : t.text }}>{name}</T>
                 {tag ? <Badge text={tag} gradient={brand.ouro} /> : null}
                 <View style={{ flex: 1 }} />
                 <Radio on={on} />
               </Row>
               <Row gap={6} style={{ alignItems: 'baseline' }}>
-                <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 31, color: on ? '#FFF3E3' : t.text }}>{price}</T>
+                <T style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 31, color: on ? '#FFF4F0' : t.text }}>{price}</T>
                 <T style={{ fontSize: 13, color: sub }}>/ mês · {lim}</T>
               </Row>
               <View style={{ gap: 4 }}>
-                {feats.map((f) => <Row key={f} gap={6}><Icon name="check" size={14} color="#FFA21A" strokeWidth={3} /><T style={{ fontSize: 13, color: sub }}>{f}</T></Row>)}
+                {feats.map((f) => <Row key={f} gap={6}><Icon name="check" size={14} color="#F0568A" strokeWidth={3} /><T style={{ fontSize: 13, color: sub }}>{f}</T></Row>)}
               </View>
             </>
           );

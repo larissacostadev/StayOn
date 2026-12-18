@@ -30,13 +30,13 @@ export default function RefeicaoOpcao() {
         <T v="caption" tone="muted" center>Não precisa abrir a receita para concluir.</T>
       </View>
     }>
-      <TopBar title={meal.name.toUpperCase()} />
+      <TopBar title={meal.name} />
       <Stepper step={1} />
       <Card pad={10} gap={12}>
         <FoodTile category={o.recipeId ? null : 'Café da manhã'} height={150} radius={18} />
         <View style={{ paddingHorizontal: 6, gap: 4 }}>
           <T v="label" tone="muted">SUA ESCOLHA · DO SEU PLANO</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{o.title.toUpperCase()}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{o.title}</T>
           <T v="bodyS" tone="text2">{o.items}{o.minutes ? ` · ${o.minutes} min` : ''}</T>
         </View>
         <View style={{ paddingHorizontal: 6, paddingBottom: 6 }}><MacroTiles m={o} /></View>

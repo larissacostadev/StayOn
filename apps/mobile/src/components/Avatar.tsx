@@ -8,10 +8,10 @@ import { Ring } from './Ring';
 import { T } from './Text';
 
 const TONES: Record<string, { colors: readonly [string, string]; text: string }> = {
-  damasco: { colors: brand.damasco, text: '#2E140A' },
-  ouro: { colors: brand.ouro, text: '#2E140A' },
+  damasco: { colors: brand.damasco, text: '#2A1720' },
+  ouro: { colors: brand.ouro, text: '#2A1720' },
   brasa: { colors: brand.brasa, text: '#FFFFFF' },
-  cacau: { colors: brand.cacau, text: '#FFC23D' },
+  cacau: { colors: brand.cacau, text: '#FFB38A' },
 };
 
 export function Avatar({ initials, url, tone = 'damasco', size = 40, ring, label }: { initials: string; url?: string | null; tone?: string; size?: number; ring?: number; label?: string }) {
@@ -25,7 +25,7 @@ export function Avatar({ initials, url, tone = 'damasco', size = 40, ring, label
       ) : (
         <LinearGradient colors={t.mode === 'dark' && tone === 'damasco' ? t.damasco : c.colors} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }}
           style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <T style={{ fontFamily: fonts.displayBold, fontSize: size * 0.42, lineHeight: size * 0.5, color: t.mode === 'dark' && tone === 'damasco' ? '#FFF3E3' : c.text }}>{initials}</T>
+          <T style={{ fontFamily: fonts.displayBold, fontSize: size * 0.42, lineHeight: size * 0.5, color: t.mode === 'dark' && tone === 'damasco' ? '#FFF4F0' : c.text }}>{initials}</T>
         </LinearGradient>
       )}
     </View>

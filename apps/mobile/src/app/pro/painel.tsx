@@ -61,7 +61,7 @@ export default function Painel() {
         <Row gap={8}>
           <View style={{ flex: 1, gap: 2 }}>
             <T style={{ fontSize: 14 }} tone="muted">{longDate()}</T>
-            <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 35 }}>OI, {first.toUpperCase()}.</T>
+            <T style={{ fontFamily: fonts.display, fontSize: 34, lineHeight: 35 }}>Oi, {first}.</T>
           </View>
           <Row gap={6} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.surface2 }}><Icon name="shield" size={14} color={t.text} /><T style={{ fontSize: 12, fontFamily: fonts.bold }}>PRO</T></Row>
           <IconButton name="bell" label="Notificações" onPress={() => toast('Nenhuma notificação nova.')} />
@@ -69,22 +69,22 @@ export default function Painel() {
         {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : d ? (
           <>
             <Hero gap={16}>
-              <T v="label" color="#FFC23D">SUA TURMA HOJE</T>
+              <T v="label" color="#FFB38A">SUA TURMA HOJE</T>
               <Row gap={18}>
                 <Ring size={96} frac={d.plannedToday ? d.trainedToday / d.plannedToday : 0} track={brand.cacauLine} stroke={13} label={`${d.trainedToday} de ${d.plannedToday} treinos previstos feitos hoje`}>
-                  <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 27, color: '#FFF3E3' }}>{d.trainedToday}/{d.plannedToday}</T>
-                  <T style={{ fontSize: 10, color: '#F2D9C2' }}>treinaram</T>
+                  <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 27, color: '#FFF4F0' }}>{d.trainedToday}/{d.plannedToday}</T>
+                  <T style={{ fontSize: 10, color: '#EBCFDD' }}>treinaram</T>
                 </Ring>
                 <View style={{ flex: 1, gap: 6 }}>
                   {([['Clientes ativos', d.active], ['Treinos na semana', d.weekWorkouts], ['Recordes na semana', d.weekPrs]] as const).map(([l, v]) => (
-                    <Row key={l} gap={8}><T style={{ flex: 1, fontSize: 14, color: '#F2D9C2' }}>{l}</T><T style={{ fontFamily: fonts.displayBold, fontSize: 22, color: '#FFF3E3' }}>{v}</T></Row>
+                    <Row key={l} gap={8}><T style={{ flex: 1, fontSize: 14, color: '#EBCFDD' }}>{l}</T><T style={{ fontFamily: fonts.displayBold, fontSize: 22, color: '#FFF4F0' }}>{v}</T></Row>
                   ))}
                 </View>
               </Row>
             </Hero>
             <Row gap={10}>
               <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => toast('A montagem de planos para clientes chega na próxima etapa do projeto.')}>
-                <GradientBox style={{ height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}><Icon name="plus" size={22} /><T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#2E140A' }}>Novo plano de treino</T></GradientBox>
+                <GradientBox style={{ height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}><Icon name="plus" size={22} /><T style={{ fontSize: 14, fontFamily: fonts.bold, color: '#2A1720' }}>Novo plano de treino</T></GradientBox>
               </Pressable>
               <Pressable accessibilityRole="button" onPress={() => router.push('/pro/convite')} style={{ flex: 1, height: 84, borderRadius: 20, justifyContent: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
                 <Icon name="users" size={22} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.bold }}>Convidar cliente</T>

@@ -94,7 +94,7 @@ export function Choice({ label, on, onPress, style }: { label: string; on: boole
 /** Gold pill toggle with check (goals, specialties). */
 export function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const t = useTheme();
-  const inner = (<>{on ? <Icon name="check" size={16} strokeWidth={3} /> : null}<T style={{ fontSize: 15, fontFamily: fonts.semibold, color: on ? '#2E140A' : t.text }}>{label}</T></>);
+  const inner = (<>{on ? <Icon name="check" size={16} strokeWidth={3} /> : null}<T style={{ fontSize: 15, fontFamily: fonts.semibold, color: on ? '#2A1720' : t.text }}>{label}</T></>);
   const st = { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 };
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress}>

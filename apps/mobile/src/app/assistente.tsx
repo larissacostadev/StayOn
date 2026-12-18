@@ -66,7 +66,7 @@ function Msg({ m }: { m: AiMessage }) {
   const t = useTheme();
   if (m.role === 'user') return (
     <GradientBox style={{ alignSelf: 'flex-end', maxWidth: 290, paddingHorizontal: 14, paddingVertical: 12, borderTopLeftRadius: 20, borderTopRightRadius: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 6 }}>
-      <T style={{ fontSize: 15, lineHeight: 22, color: '#2E140A' }}>{m.content}</T>
+      <T style={{ fontSize: 15, lineHeight: 22, color: '#2A1720' }}>{m.content}</T>
     </GradientBox>
   );
   return (

@@ -12,7 +12,7 @@ import { dayOfMonth } from '@/lib/format';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const TONE: Record<string, string> = { damasco: '#FFE2A8', brasa: '#E2364C', ouro: '#FFC23D' };
+const TONE: Record<string, string> = { damasco: '#FFDCC8', brasa: '#E0457E', ouro: '#FFB38A' };
 const ACT_TYPE: Record<string, string> = { gym: 'gym', run: 'run', swim: 'swim', hyrox: 'hyrox', bike: 'bike', walk: 'walk', functional: 'functional', yoga: 'yoga' };
 
 function SessionPill({ s }: { s: PlanSession }) {
@@ -21,8 +21,8 @@ function SessionPill({ s }: { s: PlanSession }) {
   const go = () => (s.workoutId ? router.push(`/treino/${s.workoutId}`) : router.push({ pathname: '/treino-ao-vivo', params: { type: ACT_TYPE[s.modality] ?? 'other', title: s.title } }));
   const content = (
     <>
-      <Icon name={icon} size={16} color={s.status === 'done' ? t.muted : '#2E140A'} />
-      <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: s.status === 'done' ? t.muted : s.status === 'today' ? '#2E140A' : t.text }}>{s.title}</T>
+      <Icon name={icon} size={16} color={s.status === 'done' ? t.muted : '#2A1720'} />
+      <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: s.status === 'done' ? t.muted : s.status === 'today' ? '#2A1720' : t.text }}>{s.title}</T>
       {s.status === 'done' ? <Icon name="check" size={14} color={t.muted} strokeWidth={3} /> : null}
     </>
   );

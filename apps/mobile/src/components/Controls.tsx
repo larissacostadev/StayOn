@@ -11,7 +11,8 @@ export function Chip({ label, on, icon, onPress, style }: { label: string; on?: 
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress}
       style={({ pressed }) => [{ height: 36, paddingHorizontal: 14, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.8 : 1,
-        backgroundColor: on ? t.chipOn : t.surface, borderWidth: on ? 0 : 1, borderColor: t.border }, style]}>
+        backgroundColor: on ? t.chipOn : t.mode === 'light' ? 'rgba(255,255,255,0.8)' : t.surface, borderWidth: on ? 0 : 1, borderColor: t.mode === 'light' ? '#FFFFFF' : t.border,
+        shadowColor: '#7A3C8F', shadowOpacity: !on && t.mode === 'light' ? 0.06 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } }, style]}>
       {icon && <Icon name={icon} size={18} color={on ? t.chipOnText : t.text} />}
       <T style={{ fontFamily: fonts.semibold, fontSize: 14, color: on ? t.chipOnText : t.text }}>{label}</T>
     </Pressable>
@@ -23,8 +24,8 @@ export function PillToggle({ label, on, onPress }: { label: string; on: boolean;
   const t = useTheme();
   const inner = (
     <View style={{ minHeight: 44, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      {on && <Icon name="check" size={16} color="#2E140A" strokeWidth={3} />}
-      <T style={{ fontFamily: fonts.semibold, fontSize: 15, color: on ? '#2E140A' : t.text }}>{label}</T>
+      {on && <Icon name="check" size={16} color="#FFFFFF" strokeWidth={3} />}
+      <T style={{ fontFamily: fonts.medium, fontSize: 15, color: on ? '#FFFFFF' : t.text }}>{label}</T>
     </View>
   );
   return (
@@ -37,14 +38,17 @@ export function PillToggle({ label, on, onPress }: { label: string; on: boolean;
 export function Segmented<T extends string>({ items, value, onChange }: { items: { key: T; label: string }[]; value: T; onChange: (k: T) => void }) {
   const t = useTheme();
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, backgroundColor: t.segmentedTrack }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, backgroundColor: t.mode === 'light' ? 'rgba(255,255,255,0.6)' : t.segmentedTrack,
+      borderWidth: 1, borderColor: t.mode === 'light' ? '#FFFFFF' : t.border }}>
       {items.map((it) => {
         const on = it.key === value;
         return (
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)}
-            style={{ flex: 1, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.segmentedOn : 'transparent',
-              shadowColor: '#2E140A', shadowOpacity: on && t.mode === 'light' ? 0.08 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: on ? 2 : 0 }}>
-            <T style={{ fontFamily: fonts.semibold, fontSize: 14, color: on ? t.text : t.text2 }}>{it.label}</T>
+            style={{ flex: 1, height: 40, borderRadius: 999, overflow: 'hidden', shadowColor: '#F0568A', shadowOpacity: on ? 0.3 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: on ? 2 : 0 }}>
+            {on ? <LinearGradient colors={brand.ouro} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', inset: 0 }} /> : null}
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <T style={{ fontFamily: fonts.medium, fontSize: 14, color: on ? '#FFFFFF' : t.text2 }}>{it.label}</T>
+            </View>
           </Pressable>
         );
       })}
@@ -56,8 +60,8 @@ export function Switch({ value, onChange, label }: { value: boolean; onChange: (
   const t = useTheme();
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => onChange(!value)} hitSlop={8}
-      style={{ width: 50, height: 30, borderRadius: 999, backgroundColor: value ? t.switchOnTrack : t.switchOff, justifyContent: 'center' }}>
-      <View style={{ position: 'absolute', top: 3, left: value ? 23 : 3, width: 24, height: 24, borderRadius: 12, backgroundColor: value ? '#FFC23D' : '#FFFFFF' }} />
+      style={{ width: 50, height: 30, borderRadius: 999, backgroundColor: value ? brand.brasaSolid : t.switchOff, justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', top: 3, left: value ? 23 : 3, width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }} />
     </Pressable>
   );
 }
@@ -108,7 +112,7 @@ export function CheckCircle({ on, size = 28 }: { on: boolean; size?: number }) {
   if (!on) return <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: t.borderStrong }} />;
   return (
     <LinearGradient colors={brand.ouro} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name="check" size={size * 0.57} color="#2E140A" strokeWidth={3} />
+      <Icon name="check" size={size * 0.57} color="#2A1720" strokeWidth={3} />
     </LinearGradient>
   );
 }

@@ -25,8 +25,8 @@ function Big({ icon, title, sub, on, onPress }: { icon: IconName; title: string;
         {on ? <GradientBox style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} /></GradientBox>
           : <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: t.borderStrong }} />}
       </View>
-      <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: on ? '#FFF3E3' : t.text }}>{title}</T>
-      <T style={{ fontSize: 15, lineHeight: 22, color: on ? '#F2D9C2' : t.muted }}>{sub}</T>
+      <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 28, color: on ? '#FFF4F0' : t.text }}>{title}</T>
+      <T style={{ fontSize: 15, lineHeight: 22, color: on ? '#EBCFDD' : t.muted }}>{sub}</T>
     </>
   );
   const st = { gap: 14, padding: 20, borderRadius: 24 };
@@ -56,7 +56,7 @@ export default function Quem() {
   };
   return (
     <OB step={1} footer={<Button title="Continuar" full loading={busy} onPress={next} />}>
-      <Title sub="Dá para mudar depois nos ajustes.">{`OI${d.displayName ? `, ${d.displayName.trim().toUpperCase()}` : ''}.\nCOMO VOCÊ VAI USAR O StayOn?`}</Title>
+      <Title sub="Dá para mudar depois nos ajustes.">{`OI${d.displayName ? `, ${d.displayName.trim()}` : ''}.\nCOMO VOCÊ VAI USAR O StayOn?`}</Title>
       <Big icon="flame" title="QUERO TREINAR" sub="Registrar treinos, seguir um plano, acompanhar meu progresso e treinar com a minha turma." on={role === 'user'} onPress={() => setRole('user')} />
       <Big icon="users" title="SOU PROFISSIONAL" sub="Personal, treinador ou nutricionista. Quero montar planos e acompanhar as pessoas que atendo." on={role === 'pro'} onPress={() => setRole('pro')} />
       {role === 'pro' ? <T v="caption" tone="muted">Na demonstração, o lado profissional abre com a conta de teste da Ana Prado.</T> : null}

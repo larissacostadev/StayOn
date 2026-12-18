@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@expo-google-fonts/archivo": "^0.4.2",
-    "@expo-google-fonts/saira-condensed": "^0.4.1",
+    "@expo-google-fonts/doto": "^0.4.1",
+    "@expo-google-fonts/outfit": "^0.4.3",
     "@tanstack/react-query": "^5.108.8",
     "expo": "~58.1.4",
     "expo-clipboard": "~58.0.4",

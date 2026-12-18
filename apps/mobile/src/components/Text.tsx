@@ -6,15 +6,15 @@ import { fonts } from '@/theme/tokens';
 type Variant = 'displayXl' | 'display' | 'h1' | 'h2' | 'number' | 'body' | 'bodyS' | 'caption' | 'label' | 'button' | 'strong';
 
 const V: Record<Variant, TextStyle> = {
-  displayXl: { fontFamily: fonts.display, fontSize: 92, lineHeight: 84 },
-  display: { fontFamily: fonts.display, fontSize: 40, lineHeight: 38, textTransform: 'uppercase' },
-  h1: { fontFamily: fonts.display, fontSize: 34, lineHeight: 36, textTransform: 'uppercase' },
-  h2: { fontFamily: fonts.display, fontSize: 24, lineHeight: 26 },
-  number: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30 },
+  displayXl: { fontFamily: fonts.display, fontSize: 64, lineHeight: 68, letterSpacing: -1.5 },
+  display: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, letterSpacing: -0.8 },
+  h1: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, letterSpacing: -0.6 },
+  h2: { fontFamily: fonts.medium, fontSize: 20, lineHeight: 24, letterSpacing: -0.3 },
+  number: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30, letterSpacing: -0.6 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
   bodyS: { fontFamily: fonts.body, fontSize: 14, lineHeight: 21 },
   caption: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase' },
+  label: { fontFamily: fonts.medium, fontSize: 13, letterSpacing: 0 },
   button: { fontFamily: fonts.semibold, fontSize: 16 },
   strong: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
 };
@@ -28,7 +28,7 @@ export type TProps = TextProps & { v?: Variant; color?: string; tone?: 'text' | 
  * and clips the top of the letters. For display text we keep the designed line height for layout, move the
  * glyphs down to where CSS would draw them and give accents room with padding offset by negative margins.
  */
-const METRICS: [string, number, number][] = [['SairaCondensed', 1.135, 0.439], ['Archivo', 0.878, 0.21]];
+const METRICS: [string, number, number][] = [['Doto', 1.1, 0.3]];
 const ACCENT_ROOM = 0.18;
 function fixDisplay(st: TextStyle): TextStyle | null {
   if (Platform.OS !== 'ios') return null;
@@ -52,15 +52,54 @@ function fixDisplay(st: TextStyle): TextStyle | null {
 
 const InText = createContext(false);
 
+/** "54", "5.957", "1h04", "12:48", "+313", "2/5", "−1,2" → drawn with the dot-matrix digits. */
+const NUMERIC = /^[+\-−–~≈]?\s?[\d.,:/%×]*\d[\d.,:/%×]*\s?(h\d{0,2}|min|s)?$/;
+const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO']);
+/**
+ * Headings were written in capitals for the old condensed face. The new face reads in sentence case:
+ * "TREINO C CONCLUÍDO." → "Treino C concluído.", "SEU StayOn ESTÁ ON." keeps the brand and "ON".
+ */
+function sentence(s: string) {
+  if (!/[A-ZÀ-Ý]{2}/.test(s)) return s;
+  let first = true;
+  return s.split(/(\s+)/).map((w) => {
+    if (/^\s+$/.test(w)) return w;
+    const core = w.replace(/[^A-Za-zÀ-ÿ]/g, '');
+    let out = w;
+    if (core && core === core.toUpperCase() && !w.includes('StayOn') && !/\d/.test(w)) {
+      const keep = KEEP.has(core) || (core.length === 1 && !first && !'EOAÉÀ'.includes(core));
+      const low = w.toLowerCase();
+      out = keep ? w : first ? low.charAt(0).toUpperCase() + low.slice(1) : low;
+    }
+    first = !core ? w === '·' || /[.!?:]$/.test(w) : /[.!?]$/.test(w);
+    return out;
+  }).join('');
+}
+
 export function T({ v = 'body', color, tone = 'text', center, size, style, ...rest }: TProps) {
   const t = useTheme();
   const nested = useContext(InText);
-  const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: '#FFF3E3' }[tone];
-  const flat = StyleSheet.flatten([V[v], { color: c }, center && { textAlign: 'center' as const }, size ? { fontSize: size, lineHeight: Math.round(size * (v === 'body' || v === 'bodyS' || v === 'caption' ? 1.45 : 1.05)) } : null, style]) as TextStyle;
+  const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: '#FFF4F0' }[tone];
+  let flat = StyleSheet.flatten([V[v], { color: c }, center && { textAlign: 'center' as const }, size ? { fontSize: size, lineHeight: Math.round(size * (v === 'body' || v === 'bodyS' || v === 'caption' ? 1.45 : 1.05)) } : null, style]) as TextStyle;
+  let children = rest.children;
+  // "SUGESTÃO DO {name}" arrives as several strings: read it as one line.
+  if (Array.isArray(children) && children.length > 1 && children.every((c) => typeof c === 'string' || typeof c === 'number')) children = children.join('');
+  if (!nested && typeof children === 'string' && (v === 'label' || /[A-ZÀ-Ý]{3,}[^a-zà-ÿ]*$|[A-ZÀ-Ý]{3,}\s[A-ZÀ-Ý]{2,}/.test(children))) children = sentence(children);
+  if (flat.fontFamily === fonts.display && !nested) {
+    const txt = typeof children === 'string' || typeof children === 'number' ? String(children) : null;
+    if (txt != null && NUMERIC.test(txt) && (flat.fontSize ?? 28) >= 44) {
+      // Big numbers use the dot-matrix face; it runs wider, so it is drawn a little smaller.
+      const fs = flat.fontSize ?? 28;
+      flat = { ...flat, fontFamily: fonts.digits, fontSize: Math.round(fs * 0.92), lineHeight: Math.max(flat.lineHeight ?? 0, Math.round(fs * 1.05)), letterSpacing: 0 };
+    } else if (txt != null && !NUMERIC.test(txt)) {
+      children = sentence(txt);
+      flat = { ...flat, letterSpacing: flat.letterSpacing ?? -0.02 * (flat.fontSize ?? 20), lineHeight: Math.max(flat.lineHeight ?? 0, Math.round((flat.fontSize ?? 20) * 1.12)) };
+    }
+  }
   const fix = nested ? null : fixDisplay(flat);
   return (
     <InText.Provider value>
-      <RNText {...rest} style={fix ? [flat, fix] : flat} />
+      <RNText {...rest} style={fix ? [flat, fix] : flat}>{children}</RNText>
     </InText.Provider>
   );
 }

@@ -79,7 +79,7 @@ export default function Configuracoes() {
         </Row>
         <ListItem icon="globe" title="Idioma" sub="Português (Brasil)" last right={<View />} />
       </Group>
-      <View style={{ gap: 10, padding: 16, borderRadius: 22, borderWidth: 1.5, borderColor: '#F2C2C2' }}>
+      <View style={{ gap: 10, padding: 16, borderRadius: 22, borderWidth: 1.5, borderColor: '#F5C2D2' }}>
         <Row gap={10}><Icon name="trash" size={20} color={t.brasaText} /><T style={{ flex: 1, fontSize: 15, fontFamily: fonts.bold }} tone="brasa">Excluir conta</T></Row>
         <T v="caption" tone="text2">Apaga treinos, medidas, fotos e mensagens em 30 dias. Antes, dá para baixar uma cópia dos seus dados.</T>
         <View style={{ alignSelf: 'flex-start' }}>

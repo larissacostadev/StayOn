@@ -36,7 +36,7 @@ export default function PerfilUsuario() {
   const p = u.data!;
   if (p.isMe) return <Redirect href="/perfil" />;
   const first = p.name.split(' ')[0];
-  const mods = p.modalities.map((m) => ACTIVITY[m]?.label ?? m).slice(0, 2).join(' · ').toUpperCase();
+  const mods = p.modalities.map((m) => ACTIVITY[m]?.label ?? m).slice(0, 2).join(' · ');
   const toggleFollow = () => follow.mutate(p.isFollowing, { onSuccess: () => toast(p.isFollowing ? `Você deixou de seguir ${first}.` : `Agora você segue ${first}.`), onError: (e) => toast(e.message, 'error') });
 
   return (
@@ -51,10 +51,10 @@ export default function PerfilUsuario() {
       <Row gap={12}>
         <Avatar initials={p.initials} url={p.avatarUrl} tone={p.avatarTone} size={60} ring={1} />
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26 }} numberOfLines={1} adjustsFontSizeToFit>{p.name.toUpperCase()}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 26 }} numberOfLines={1} adjustsFontSizeToFit>{p.name}</T>
           <T style={{ fontSize: 13 }} tone="muted">@{p.username}{p.city ? ` · ${p.city}` : ''}</T>
           <Row gap={6} wrap>
-            {p.level ? <Badge text={p.level.toUpperCase()} gradient={brand.ouro} /> : null}
+            {p.level ? <Badge text={p.level} gradient={brand.ouro} /> : null}
             {mods ? <Badge text={mods} /> : null}
           </Row>
         </View>
@@ -149,12 +149,12 @@ function Mais({ p }: { p: PublicProfile }) {
     <>
       <Hero radius={22} pad={14} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Ring size={64} frac={1} track={brand.cacauLine} stroke={12} label={`${d.weekStreak.current} semanas seguidas`}>
-          <T style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFF3E3' }}>{d.weekStreak.current}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 22, color: '#FFF4F0' }}>{d.weekStreak.current}</T>
         </Ring>
         <View style={{ flex: 1, gap: 3 }}>
-          <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.7, color: '#FFC23D' }}>SEMANAS SEGUIDAS ON</T>
-          <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 21, color: '#FFF3E3' }}>{d.weekStreak.current} {d.weekStreak.current === 1 ? 'SEMANA' : 'SEMANAS'} SEM DESLIGAR</T>
-          <T style={{ fontSize: 12, color: '#F2D9C2' }}>Recorde: {d.weekStreak.best}</T>
+          <T style={{ fontSize: 11, fontFamily: fonts.bold, letterSpacing: 0.7, color: '#FFB38A' }}>SEMANAS SEGUIDAS ON</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 21, color: '#FFF4F0' }}>{d.weekStreak.current} {d.weekStreak.current === 1 ? 'SEMANA' : 'SEMANAS'} SEM DESLIGAR</T>
+          <T style={{ fontSize: 12, color: '#EBCFDD' }}>Recorde: {d.weekStreak.best}</T>
         </View>
       </Hero>
       <Card pad={16} gap={12}>

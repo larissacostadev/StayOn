@@ -35,7 +35,7 @@ function Conv({ c, last }: { c: Conversation; last: boolean }) {
           <View style={{ flex: 1 }} />
           {c.last ? <T style={{ fontSize: 12 }} tone="muted">{timeOf(c.last.createdAt)}</T> : null}
         </Row>
-        {c.subtitle ? <T style={{ fontSize: 12, fontFamily: fonts.semibold }} tone="brasa">{c.subtitle.toUpperCase()}</T> : null}
+        {c.subtitle ? <T style={{ fontSize: 12, fontFamily: fonts.semibold }} tone="brasa">{c.subtitle}</T> : null}
         <Row gap={8}>
           <T style={{ flex: 1, fontSize: 14, fontFamily: c.unread ? fonts.semibold : fonts.body, color: c.unread ? t.text : t.text2 }} numberOfLines={1}>{preview}</T>
           {c.unread ? (
@@ -67,10 +67,10 @@ export default function Mensagens() {
         <LinearGradient colors={brand.cacau} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20 }}>
           <Ring size={44} frac={0.75} track={brand.cacauLine} stroke={14} />
           <View style={{ flex: 1, gap: 2 }}>
-            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFF3E3' }}>On, seu assistente</T>
-            <T style={{ fontSize: 13, color: '#F2D9C2' }}>Pergunte sobre treino, evolução e rotina</T>
+            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFF4F0' }}>On, seu assistente</T>
+            <T style={{ fontSize: 13, color: '#EBCFDD' }}>Pergunte sobre treino, evolução e rotina</T>
           </View>
-          <Icon name="chev-r" size={20} color="#FFF3E3" />
+          <Icon name="chev-r" size={20} color="#FFF4F0" />
         </LinearGradient>
       </Pressable>
       {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : list.length ? (

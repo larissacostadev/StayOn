@@ -53,15 +53,15 @@ export default function Descanso() {
   return (
     <LinearGradient colors={brand.cacau} style={{ flex: 1, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 20, paddingHorizontal: 20, gap: 22 }}>
       <Row gap={8}>
-        <T v="label" color="#FFC23D" style={{ flex: 1, fontSize: 13 }}>DESCANSO · {p.label}</T>
+        <T v="label" color="#FFB38A" style={{ flex: 1, fontSize: 13 }}>DESCANSO · {p.label}</T>
         <Pressable accessibilityRole="button" accessibilityLabel="Fechar" onPress={() => router.back()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: brand.cacauLine, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="x" size={22} color="#FFF3E3" />
+          <Icon name="x" size={22} color="#FFF4F0" />
         </Pressable>
       </Row>
       <View style={{ alignItems: 'center', paddingVertical: 10 }}>
         <Ring size={270} frac={total ? left / total : 0} track={brand.cacauLine} stroke={7} label={`${left} segundos restantes de ${restLabel(total)}`}>
-          <T style={{ fontFamily: fonts.display, fontSize: 86, lineHeight: 84, color: '#FFF3E3' }} accessibilityLiveRegion="polite">{left === 0 ? 'BORA' : fmt(left)}</T>
-          <T style={{ fontSize: 14, color: '#F2D9C2' }}>de {fmt(total)}</T>
+          <T style={{ fontFamily: fonts.display, fontSize: 86, lineHeight: 84, color: '#FFF4F0' }} accessibilityLiveRegion="polite">{left === 0 ? 'BORA' : fmt(left)}</T>
+          <T style={{ fontSize: 14, color: '#EBCFDD' }}>de {fmt(total)}</T>
         </Ring>
       </View>
       <Row gap={8}>
@@ -69,18 +69,18 @@ export default function Descanso() {
           <Pressable key={l} accessibilityRole="button" accessibilityLabel={d < 0 ? 'Diminuir 15 segundos' : d === 15 ? 'Aumentar 15 segundos' : 'Aumentar 1 minuto'} onPress={() => adjust(d)}
             disabled={(d > 0 && total >= MAX) || (d < 0 && left === 0)}
             style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 999, backgroundColor: brand.cacauLine, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : (d > 0 && total >= MAX) ? 0.45 : 1 })}>
-            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFF3E3' }}>{l}</T>
+            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFF4F0' }}>{l}</T>
           </Pressable>
         ))}
       </Row>
-      <T v="caption" color="#F2D9C2" center>Ajuste até 5 min.{p.coach ? ` O tempo padrão foi definido por ${p.coach}.` : ''}</T>
+      <T v="caption" color="#EBCFDD" center>Ajuste até 5 min.{p.coach ? ` O tempo padrão foi definido por ${p.coach}.` : ''}</T>
       {p.next ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: 'rgba(255, 243, 227, 0.06)', borderWidth: 1, borderColor: 'rgba(255, 243, 227, 0.1)' }}>
           <ExerciseThumb url={p.mediaUrl || null} size={56} />
           <View style={{ flex: 1, gap: 2 }}>
-            <T v="label" color="#FFC23D">PRÓXIMA</T>
-            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFF3E3' }}>{p.next}</T>
-            <T v="caption" color="#F2D9C2">{p.detail}</T>
+            <T v="label" color="#FFB38A">PRÓXIMA</T>
+            <T style={{ fontFamily: fonts.bold, fontSize: 16, color: '#FFF4F0' }}>{p.next}</T>
+            <T v="caption" color="#EBCFDD">{p.detail}</T>
           </View>
         </View>
       ) : null}
