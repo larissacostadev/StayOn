@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 import { useMe } from '@/api/hooks';
+import { useLook } from './appearance';
 import { applyColorTheme, currentColorTheme, dark, light, type Palette } from './tokens';
 
 const ThemeCtx = createContext<Palette>(light);
@@ -9,8 +10,10 @@ const ThemeCtx = createContext<Palette>(light);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const { data } = useMe();
-  const pref = data?.profile.theme ?? 'auto';
-  const color = data?.profile.colorTheme ?? 'aurora';
+  const local = useLook();
+  // The choice made on this device wins; the account's setting fills in until there is one.
+  const pref = local.theme ?? data?.profile.theme ?? 'auto';
+  const color = local.colorTheme ?? data?.profile.colorTheme ?? 'aurora';
   // Swap the shared color objects before anything below renders with them.
   if (currentColorTheme() !== color) applyColorTheme(color);
   const palette = useMemo(() => {

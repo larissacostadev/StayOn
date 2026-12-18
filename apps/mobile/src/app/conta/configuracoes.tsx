@@ -10,16 +10,21 @@ import { T } from '@/components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLOR_THEMES, brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
+import { setLook, useLook, type Look } from '@/theme/appearance';
 
 export default function Configuracoes() {
   const t = useTheme();
   const toast = useToast();
   const me = useMe();
   const save = useUpdateSettings();
+  const look = useLook();
   if (me.isLoading) return <Screen><TopBar title="CONFIGURAÇÕES" /><Loading /></Screen>;
   if (me.isError) return <Screen><TopBar title="CONFIGURAÇÕES" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
-  const p = me.data!.profile;
-  const set = (b: Partial<Profile> | Record<string, unknown>) => save.mutate(b as Record<string, unknown>, { onError: (e) => toast(e.message, 'error') });
+  const p = { ...me.data!.profile, ...Object.fromEntries(Object.entries(look).filter(([, v]) => v != null)) } as Profile;
+  const set = (b: Partial<Profile> | Record<string, unknown>) => {
+    if ('theme' in b || 'colorTheme' in b) setLook({ ...('theme' in b ? { theme: b.theme as Look['theme'] } : {}), ...('colorTheme' in b ? { colorTheme: b.colorTheme as Look['colorTheme'] } : {}) });
+    save.mutate(b as Record<string, unknown>, { onError: (e) => toast(e.message, 'error') });
+  };
   const n = p.notifications;
   const tg = (title: string, sub: string, on: boolean, onChange: (v: boolean) => void, last = false) => (
     <Row gap={12} style={{ minHeight: 60, borderBottomWidth: last ? 0 : 1, borderBottomColor: t.divider }}>
