@@ -104,6 +104,25 @@ export const upload = {
 /** Attachments about a client: a PDF or a photo of an exam, up to 15 MB. */
 export const docUpload = { single: (field: string) => chain(docM.single(field), secure('document')) };
 
+/** Voice clips for dictation: checked by content, kept only in memory, never written to disk. */
+export function sniffAudio(buf: Buffer): { mime: string; ext: string } | null {
+  const ascii = (a: number, b: number) => buf.subarray(a, b).toString('latin1');
+  if (buf.length >= 12 && ascii(4, 8) === 'ftyp') return { mime: 'audio/mp4', ext: '.m4a' }; // iOS/Android .m4a (AAC)
+  if (buf.length >= 4 && buf.readUInt32BE(0) === 0x1a45dfa3) return { mime: 'audio/webm', ext: '.webm' }; // browsers
+  if (buf.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') return { mime: 'audio/wav', ext: '.wav' };
+  if (buf.length >= 4 && ascii(0, 4) === 'OggS') return { mime: 'audio/ogg', ext: '.ogg' };
+  if (buf.length >= 3 && (ascii(0, 3) === 'ID3' || (buf[0] === 0xff && (buf[1]! & 0xe0) === 0xe0))) return { mime: 'audio/mpeg', ext: '.mp3' };
+  return null;
+}
+const audioM = mem(5, 1);
+export const audioUpload = (field: string) => chain(audioM.single(field), (req, _res, next) => {
+  if (!req.file) return next(new HttpError(400, 'Envie o áudio.'));
+  const k = sniffAudio(req.file.buffer);
+  if (!k) return next(new HttpError(415, 'Formato de áudio não suportado.'));
+  Object.assign(req.file, { mimetype: k.mime, originalname: `fala${k.ext}` });
+  next();
+});
+
 export const publicUrl = (filename: string) => `/uploads/${filename}`;
 
 /** Remove a file we stored, given its stored URL. Ignores URLs we don't own. */

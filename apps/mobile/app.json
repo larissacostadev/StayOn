@@ -49,7 +49,13 @@
           "isAccessMediaLocationEnabled": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "O StayOn usa o microfone só quando você dita uma pergunta ou conversa por voz com o On."
+        }
+      ]
     ],
     "scheme": "stayon",
     "splash": {

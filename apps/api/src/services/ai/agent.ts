@@ -34,7 +34,7 @@ function addUsage(userId: number, input: number, output: number, requests = 0) {
 }
 
 /** Calls the model; turns "quota used up" into a friendly 429 and other failures into 502. */
-async function guarded<T>(fn: () => Promise<T>): Promise<T> {
+export async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (e) {
     if (e instanceof HttpError) throw e;
     if (e instanceof AiLimitError) throw new HttpError(429, 'O serviço gratuito de IA chegou ao limite por agora. Tente de novo em alguns minutos.', undefined, 'ai_quota');

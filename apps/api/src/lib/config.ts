@@ -36,6 +36,8 @@ const env = z.object({
   /** Only for 'openai-compatible' (or to point a provider elsewhere, e.g. a local test server). */
   AI_BASE_URL: z.string().url().optional(),
   /** Questions per person per day, and for the whole server per day (keeps inside the free quota). */
+  /** Speech-to-text model for dictation and voice calls (Groq: whisper-large-v3-turbo by default). */
+  AI_STT_MODEL: z.string().optional(),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).default(30),
   AI_GLOBAL_DAILY_LIMIT: z.coerce.number().int().min(1).default(500),
   /** Older setup, still accepted: AI_PROVIDER=anthropic with ANTHROPIC_API_KEY. */

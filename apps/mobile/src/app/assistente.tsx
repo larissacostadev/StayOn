@@ -12,7 +12,9 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Delta, GradientBox, Label, Row } from '@/components/Layout';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
+import { VoiceCall } from '@/components/VoiceCall';
 import { confirmAction } from '@/lib/confirm';
+import { startRecording, stopRecording, transcribe, useVoiceRecorder } from '@/lib/voice';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -111,8 +113,44 @@ export default function Assistente() {
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ text: string; error: string } | null>(null);
   const [menu, setMenu] = useState(false);
+  const [call, setCall] = useState(false);
+  const [dictation, setDictation] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const recorder = useVoiceRecorder();
+  const dictTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const demo = q.data?.provider === 'demo';
+
+  /** Voice needs the AI on in the server and the person's permission to use it. */
+  const voiceReady = () => {
+    if (q.data?.needsConsent) { toast('Permita o assistente com IA acima para usar a voz.'); return false; }
+    if (!q.data?.voice) { toast('A voz precisa da IA ligada no servidor. Por enquanto, use o microfone do teclado do iPhone.'); return false; }
+    return true;
+  };
+
+  const stopDictation = async () => {
+    if (dictTimer.current) clearTimeout(dictTimer.current);
+    setDictation('transcribing');
+    try {
+      const clip = await stopRecording(recorder);
+      const said = clip && clip.ms >= 500 ? await transcribe(clip.uri) : '';
+      if (said) setText((old) => (old.trim() ? `${old.trim()} ${said}` : said));
+      else toast('Não entendi. Tente falar de novo.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não consegui transcrever.', 'error');
+    } finally { setDictation('idle'); }
+  };
+
+  const toggleDictation = async () => {
+    if (dictation === 'transcribing') return;
+    if (dictation === 'recording') { void stopDictation(); return; }
+    if (!voiceReady()) return;
+    const ok = await startRecording(recorder).catch(() => false);
+    if (!ok) { toast('Permita o microfone nos Ajustes do iPhone para ditar.', 'error'); return; }
+    setDictation('recording');
+    dictTimer.current = setTimeout(() => { void stopDictation(); }, 60_000);
+  };
+
+  useEffect(() => () => { if (dictTimer.current) clearTimeout(dictTimer.current); if (recorder.getStatus().isRecording) void stopRecording(recorder); }, [recorder]);
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60); }, [q.data?.messages.length, pending, failed]);
 
   const send = (content: string) => {
@@ -137,8 +175,9 @@ export default function Assistente() {
           <Ring size={44} frac={0.75} stroke={14} />
           <View style={{ flex: 1, gap: 1 }}>
             <T style={{ fontFamily: fonts.bold, fontSize: 17 }}>On</T>
-            <T style={{ fontSize: 13 }} tone="muted">Seu assistente no StayOn</T>
+            <T style={{ fontSize: 13 }} tone="muted" numberOfLines={1}>Seu assistente</T>
           </View>
+          <IconButton name="call" label="Conversar por voz" bordered={false} bg={t.surface2} onPress={() => { if (dictation === 'idle' && voiceReady()) setCall(true); }} />
           <IconButton name="more" label="Opções" bordered={false} bg="transparent" onPress={() => setMenu(true)} />
         </Row>
         {demo ? (
@@ -189,14 +228,20 @@ export default function Assistente() {
         </ScrollView>
         <T style={{ fontSize: 12, textAlign: 'center' }} tone="muted">{q.data?.usage ? `${q.data.usage.used} de ${q.data.usage.limit} perguntas hoje · ` : ''}O On não prescreve treino nem dieta.</T>
         <Row gap={8} style={{ paddingHorizontal: 16 }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Pergunte ao On" placeholderTextColor={t.faint} accessibilityLabel="Pergunta" onSubmitEditing={() => send(text)} returnKeyType="send" maxLength={1000}
+          <TextInput value={text} onChangeText={setText} placeholder={dictation === 'recording' ? 'Ouvindo… toque em parar quando terminar' : dictation === 'transcribing' ? 'Transcrevendo…' : 'Pergunte ao On'} placeholderTextColor={t.faint} accessibilityLabel="Pergunta" onSubmitEditing={() => send(text)} returnKeyType="send" maxLength={1000}
             style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: t.surface, borderWidth: 1, borderColor: t.borderStrong, paddingHorizontal: 18, fontFamily: fonts.body, fontSize: 15, color: t.text }} />
-          <IconButton name="target" label="Falar por voz" size={50} bordered={false} bg={t.surface2} onPress={() => toast('Entrada por voz ainda não está disponível. Use o teclado ou o ditado do iPhone.')} />
+          {dictation === 'transcribing' ? (
+            <View style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface2 }} accessibilityLabel="Transcrevendo"><ActivityIndicator color={brand.ouroDeep} size="small" /></View>
+          ) : (
+            <IconButton name={dictation === 'recording' ? 'stop' : 'mic'} label={dictation === 'recording' ? 'Parar de ditar' : 'Ditar pergunta'} size={50} bordered={false}
+              bg={dictation === 'recording' ? '#E5383B' : t.surface2} color={dictation === 'recording' ? '#FFFFFF' : undefined} onPress={() => { void toggleDictation(); }} />
+          )}
           <Pressable accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim() || ask.isPending} onPress={() => send(text)} style={{ opacity: text.trim() ? 1 : 0.5 }}>
             <GradientBox style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }}><Icon name="nav" size={22} /></GradientBox>
           </Pressable>
         </Row>
       </View>
+      {call ? <VoiceCall onClose={() => setCall(false)} ask={async (c) => (await ask.mutateAsync(c)).assistant.content} /> : null}
       <Sheet visible={menu} onClose={() => setMenu(false)} title="ON">
         <SheetOption icon="trash" title="Limpar conversa" danger onPress={() => {
           setMenu(false);

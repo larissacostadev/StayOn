@@ -105,5 +105,40 @@ export function chatModel(): ChatModel | null {
   return new OpenAICompatible(p, baseUrl, config.AI_API_KEY, model);
 }
 
+/** Speech-to-text: Whisper on Groq (free tier), or any OpenAI-compatible server with AI_STT_MODEL set. */
+export type Transcriber = { provider: string; transcribe(audio: Buffer, filename: string, mime: string): Promise<string> };
+
+/** Whisper sometimes "hears" subtitle credits in silence; those are not the person speaking. */
+const PHANTOM = /amara\.org|legendas? (pela|por|da comunidade)|inscreva-se|obrigad[oa] por assistir|tchau,? tchau\.?$/i;
+export function cleanTranscript(text: string): string {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return PHANTOM.test(t) || !/[\p{L}\p{N}]/u.test(t) ? '' : t;
+}
+
+const STT_DEFAULT: Record<string, string> = { groq: 'whisper-large-v3-turbo' };
+
+export function transcriber(): Transcriber | null {
+  const p = config.AI_PROVIDER ?? 'demo';
+  if (!config.AI_API_KEY || p === 'demo' || p === 'anthropic' || p === 'gemini') return null;
+  const model = config.AI_STT_MODEL ?? STT_DEFAULT[p];
+  const baseUrl = config.AI_BASE_URL ?? PRESETS[p]?.baseUrl;
+  if (!model || !baseUrl) return null;
+  const key = config.AI_API_KEY;
+  return {
+    provider: p,
+    async transcribe(audio, filename, mime) {
+      const form = new FormData();
+      form.append('file', new Blob([new Uint8Array(audio)], { type: mime }), filename);
+      form.append('model', model);
+      form.append('language', 'pt');
+      form.append('response_format', 'json');
+      const res = await fetch(`${baseUrl.replace(/\/$/, '')}/audio/transcriptions`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(45_000) });
+      if (res.status === 429) throw new AiLimitError('provider quota');
+      if (!res.ok) throw new Error(`STT provider ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      return cleanTranscript(String(((await res.json()) as { text?: string }).text ?? ''));
+    },
+  };
+}
+
 /** Name shown to the app ('demo' or the provider). */
 export const providerName = () => chatModel()?.provider ?? 'demo';

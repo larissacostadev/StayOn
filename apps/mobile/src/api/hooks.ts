@@ -327,7 +327,7 @@ export function useSendMessage(id: number) {
   return useMutation({ mutationFn: (b: { body: string; attachment?: Record<string, unknown> }) => api(`/conversations/${id}/messages`, { method: 'POST', json: b }), onSuccess: () => inv(qk.thread(id), qk.conversations) });
 }
 export const useOpenConversation = () => useMutation({ mutationFn: (userId: number) => api<{ id: number }>(`/conversations/with/${userId}`, { method: 'POST' }) });
-export const useAiConversation = () => useQuery({ queryKey: qk.ai, queryFn: () => api<{ id: number; provider: string; needsConsent: boolean; usage: { used: number; limit: number } | null; messages: AiMessage[] }>('/ai/conversation') });
+export const useAiConversation = () => useQuery({ queryKey: qk.ai, queryFn: () => api<{ id: number; provider: string; voice: boolean; needsConsent: boolean; usage: { used: number; limit: number } | null; messages: AiMessage[] }>('/ai/conversation') });
 export function useAskAi() {
   const qc = useQueryClient();
   return useMutation({

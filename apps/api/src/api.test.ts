@@ -611,6 +611,68 @@ test('IA: pede consentimento, usa ferramentas só com os dados da pessoa, respei
   }
 });
 
+// ============================================================== voz (ditado e conversa)
+
+test('voz: transcreve com consentimento, não guarda o áudio e ignora frases fantasmas', async () => {
+  const { createServer } = await import('node:http');
+  const { config } = await import('./lib/config.js');
+  const seen: { url?: string; auth?: string; type?: string; body: string }[] = [];
+  let answer = 'Qual é o meu treino de hoje?';
+  const fake = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      seen.push({ url: req.url, auth: req.headers.authorization, type: req.headers['content-type'], body: Buffer.concat(chunks).toString('latin1') });
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ text: answer }));
+    });
+  });
+  await new Promise<void>((r) => fake.listen(0, () => r()));
+  const port = (fake.address() as { port: number }).port;
+  const clip = () => {
+    const f = new FormData();
+    f.append('audio', new Blob([Buffer.concat([Buffer.from([0, 0, 0, 0x1c]), Buffer.from('ftypM4A '), Buffer.alloc(64)])], { type: 'audio/mp4' }), 'fala.m4a');
+    return f;
+  };
+  const saved = { ...config };
+  try {
+    // demo mode: no voice
+    const off = await api('/ai/transcribe', { as: 'bia', method: 'POST', body: clip() });
+    assert.equal(off.status, 501);
+    assert.equal(off.data.code, 'voice_off');
+
+    Object.assign(config, { AI_PROVIDER: 'openai-compatible', AI_BASE_URL: `http://127.0.0.1:${port}/v1`, AI_API_KEY: 'chave-de-teste', AI_MODEL: 'modelo-falso', AI_STT_MODEL: 'whisper-falso' });
+    await api('/me/consents/ai', { as: 'bia', method: 'PUT', json: { granted: false } });
+    assert.equal((await api('/ai/conversation', { as: 'bia' })).data.voice, true);
+    const noConsent = await api('/ai/transcribe', { as: 'bia', method: 'POST', body: clip() });
+    assert.equal(noConsent.status, 403);
+    assert.equal(seen.length, 0);
+
+    await api('/me/consents/ai', { as: 'bia', method: 'PUT', json: { granted: true } });
+    const notAudio = new FormData();
+    notAudio.append('audio', new Blob(['<html></html>'], { type: 'audio/mp4' }), 'fala.m4a');
+    assert.equal((await api('/ai/transcribe', { as: 'bia', method: 'POST', body: notAudio })).status, 415);
+
+    const ok = await api('/ai/transcribe', { as: 'bia', method: 'POST', body: clip() });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    assert.equal(ok.data.text, 'Qual é o meu treino de hoje?');
+    assert.equal(seen[0]!.url, '/v1/audio/transcriptions');
+    assert.equal(seen[0]!.auth, 'Bearer chave-de-teste');
+    assert.match(seen[0]!.body, /whisper-falso/);
+    assert.match(seen[0]!.body, /name="language"\r\n\r\npt/);
+
+    answer = 'Legendas pela comunidade Amara.org';
+    assert.equal((await api('/ai/transcribe', { as: 'bia', method: 'POST', body: clip() })).data.text, '');
+
+    // nothing about the audio was written to uploads
+    const { readdirSync } = await import('node:fs');
+    const { UPLOADS_DIR } = await import('./db/index.js');
+    assert.ok(!readdirSync(UPLOADS_DIR).some((f) => /\.(m4a|webm|wav|ogg|mp3)$/.test(f)));
+  } finally {
+    Object.assign(config, saved);
+    fake.close();
+  }
+});
+
 // ============================================================== integrações de saúde
 
 test('saúde: conectar, sincronizar sem duplicar, validar, resumo e desconectar', async () => {

@@ -2,8 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db, parseJson } from '../db/index.js';
 import { HttpError, parse } from '../lib/http.js';
-import { assistantReply, checkLimits, requireAiConsent, usageToday, usesOutsideAi } from '../services/ai/agent.js';
-import { providerName } from '../services/ai/llm.js';
+import { rateLimit } from '../lib/rateLimit.js';
+import { audioUpload } from '../lib/upload.js';
+import { assistantReply, checkLimits, guarded, requireAiConsent, usageToday, usesOutsideAi } from '../services/ai/agent.js';
+import { providerName, transcriber } from '../services/ai/llm.js';
 import { hasConsent } from '../services/consent.js';
 
 export const ai = Router();
@@ -21,7 +23,7 @@ ai.get('/ai/conversation', (req, res) => {
   const id = conversationOf(req.userId);
   const msgs = (db.prepare('SELECT * FROM ai_messages WHERE conversation_id = ? ORDER BY id').all(id) as R[]).map(msgDto);
   const outside = usesOutsideAi();
-  res.json({ id, provider: providerName(), needsConsent: outside && !hasConsent(req.userId, 'ai'), usage: outside ? usageToday(req.userId) : null, messages: msgs });
+  res.json({ id, provider: providerName(), voice: transcriber() !== null, needsConsent: outside && !hasConsent(req.userId, 'ai'), usage: outside ? usageToday(req.userId) : null, messages: msgs });
 });
 
 ai.delete('/ai/conversation', (req, res) => {
@@ -49,4 +51,17 @@ ai.post('/ai/messages', async (req, res) => {
     user: msgDto(db.prepare('SELECT * FROM ai_messages WHERE id = ?').get(userMsg) as R),
     assistant: msgDto(db.prepare('SELECT * FROM ai_messages WHERE id = ?').get(aid) as R),
   });
+});
+
+// Voice: one clip in, its text out. The audio stays in memory and is dropped after the answer.
+const voiceLimit = rateLimit({ name: 'voice', windowMs: 60_000, max: 20, key: (req) => String(req.userId) });
+
+ai.post('/ai/transcribe', voiceLimit, audioUpload('audio'), async (req, res) => {
+  const stt = transcriber();
+  if (!stt) throw new HttpError(501, 'A voz precisa do assistente com IA ligado no servidor.', undefined, 'voice_off');
+  requireAiConsent(req.userId);
+  checkLimits(req.userId);
+  const f = req.file!;
+  const text = await guarded(() => stt.transcribe(f.buffer, f.originalname, f.mimetype));
+  res.json({ text: text.slice(0, 1000) });
 });
