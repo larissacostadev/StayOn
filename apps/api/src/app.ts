@@ -11,6 +11,7 @@ import { authPrivate, authPublic } from './routes/auth.js';
 import { pro } from './routes/pro.js';
 import { care } from './routes/care.js';
 import { cronReminders, reminders } from './routes/reminders.js';
+import { fasting } from './routes/fasting.js';
 import { ai } from './routes/ai.js';
 import { health } from './routes/health.js';
 import { me } from './routes/me.js';
@@ -77,6 +78,7 @@ export function createApp() {
   api.use(pro);
   api.use(care);
   api.use(reminders);
+  api.use(fasting);
   app.use('/api/v1', api);
 
   // The web app (PWA), built by `npm run build:web` into apps/api/web. Same address as the API, so the

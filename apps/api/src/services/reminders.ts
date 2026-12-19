@@ -66,7 +66,7 @@ export async function runReminders(now = new Date(), send: Sender = webPushSende
   const date = local.slice(0, 10);
   const nowMin = mins(local.slice(11, 16));
   const due = (at: number) => at <= nowMin && nowMin < at + WINDOW;
-  const users = await db.prepare(`SELECT DISTINCT p.user_id AS id, s.water, s.water_every, s.water_from, s.water_to, s.meals, s.meal_lead,
+  const users = await db.prepare(`SELECT DISTINCT p.user_id AS id, s.water, s.water_every, s.water_from, s.water_to, s.meals, s.meal_lead, s.fasting,
     pr.reminder_slot, pr.training_days, pr.notifications
     FROM push_subscriptions p LEFT JOIN reminder_settings s ON s.user_id = p.user_id LEFT JOIN profiles pr ON pr.user_id = p.user_id`).all() as R[];
   let sent = 0;
@@ -77,6 +77,23 @@ export async function runReminders(now = new Date(), send: Sender = webPushSende
   for (const u of users) {
     const water = u.water ?? 1, every = Math.max(30, u.water_every ?? 120), from = mins(u.water_from ?? '08:00'), to = mins(u.water_to ?? '21:00');
     const meals = u.meals ?? 1, lead = u.meal_lead ?? 0;
+    // Fasting: when a scheduled fast starts, one hour before the end, and at the end. Any time of day.
+    if (u.fasting ?? 1) {
+      const fasts = await db.prepare('SELECT id, hours, started_at, planned_end, UNIX_TIMESTAMP(created_at) * 1000 AS created_ms FROM fasts WHERE user_id = ? AND ended_at IS NULL').all(u.id) as R[];
+      for (const f of fasts) {
+        const t = now.getTime(), start = Date.parse(f.started_at), end = Date.parse(f.planned_end);
+        const hit = (at: number) => t >= at && t < at + 45 * 60_000;
+        const clock = (ms: number) => localDateTime(new Date(ms).toISOString()).slice(11, 16);
+        const url = '/jejum';
+        // Only for a fast set for later: one started "now" needs no notice.
+        if (start - Number(f.created_ms) > 5 * 60_000 && hit(start))
+          await once(u.id, 'fast', `${f.id}s`, { title: `Jejum de ${f.hours} h começou ⏱️`, body: `Termina às ${clock(end)}. Pode água, café e chás sem açúcar ou adoçante.`, url, tag: `fast-${f.id}` });
+        if (end - start > 2 * 3600_000 && hit(end - 3600_000))
+          await once(u.id, 'fast', `${f.id}h`, { title: 'Falta 1 hora para o fim do jejum', body: `Você está quase lá: termina às ${clock(end)}. Beba água.`, url, tag: `fast-${f.id}` });
+        if (hit(end))
+          await once(u.id, 'fast', `${f.id}e`, { title: 'Jejum concluído! 🎉', body: `Você completou ${f.hours} h. Toque para encerrar e quebrar o jejum com calma.`, url, tag: `fast-${f.id}` });
+      }
+    }
     // Training: on the days chosen in onboarding, at the chosen time, if nothing was done yet today.
     const wk = slotTime(u.reminder_slot);
     const days = (() => { try { return JSON.parse(u.training_days ?? '[]') as number[]; } catch { return []; } })();

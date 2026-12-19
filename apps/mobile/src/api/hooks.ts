@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  ReminderSettings, SetPlan, ShoppingList, StrengthRow,
+  Fast, Fasting, ReminderSettings, SetPlan, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -379,6 +379,17 @@ export const useShopping = (days: number, pick: Record<number, number>) => {
   const p = Object.entries(pick).map(([m, o]) => `${m}:${o}`).join(',');
   return useQuery({ queryKey: ['shopping', days, p], queryFn: () => api<ShoppingList>('/nutrition/shopping', { query: { days: String(days), pick: p || undefined } }), placeholderData: (prev) => prev });
 };
+export const useFasting = () => useQuery({ queryKey: ['fasting'], queryFn: () => api<Fasting>('/fasting') });
+export function useFastActions() {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: ['fasting'] });
+  return {
+    start: useMutation({ mutationFn: (b: { hours: number; startAt?: string }) => api<Fast>('/fasting', { method: 'POST', json: b }), onSuccess: done }),
+    move: useMutation({ mutationFn: (b: { id: number; startAt?: string; plannedEnd?: string }) => api<Fast>(`/fasting/${b.id}`, { method: 'PATCH', json: { startAt: b.startAt, plannedEnd: b.plannedEnd } }), onSuccess: done }),
+    end: useMutation({ mutationFn: (id: number) => api<Fast>(`/fasting/${id}/end`, { method: 'POST' }), onSuccess: done }),
+    cancel: useMutation({ mutationFn: (id: number) => api<void>(`/fasting/${id}`, { method: 'DELETE' }), onSuccess: done }),
+  };
+}
 export const useReminders = () => useQuery({ queryKey: ['reminders'], queryFn: () => api<ReminderSettings>('/reminders') });
 export function useSaveReminders() {
   const qc = useQueryClient();

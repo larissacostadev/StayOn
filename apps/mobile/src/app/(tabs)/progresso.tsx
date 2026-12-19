@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { useMe, useProgress, useStrength } from '@/api/hooks';
+import { useFasting, useMe, useProgress, useStrength } from '@/api/hooks';
+import { dur, hhmm, useNow, when } from '@/lib/fasting';
 import type { Measurement, Progress, Records, StrengthRow } from '@/api/types';
 import { Button, IconButton } from '@/components/Button';
 import { Bars, LineChart, Spark } from '@/components/Charts';
@@ -24,6 +25,44 @@ import type { IconName } from '@/components/Icon';
 type Period = 'week' | 'month' | 'year';
 const MONTHS3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const signed = (v: number, d = 1, unit = '') => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), d)}${unit}`;
+
+/** Fasting at a glance: the running fast with its ring, or a way to start one. */
+function JejumCard() {
+  const t = useTheme();
+  const q = useFasting();
+  const now = useNow(30_000);
+  const f = q.data?.current;
+  if (q.isLoading) return null;
+  const start = f ? Date.parse(f.startedAt) : 0, end = f ? Date.parse(f.plannedEnd) : 0;
+  const scheduled = !!f && start > now;
+  const frac = f && !scheduled ? Math.min(1, (now - start) / (end - start)) : 0;
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel="Abrir jejum intermitente" onPress={() => router.push('/jejum')}>
+      <Card gap={12}>
+        <H2 right={<Icon name="chev-r" size={20} color={t.muted} />}>Jejum intermitente</H2>
+        {f ? (
+          <Row gap={14}>
+            <Ring size={74} frac={frac} stroke={9} label={`${Math.round(frac * 100)}% do jejum`}>
+              <T style={{ fontFamily: fonts.bold, fontSize: 14 }}>{f.hours} h</T>
+            </Ring>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 24 }}>{scheduled ? `Começa ${when(start, now)}` : now >= end ? 'Concluído! 🎉' : `Faltam ${dur(Math.ceil((end - now) / 60_000))}`}</T>
+              <T v="caption" tone="muted">{scheduled ? `Jejum de ${f.hours} h marcado` : now >= end ? 'Toque para encerrar' : `Termina às ${hhmm(end)} · ${dur(Math.round((now - start) / 60_000))} feitos`}</T>
+            </View>
+          </Row>
+        ) : (
+          <Row gap={12}>
+            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name="clock" size={24} color={t.text} /></View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>6, 8, 12, 14 ou 24 horas</T>
+              <T v="caption" tone="muted">{q.data?.completedCount ? `${q.data.completedCount} jejuns completos. Toque para começar outro.` : 'Escolha o horário, acompanhe e receba avisos.'}</T>
+            </View>
+          </Row>
+        )}
+      </Card>
+    </Pressable>
+  );
+}
 
 /** Força: each exercise trained with load, its weekly best as a small line, and how much it went up. */
 function Forca({ rows }: { rows: StrengthRow[] }) {
@@ -95,6 +134,7 @@ function ProgressoBody() {
         <>
           <Pulso p={q.data!} />
           <Destaques p={q.data!} />
+          <JejumCard />
           <Rotina p={q.data!} />
           <Composicao m={q.data!.measurements} onAdd={() => setSheet(true)} />
           <Medidas m={q.data!.measurements} heightCm={me.data?.profile.heightCm ?? null} onUpdate={() => setSheet(true)} />

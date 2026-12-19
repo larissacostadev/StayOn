@@ -56,7 +56,9 @@ export type ShoppingList = {
   meals: { id: number; time: string; name: string; optionId: number | null; options: { id: number; title: string }[] }[];
   groups: { name: string; items: { key: string; name: string; amount: string; detail: string | null; meals: string[] }[] }[];
 };
-export type ReminderSettings = { water: boolean; waterEvery: number; waterFrom: string; waterTo: string; meals: boolean; mealLead: number; devices: number; publicKey: string };
+export type ReminderSettings = { water: boolean; waterEvery: number; waterFrom: string; waterTo: string; meals: boolean; mealLead: number; fasting: boolean; devices: number; publicKey: string };
+export type Fast = { id: number; hours: number; startedAt: string; plannedEnd: string; endedAt: string | null; status: 'active' | 'scheduled' | 'done'; fastedMin: number; completed: boolean };
+export type Fasting = { current: Fast | null; history: Fast[]; completedCount: number; hours: number[] };
 export type ExerciseStats = { record: { loadKg: number; reps: number | null; date: string } | null; months: { month: string; maxLoad: number | null; maxReps: number | null }[]; weeks: { date: string; maxLoad: number | null; maxReps: number | null }[] };
 export type LastSets = { date: string | null; sets: { setNumber: number; reps: number | null; loadKg: number | null }[]; previousWeekMaxKg?: number | null; bestKg?: number | null };
 

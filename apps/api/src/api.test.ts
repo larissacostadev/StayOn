@@ -845,3 +845,47 @@ test('lembretes: aparelho, ajustes, refeição na hora (uma vez só), água e ap
   const cron = await fetch(`${base.replace(/\/api\/v1$/, "")}/cron/reminders`, { method: 'POST' });
   assert.equal(cron.status, 200);
 });
+
+test('jejum: começar, um por vez, ajustar o início, encerrar, histórico e notificações', async () => {
+  const { db } = await import('./db/index.js');
+  const { runReminders } = await import('./services/reminders.js');
+  assert.equal((await api('/fasting', { method: 'POST', json: { hours: 16 } })).status, 400, 'só 6, 8, 12, 14 ou 24');
+  const f = await api('/fasting', { method: 'POST', json: { hours: 14 } });
+  assert.equal(f.status, 201);
+  assert.equal(f.data.status, 'active');
+  assert.equal(Date.parse(f.data.plannedEnd) - Date.parse(f.data.startedAt), 14 * 3600_000);
+  assert.equal((await api('/fasting', { method: 'POST', json: { hours: 8 } })).status, 409, 'um jejum por vez');
+  // "Comecei às 20h": moving the start moves the end too.
+  const start = new Date(Date.now() - 3 * 3600_000).toISOString();
+  const moved = await api(`/fasting/${f.data.id}`, { method: 'PATCH', json: { startAt: start } });
+  assert.equal(moved.data.startedAt, start);
+  assert.ok(moved.data.fastedMin >= 179);
+  assert.equal((await api(`/fasting/${f.data.id}`, { method: 'PATCH', json: { plannedEnd: start } })).status, 400);
+
+  // Notifications: one hour before the end and at the end, once each.
+  const me = await db.prepare("SELECT u.id FROM users u JOIN profiles p ON p.user_id = u.id WHERE p.username = 'biamartins'").get() as { id: number };
+  await api('/push/subscribe', { method: 'POST', json: { endpoint: 'https://push.example.com/jejum', keys: { p256dh: 'x'.repeat(20), auth: 'yyyy' } } });
+  const got: { title: string; url: string }[] = [];
+  const fake = async (_s: unknown, p: { title: string; url: string }) => { got.push(p); return 'ok' as const; };
+  const end = Date.parse(moved.data.plannedEnd);
+  await runReminders(new Date(end - 3600_000 + 60_000), fake);
+  await runReminders(new Date(end + 60_000), fake);
+  await runReminders(new Date(end + 120_000), fake);
+  const fastNotes = got.filter((p) => p.url === '/jejum');
+  assert.deepEqual(fastNotes.map((p) => p.title), ['Falta 1 hora para o fim do jejum', 'Jejum concluído! 🎉']);
+  await db.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').run(me.id);
+
+  const ended = await api(`/fasting/${f.data.id}/end`, { method: 'POST' });
+  assert.equal(ended.data.status, 'done');
+  assert.equal(ended.data.completed, false, 'parou antes das 14 h');
+  const list = await api('/fasting');
+  assert.equal(list.data.current, null);
+  assert.equal(list.data.history[0].id, f.data.id);
+  assert.deepEqual(list.data.hours, [6, 8, 12, 14, 24]);
+
+  // A fast for later is "scheduled" and can be cancelled, not ended.
+  const later = await api('/fasting', { method: 'POST', json: { hours: 12, startAt: new Date(Date.now() + 2 * 3600_000).toISOString() } });
+  assert.equal(later.data.status, 'scheduled');
+  assert.equal((await api(`/fasting/${later.data.id}/end`, { method: 'POST' })).status, 409);
+  assert.equal((await api(`/fasting/${later.data.id}`, { method: 'DELETE' })).status, 204);
+});

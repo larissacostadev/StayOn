@@ -116,6 +116,10 @@ export default function Lembretes() {
       </Card>
 
       <Card gap={14}>
+        {toggle('Jejum', s.fasting ? 'Quando um jejum marcado começa, 1 hora antes do fim e no fim.' : 'Desligado', s.fasting, (v) => set({ fasting: v }))}
+      </Card>
+
+      <Card gap={14}>
         {toggle('Treino', workoutOn ? `${days ? `${days}, ` : 'Nos seus dias, '}às ${SLOTS[slot] ?? '18:30'}, se ainda não treinou.` : 'Desligado', workoutOn,
           (v) => saveMe.mutate({ notifications: { reminders: v } }, { onError: (e) => toast(e.message, 'error') }))}
         {workoutOn ? (

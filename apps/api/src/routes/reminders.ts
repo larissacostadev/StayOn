@@ -8,18 +8,18 @@ import { runReminders, sendToUser, vapidKeys } from '../services/reminders.js';
 export const reminders = Router();
 type R = Record<string, any>;
 
-const DEFAULTS = { water: true, waterEvery: 120, waterFrom: '08:00', waterTo: '21:00', meals: true, mealLead: 0 };
+const DEFAULTS = { water: true, waterEvery: 120, waterFrom: '08:00', waterTo: '21:00', meals: true, mealLead: 0, fasting: true };
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário no formato HH:MM');
 const settingsSchema = z.object({
   water: z.boolean(), waterEvery: z.number().int().min(30).max(360), waterFrom: time, waterTo: time,
-  meals: z.boolean(), mealLead: z.number().int().min(0).max(60),
+  meals: z.boolean(), mealLead: z.number().int().min(0).max(60), fasting: z.boolean(),
 }).partial();
 
 async function settingsOf(userId: number) {
   const s = await db.prepare('SELECT * FROM reminder_settings WHERE user_id = ?').get(userId) as R | undefined;
   const devices = (await db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?').get(userId) as R).n as number;
   return {
-    ...(s ? { water: !!s.water, waterEvery: s.water_every, waterFrom: s.water_from, waterTo: s.water_to, meals: !!s.meals, mealLead: s.meal_lead } : DEFAULTS),
+    ...(s ? { water: !!s.water, waterEvery: s.water_every, waterFrom: s.water_from, waterTo: s.water_to, meals: !!s.meals, mealLead: s.meal_lead, fasting: !!s.fasting } : DEFAULTS),
     devices, publicKey: (await vapidKeys()).publicKey,
   };
 }
@@ -31,9 +31,9 @@ reminders.put('/reminders', async (req, res) => {
   const cur = await settingsOf(req.userId);
   const n = { ...cur, ...b };
   if (n.waterFrom >= n.waterTo) throw new HttpError(400, 'O fim tem que ser depois do início.');
-  await db.prepare(`INSERT INTO reminder_settings (user_id, water, water_every, water_from, water_to, meals, meal_lead) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON DUPLICATE KEY UPDATE water = VALUES(water), water_every = VALUES(water_every), water_from = VALUES(water_from), water_to = VALUES(water_to), meals = VALUES(meals), meal_lead = VALUES(meal_lead)`)
-    .run(req.userId, n.water ? 1 : 0, n.waterEvery, n.waterFrom, n.waterTo, n.meals ? 1 : 0, n.mealLead);
+  await db.prepare(`INSERT INTO reminder_settings (user_id, water, water_every, water_from, water_to, meals, meal_lead, fasting) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE water = VALUES(water), water_every = VALUES(water_every), water_from = VALUES(water_from), water_to = VALUES(water_to), meals = VALUES(meals), meal_lead = VALUES(meal_lead), fasting = VALUES(fasting)`)
+    .run(req.userId, n.water ? 1 : 0, n.waterEvery, n.waterFrom, n.waterTo, n.meals ? 1 : 0, n.mealLead, n.fasting ? 1 : 0);
   res.json(await settingsOf(req.userId));
 });
 

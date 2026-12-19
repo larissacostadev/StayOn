@@ -228,6 +228,7 @@ me.get('/export', async (req, res) => {
     meals: await all('SELECT * FROM meals WHERE user_id = ?'),
     mealLogs: await all('SELECT * FROM meal_logs WHERE user_id = ? ORDER BY date'),
     water: await all('SELECT date, ml, created_at FROM water_logs WHERE user_id = ? ORDER BY id'),
+    fasts: await all('SELECT hours, started_at, planned_end, ended_at FROM fasts WHERE user_id = ? ORDER BY id'),
     healthConnections: await all('SELECT source, name, scopes, connected_at, last_sync_at, revoked_at FROM devices WHERE user_id = ?'),
     healthSamples: await all('SELECT type, start_at, end_at, value, origin FROM health_samples WHERE user_id = ? ORDER BY start_at'),
     posts: await all('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at'),
