@@ -16,9 +16,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <style id="expo-reset">
       html, body { height: 100%; }
+      html, body, #root { height: var(--app-h, 100%); }
       body { overflow: hidden; background: #150A2E; overscroll-behavior: none; }
-      #root { display: flex; height: 100%; flex: 1; }
+      #root { display: flex; flex: 1; }
     </style>
+    <script src="/viewport.js"></script>
   </head>
   <body>
     <noscript>Ative o JavaScript para usar o StayOn.</noscript>
