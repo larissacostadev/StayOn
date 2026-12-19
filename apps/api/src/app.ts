@@ -82,7 +82,7 @@ export function createApp() {
     const page = (res: express.Response) => {
       res.setHeader('Content-Security-Policy', [
         "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
-        "media-src 'self' blob:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self' blob:",
+        "media-src 'self' blob:", "font-src 'self' data:", "connect-src 'self' blob:", "worker-src 'self' blob:",
         "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
       ].join('; '));
       // Camera, microphone (dictation) and location (GPS runs) only for this site.

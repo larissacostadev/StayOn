@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon';
 import { Orb } from '@/components/Orb';
 import { GradientBox } from '@/components/Layout';
 import { T } from '@/components/Text';
+import { unlockAudio } from '@/lib/unlockAudio';
 import { abandonRecording, micLevel, say, startRecording, stopRecording, stopSpeaking, transcribe } from '@/lib/voice';
 import { brand, fonts } from '@/theme/tokens';
 
@@ -122,6 +123,7 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
   }, []);
 
   const tapOrb = () => {
+    unlockAudio();
     if (phase === 'listening') void finish();
     else if (phase === 'speaking') void stopSpeaking(); // `say` resolves and listening starts again
     else if (phase === 'error') void listen();
@@ -146,7 +148,7 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
           )}
         </View>
 
-        <ScrollView style={{ maxHeight: 210 }} contentContainerStyle={{ gap: 10 }}>
+        <ScrollView style={{ maxHeight: 210, flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
           {heard ? <T style={{ fontSize: 14, lineHeight: 20, color: brand.heroMuted }}><T style={{ fontSize: 14, fontFamily: fonts.bold, color: brand.heroMuted }}>Você: </T>{heard}</T> : null}
           {reply ? <T style={{ fontSize: 16, lineHeight: 23, color: '#FFFFFF' }}>{reply}</T> : null}
         </ScrollView>

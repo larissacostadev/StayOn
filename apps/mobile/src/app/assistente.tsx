@@ -15,6 +15,7 @@ import { T } from '@/components/Text';
 import { VoiceCall } from '@/components/VoiceCall';
 import { confirmAction } from '@/lib/confirm';
 import { abandonRecording, startRecording, stopRecording, transcribe } from '@/lib/voice';
+import { unlockAudio } from '@/lib/unlockAudio';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -142,6 +143,7 @@ export default function Assistente() {
   const toggleDictation = async () => {
     if (dictation === 'transcribing') return;
     if (dictation === 'recording') { void stopDictation(); return; }
+    unlockAudio();
     if (!voiceReady()) return;
     const ok = await startRecording().catch(() => false);
     if (!ok) { toast('Permita o microfone nos Ajustes do iPhone para ditar.', 'error'); return; }
@@ -176,7 +178,7 @@ export default function Assistente() {
             <T style={{ fontFamily: fonts.bold, fontSize: 17 }}>On</T>
             <T style={{ fontSize: 13 }} tone="muted" numberOfLines={1}>Seu assistente</T>
           </View>
-          <IconButton name="call" label="Conversar por voz" bordered={false} bg={t.surface2} onPress={() => { if (dictation === 'idle' && voiceReady()) setCall(true); }} />
+          <IconButton name="call" label="Conversar por voz" bordered={false} bg={t.surface2} onPress={() => { unlockAudio(); if (dictation === 'idle' && voiceReady()) setCall(true); }} />
           <IconButton name="more" label="Opções" bordered={false} bg="transparent" onPress={() => setMenu(true)} />
         </Row>
         {demo ? (
