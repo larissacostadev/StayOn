@@ -99,12 +99,17 @@ export default function Inicio() {
   const me = useMe();
   const refresh = () => { feed.refetch(); me.refetch(); unread.refetch(); };
   return (
-    <Screen refreshing={feed.isRefetching} onRefresh={refresh}>
-      <Row gap={8}>
-        <View style={{ flex: 1 }}><Logo height={30} track={t.track} /></View>
-        <IconButton name="comment" label={`Mensagens${unread.data?.unread ? `, ${unread.data.unread} novas` : ''}`} badge={unread.data?.unread} onPress={() => router.push('/mensagens')} />
+    <Screen refreshing={feed.isRefetching} onRefresh={refresh} header={
+      // Fixed at the top: notifications on the left, logo in the middle, search and messages on the right.
+      <Row gap={8} style={{ justifyContent: 'space-between' }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, alignItems: 'center' }} pointerEvents="none"><Logo height={28} track={t.track} /></View>
         <IconButton name="bell" label="Notificações" onPress={() => toast('Nenhuma notificação nova.')} />
+        <Row gap={8}>
+          <IconButton name="search" label="Buscar pessoas" onPress={() => router.push('/busca')} />
+          <IconButton name="comment" label={`Mensagens${unread.data?.unread ? `, ${unread.data.unread} novas` : ''}`} badge={unread.data?.unread} onPress={() => router.push('/mensagens')} />
+        </Row>
       </Row>
+    }>
 
       <Pressable accessibilityRole="button" accessibilityLabel="Pergunte ao On: como foi a minha semana?" onPress={() => router.push('/assistente')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingLeft: 12, paddingRight: 10, borderRadius: 22, backgroundColor: t.surface, borderWidth: 1.5, borderColor: brand.heroAccent }}>

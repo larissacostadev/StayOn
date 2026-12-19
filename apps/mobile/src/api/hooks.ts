@@ -157,6 +157,8 @@ export const useUsernameAvailable = (u: string, enabled: boolean) => useQuery({ 
 // ------------------------------------------------------------------ feed & posts
 export const useFeed = (filter = 'following') => useQuery({ queryKey: qk.feed(filter), queryFn: () => api<Post[]>('/feed', { query: { filter } }) });
 export const usePost = (id: number) => useQuery({ queryKey: qk.post(id), queryFn: () => api<Post>(`/posts/${id}`) });
+/** People by name or @username (at least 2 letters). */
+export const useSearchUsers = (q: string) => useQuery({ queryKey: ['searchUsers', q], enabled: q.length >= 2, queryFn: () => api<import('./types').UserCard[]>('/users', { query: { q } }) });
 export const useTodayOn = () => useQuery({ queryKey: qk.todayOn, queryFn: () => api<TodayOn[]>('/today-on') });
 
 function postForm(b: { title?: string; body?: string; activityId?: number; media?: { uri: string; mimeType?: string | null; fileName?: string | null }[]; removeMediaIds?: number[] }) {

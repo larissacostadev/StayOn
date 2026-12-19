@@ -12,14 +12,16 @@ import { T } from './Text';
 import { Aurora } from './Glass';
 
 /** Scrollable screen with the design's 20 px margins and 20 px gaps. */
-export function Screen({ children, bottom, refreshing, onRefresh, bg, gap = 20, padTop = true, scroll = true, dark, aurora }: {
+export function Screen({ children, header, bottom, refreshing, onRefresh, bg, gap = 20, padTop = true, scroll = true, dark, aurora }: {
   children: ReactNode; bottom?: ReactNode; refreshing?: boolean; onRefresh?: () => void; bg?: string; gap?: number; padTop?: boolean; scroll?: boolean; dark?: boolean;
+  /** Stays at the top while the content scrolls under it. */
+  header?: ReactNode;
   /** Soft orange/violet blobs behind the content, for screens built from glass cards. */
   aurora?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const content = <View style={{ gap, paddingHorizontal: 20, paddingTop: padTop ? insets.top + 12 : 12, paddingBottom: bottom ? 20 : insets.bottom + 110 }}>{children}</View>;
+  const content = <View style={{ gap, paddingHorizontal: 20, paddingTop: header ? 8 : padTop ? insets.top + 12 : 12, paddingBottom: bottom ? 20 : insets.bottom + 110 }}>{children}</View>;
   const body = scroll ? (
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={brand.brasaSolid} /> : undefined}>
@@ -33,6 +35,7 @@ export function Screen({ children, bottom, refreshing, onRefresh, bg, gap = 20, 
           {bg ? null : <LinearGradient colors={t.glow} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 520 }} />}
         </View>
       )}
+      {header ? <View style={{ paddingHorizontal: 20, paddingTop: insets.top + 12, paddingBottom: 10 }}>{header}</View> : null}
       <View style={{ flex: 1 }}>{body}</View>
       {bottom ? <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: dark ? 'transparent' : t.tabBar, borderTopLeftRadius: 28, borderTopRightRadius: 28,
         shadowColor: brand.deep, shadowOpacity: dark ? 0 : 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -6 }, elevation: dark ? 0 : 6 }}>{bottom}</View> : null}

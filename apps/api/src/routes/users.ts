@@ -21,8 +21,11 @@ users.get('/today-on', async (req, res) => {
   res.json(list);
 });
 
+/** LIKE pattern for a search term: % and _ typed by the person are literal. */
+export const likeOf = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
 users.get('/users', async (req, res) => {
-  const q = `%${String(req.query.q ?? '').trim()}%`;
+  const q = likeOf(String(req.query.q ?? '').trim().slice(0, 60));
   const rows = await db.prepare(`SELECT user_id AS id FROM profiles WHERE (display_name LIKE ? OR username LIKE ?) AND user_id != ? LIMIT 20`).all(q, q, req.userId) as R[];
   res.json(await Promise.all(rows.map(async (r) => await userCard(r.id))));
 });

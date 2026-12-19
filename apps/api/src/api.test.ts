@@ -226,6 +226,14 @@ test('social, mensagens e assistente em modo demonstração', async () => {
   assert.equal(conv.data.messages.length, 4);
 });
 
+test('busca de pessoas: nome ou @usuário, sem a própria pessoa', async () => {
+  const people = await api('/users?q=Camila');
+  assert.ok(people.data.some((u: { name: string }) => u.name === 'Camila Rocha'));
+  assert.ok((await api('/users?q=camirocha')).data.length > 0);
+  assert.equal((await api('/users?q=%25')).data.length, 0); // % digitado é literal
+  assert.ok(!(await api('/users?q=Bia')).data.some((u: { username: string }) => u.username === 'biamartins'));
+});
+
 test('percurso de GPS, privacidade, filtros do feed e exportação', async () => {
   const route = Array.from({ length: 40 }, (_, i) => [-30.04 + i * 0.0004, -51.21 + Math.sin(i / 5) * 0.001]);
   const run = await api('/activities', { method: 'POST', json: { type: 'run', title: 'Corrida com GPS', durationS: 1500, distanceM: 5000, route } });
