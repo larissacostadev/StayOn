@@ -58,11 +58,14 @@ Inclui conta, perfil, consentimentos, atividades, séries, treinos, exercícios 
 
 ## Termos e política
 
-Telas `app/legal/termos.tsx` e `app/legal/privacidade.tsx`, abertas mesmo sem login. São **texto inicial**, honesto sobre o que o app faz hoje, mas **precisam de revisão de advogado** antes de ir para as lojas. Pontos que dependem de você:
+Telas `app/legal/termos.tsx` e `app/legal/privacidade.tsx`, abertas mesmo sem login, com o texto escrito pela responsável pelo produto (versão de 18/12/2026), mostrado como foi escrito (o componente `T` tem a opção `raw`, que não converte maiúsculas). No fim das duas aparece o aviso de documento preliminar.
 
-- Razão social, CNPJ e e-mail do encarregado (DPO): preencha `CONTROLLER` em `apps/mobile/src/components/Legal.tsx`. Enquanto estiver vazio, as telas mostram o aviso "Texto inicial, em revisão jurídica".
-- Idade mínima: o texto diz 18 anos. Se quiser permitir menores, muda a regra (pede consentimento dos pais) e o texto.
-- Fornecedores (hospedagem, e-mail, IA): listar nominalmente quando a Fase 10 escolher.
+Antes de ir para as lojas:
+
+- Revisão jurídica.
+- Preencher responsável, razão social, CNPJ e e-mail de privacidade (hoje `[A DEFINIR]`) nos dois arquivos.
+- Listar os fornecedores (hospedagem, e-mail, IA) quando a Fase 10 os escolher.
+- Se o texto mudar de forma relevante, trocar `LEGAL_VERSION` (mobile) e `PRIVACY_VERSION` (API) para pedir o aceite de novo.
 
 ## Testes
 

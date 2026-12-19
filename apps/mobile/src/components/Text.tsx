@@ -19,7 +19,7 @@ const V: Record<Variant, TextStyle> = {
   strong: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
 };
 
-export type TProps = TextProps & { v?: Variant; color?: string; tone?: 'text' | 'text2' | 'muted' | 'brasa' | 'inverse'; center?: boolean; size?: number };
+export type TProps = TextProps & { v?: Variant; color?: string; tone?: 'text' | 'text2' | 'muted' | 'brasa' | 'inverse'; center?: boolean; size?: number; /** Show the text exactly as written (legal texts): no sentence case. */ raw?: boolean };
 
 /**
  * Fonts with tall vertical metrics (Saira Condensed: ascender 1.135 em, descender 0.439 em) clip on iOS.
@@ -54,7 +54,7 @@ const InText = createContext(false);
 
 /** "54", "5.957", "1h04", "12:48", "+313", "2/5", "−1,2" → drawn with the dot-matrix digits. */
 const NUMERIC = /^[+\-−–~≈]?\s?[\d.,:/%×]*\d[\d.,:/%×]*\s?(h\d{0,2}|min|s)?$/;
-const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO', 'XP']);
+const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO', 'XP', 'LGPD', 'CNPJ', 'ANPD', 'DPO', 'CPF']);
 /**
  * Headings were written in capitals for the old condensed face. The new face reads in sentence case:
  * "TREINO C CONCLUÍDO." → "Treino C concluído.", "SEU StayOn ESTÁ ON." keeps the brand and "ON".
@@ -76,7 +76,7 @@ function sentence(s: string) {
   }).join('');
 }
 
-export function T({ v = 'body', color, tone = 'text', center, size, style, ...rest }: TProps) {
+export function T({ v = 'body', color, tone = 'text', center, size, style, raw, ...rest }: TProps) {
   const t = useTheme();
   const nested = useContext(InText);
   const c = color ?? { text: t.text, text2: t.text2, muted: t.muted, brasa: t.brasaText, inverse: brand.creme }[tone];
@@ -91,7 +91,7 @@ export function T({ v = 'body', color, tone = 'text', center, size, style, ...re
   let children = rest.children;
   // "SUGESTÃO DO {name}" arrives as several strings: read it as one line.
   if (Array.isArray(children) && children.length > 1 && children.every((c) => typeof c === 'string' || typeof c === 'number')) children = children.join('');
-  if (!nested && typeof children === 'string' && (v === 'label' || /[A-ZÀ-Ý]{3,}[^a-zà-ÿ]*$|[A-ZÀ-Ý]{3,}\s[A-ZÀ-Ý]{2,}/.test(children))) children = sentence(children);
+  if (!raw && !nested && typeof children === 'string' && (v === 'label' || /[A-ZÀ-Ý]{3,}[^a-zà-ÿ]*$|[A-ZÀ-Ý]{3,}\s[A-ZÀ-Ý]{2,}/.test(children))) children = sentence(children);
   if (flat.fontFamily === fonts.display && !nested) {
     const txt = typeof children === 'string' || typeof children === 'number' ? String(children) : null;
     if (txt != null && NUMERIC.test(txt) && (flat.fontSize ?? 28) >= 44) {
@@ -99,7 +99,7 @@ export function T({ v = 'body', color, tone = 'text', center, size, style, ...re
       const fs = flat.fontSize ?? 28;
       flat = { ...flat, fontFamily: fonts.digits, fontSize: Math.round(fs * 0.92), lineHeight: Math.max(flat.lineHeight ?? 0, Math.round(fs * 1.05)), letterSpacing: 0 };
     } else if (txt != null && !NUMERIC.test(txt)) {
-      children = sentence(txt);
+      if (!raw) children = sentence(txt);
       flat = { ...flat, letterSpacing: flat.letterSpacing ?? -0.02 * (flat.fontSize ?? 20), lineHeight: Math.max(flat.lineHeight ?? 0, Math.round((flat.fontSize ?? 20) * 1.12)) };
     }
   }
