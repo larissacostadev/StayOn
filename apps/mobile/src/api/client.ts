@@ -34,7 +34,8 @@ type Opts = { method?: string; json?: unknown; form?: FormData; query?: Record<s
 type Tokens = { accessToken: string; refreshToken: string; user: { id: number; role: 'user' | 'pro' } };
 
 /** Saves the tokens of a sign-in, sign-up or refresh. */
-export const saveTokens = (t: Tokens) => setSession({ accessToken: t.accessToken, refreshToken: t.refreshToken, userId: t.user.id, role: t.user.role });
+let tokenAt = 0;
+export const saveTokens = (t: Tokens) => { tokenAt = Date.now(); return setSession({ accessToken: t.accessToken, refreshToken: t.refreshToken, userId: t.user.id, role: t.user.role }); };
 
 let refreshing: Promise<boolean> | null = null;
 /** One refresh at a time, even when several requests get 401 together. */
@@ -64,17 +65,27 @@ async function request(path: string, opts: Opts): Promise<Response> {
   const timer = setTimeout(() => ctrl.abort(), opts.form ? 120_000 : 30_000);
   try {
     return await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctrl.signal });
-  } catch {
+  } catch (e) {
     if (!isOnline()) throw new ApiError(0, 'Você está sem internet. Assim que a conexão voltar, é só tentar de novo.');
     if (ctrl.signal.aborted) throw new ApiError(0, 'O StayOn demorou demais para responder. Tente de novo.');
     throw new ApiError(0, __DEV__
-      ? `Não consegui falar com a API em ${API_URL}. Confira se ela está rodando no seu Mac (npm run api, na pasta do projeto) e se o celular está no mesmo Wi‑Fi.`
+      ? `Não consegui falar com a API em ${API_URL}. Confira se ela está rodando no seu Mac (npm run api, na pasta do projeto) e se o celular está no mesmo Wi‑Fi. (${e instanceof Error ? e.message : String(e)})`
       : 'Não foi possível falar com o StayOn agora. Confira sua conexão e tente de novo.');
   } finally { clearTimeout(timer); }
 }
 
 export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
-  let res = await request(path, opts);
+  // Access tokens last 15 minutes: refresh first before an upload, so a big body is never refused midway.
+  if (opts.form && opts.auth !== false && getSession() && Date.now() - tokenAt > 12 * 60_000) await refreshSession();
+  let res: Response;
+  try {
+    res = await request(path, opts);
+  } catch (e) {
+    // An upload with an expired session can be cut short by the server (401 before the file is read),
+    // which the phone reports as a network error. Renew the session once and send again.
+    if (!(opts.form && e instanceof ApiError && e.status === 0 && isOnline() && opts.auth !== false && getSession() && (await refreshSession()))) throw e;
+    res = await request(path, opts);
+  }
   // Access tokens last 15 minutes: renew once and repeat the request.
   if (res.status === 401 && opts.auth !== false && getSession() && (await refreshSession())) res = await request(path, opts);
   if (res.status === 204) return undefined as T;

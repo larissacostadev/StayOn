@@ -1,4 +1,5 @@
 import { AudioModule, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, type AudioRecorder } from 'expo-audio';
+import { File } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 import { api, filePart } from '@/api/client';
@@ -78,6 +79,11 @@ export function micLevel(): number {
 
 /** Sends the clip to the server and gets the text. The server does not keep the audio. */
 export async function transcribe(uri: string): Promise<string> {
+  if (Platform.OS !== 'web') {
+    let ok = true;
+    try { const f = new File(uri); ok = f.exists && (f.size ?? 0) > 0; } catch { ok = true; }
+    if (!ok) throw new Error('A gravação não foi salva no celular. Tente de novo.');
+  }
   const form = new FormData();
   if (Platform.OS === 'web') form.append('audio', await (await fetch(uri)).blob(), 'fala.webm');
   else form.append('audio', filePart(uri, 'fala.m4a', 'audio/mp4'));
