@@ -149,14 +149,21 @@ export function EmptyHero({ icon, title, sub }: { icon: IconName; title: string;
 // ------------------------------------------------------------------ bottom sheet
 export function Sheet({ visible, onClose, children, title }: { visible: boolean; onClose: () => void; children: ReactNode; title?: string }) {
   const t = useTheme();
+  const glass = t.surface.startsWith('rgba');
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: t.scrim }} onPress={onClose} />
-      <View style={{ backgroundColor: t.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, paddingBottom: insets.bottom + 20, gap: 6 }}>
-        <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.borderStrong, marginBottom: 8 }} />
+      {/* Glass palettes have translucent surfaces: the sheet gets the palette's solid background under its surface,
+          so the screen behind never shows through, and a fine edge along the top. */}
+      <View style={{ backgroundColor: glass ? t.bg : t.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden',
+        borderWidth: 1, borderBottomWidth: 0, borderColor: t.mode === 'dark' ? 'rgba(255,255,255,0.14)' : t.border,
+        shadowColor: brand.deep, shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 12 }}>
+      <View style={{ backgroundColor: glass ? t.surface : 'transparent', paddingHorizontal: 20, paddingTop: 10, paddingBottom: insets.bottom + 20, gap: 6 }}>
+        <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.3)' : t.borderStrong, marginBottom: 8 }} />
         {title ? <T v="h2" style={{ marginBottom: 6 }}>{title}</T> : null}
         {children}
+      </View>
       </View>
     </Modal>
   );
