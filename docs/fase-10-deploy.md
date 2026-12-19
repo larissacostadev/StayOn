@@ -111,9 +111,9 @@ Como a sessão funciona na web: o token de renovação fica num cookie `HttpOnly
 
 Limites da versão web: não lê o Apple Saúde, o GPS só grava com o app aberto na tela, e a primeira abertura depois de 15 min parado demora (o Render acorda).
 
-## 4c. Contas de demonstração (Bia, Ana…) em produção
+## 4c. Contas de demonstração (comunidade) em produção
 
-Cria as contas de teste com os dados de exemplo **sem apagar nada** do banco. A senha da Bia e da Ana é você quem escolhe, digitando só no Terminal (ela não aparece na tela). As outras contas demo ganham senhas aleatórias.
+Cria 17 contas (Bia, Ana, Camila, Mariana, Pedro, Larissa…) com treinos, corridas, publicações, curtidas, comentários e seguidores, **sem apagar nada** do banco. Todas usam a mesma senha, que você escolhe no Terminal.
 
 No Terminal do Mac, na pasta `StayOn/apps/api`:
 
@@ -121,12 +121,11 @@ No Terminal do Mac, na pasta `StayOn/apps/api`:
 npm run demo:add
 ```
 
-Ele usa o servidor do `DATABASE_URL` do `.env`, mas grava sempre no banco `stayon` (o do app online), mesmo que o `.env` aponte para o `stayon_dev`. A primeira linha mostra onde gravou.
+Ele usa o servidor do `DATABASE_URL` do `.env`, mas grava sempre no banco `stayon` (o do app online), mesmo que o `.env` aponte para o `stayon_dev`. A primeira linha mostra onde gravou e o fim lista os e-mails (`nome.demo@example.com`). O domínio `example.com` não recebe e-mail.
 
-Depois entre no app com `bia.demo@example.com` ou `ana.demo@example.com`. O domínio `example.com` não recebe e-mail, então nenhum código vai para pessoas reais.
-
-- Os desafios de exemplo não são criados (todo mundo veria).
-- As publicações da Bia e dos amigos aparecem nos filtros do feed e a Ana aparece na busca de profissionais. Para tirar tudo: `npm run demo:remove`.
+- Essas contas viram "perfis sugeridos": quem já tinha conta passa a segui-las, e toda conta nova começa seguindo (dá para deixar de seguir).
+- Os desafios de exemplo não são criados.
+- Para tirar tudo: `npm run demo:remove`.
 
 ## 5. Ainda falta para lançar de verdade
 

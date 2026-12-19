@@ -30,6 +30,13 @@ users.get('/users', async (req, res) => {
   res.json(await Promise.all(rows.map(async (r) => await userCard(r.id))));
 });
 
+/** Suggested profiles the person doesn't follow yet ("Sugestões para seguir" in search). */
+users.get('/users/suggested', async (req, res) => {
+  const rows = await db.prepare(`SELECT user_id AS id FROM profiles WHERE featured = 1 AND user_id != ?
+    AND user_id NOT IN (SELECT following_id FROM follows WHERE follower_id = ?) ORDER BY user_id LIMIT 12`).all(req.userId, req.userId) as R[];
+  res.json(await Promise.all(rows.map(async (r) => await userCard(r.id))));
+});
+
 users.get('/users/:id', async (req, res) => {
   const id = idParam(req);
   const p = await db.prepare('SELECT * FROM profiles WHERE user_id = ?').get(id) as R | undefined;

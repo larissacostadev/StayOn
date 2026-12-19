@@ -60,6 +60,8 @@ authPublic.post('/register', signUpLimit, async (req, res) => {
       .run(id, b.displayName, await uniqueUsername(b.displayName.split(' ')[0] || b.email.split('@')[0]), initialsOf(b.displayName));
     await recordConsent(id, 'terms', true);
     await recordConsent(id, 'health', true);
+    // Starts following the suggested profiles, so the feed isn't empty (unfollow any time).
+    await db.prepare('INSERT INTO follows (follower_id, following_id) SELECT ?, user_id FROM profiles WHERE featured = 1 AND user_id != ?').run(id, id);
     return id;
   });
   await audit(userId, 'signup', clientIp(req), { terms: TERMS_VERSION });

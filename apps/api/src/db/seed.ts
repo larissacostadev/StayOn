@@ -7,7 +7,7 @@ import { config } from '../lib/config.js';
 
 const reset = process.argv.includes('--reset');
 // --add-demo: adds the demo accounts to a database that already has real people (production included),
-// without erasing anything. Bia and Ana get a private password typed here; the others get a random one.
+// without erasing anything. All of them get one private password, typed here.
 // --remove-demo: deletes those demo accounts again (and everything tied to them).
 const addDemo = process.argv.includes('--add-demo');
 const removeDemo = process.argv.includes('--remove-demo');
@@ -42,9 +42,9 @@ async function askHidden(question: string): Promise<string> {
 
 const { db, tx, pool, syncLibraryPhotos, dropAll, applySchema } = await import('./index.js');
 const { MEAL_OPTIONS } = await import('./recipes.js');
+const { COMMUNITY, CHEERS } = await import('./community.js');
 const { today, addDays, weekStart, initialsOf } = await import('../lib/util.js');
 const { hashPasswordSync, passwordProblem } = await import('../lib/passwords.js');
-const { randomBytes } = await import('node:crypto');
 
 if (removeDemo) {
   const ids = (await db.prepare('SELECT id FROM users WHERE email LIKE ?').all(`%${DEMO_DOMAIN}`) as { id: number }[]).map((r) => r.id);
@@ -69,13 +69,13 @@ if (addDemo) {
   }
   let pwd = process.env.DEMO_PASSWORD ?? '';
   if (!pwd) {
-    pwd = await askHidden('Senha para entrar como Bia e Ana (não aparece ao digitar): ');
+    pwd = await askHidden('Senha das contas demo (não aparece ao digitar): ');
     if (pwd !== await askHidden('Digite a senha de novo: ')) { console.error('As senhas não são iguais.'); await pool.end(); process.exit(1); }
   }
   // Demo accounts hold only sample data, so a common test password (like stayon123) is accepted here, with a warning.
   const problem = passwordProblem(pwd);
   if (problem && !problem.includes('muito comum')) { console.error(problem); await pool.end(); process.exit(1); }
-  if (problem) console.log('⚠️  Senha fácil de adivinhar: quem souber pode entrar como Bia ou Ana no app online.');
+  if (problem) console.log('⚠️  Senha fácil de adivinhar: quem souber pode entrar nas contas demo no app online.');
   privateHash = hashPasswordSync(pwd);
 } else {
   if (reset) {
@@ -111,16 +111,16 @@ await tx(async () => {
   // ------------------------------------------------------------------ users
   const insUser = db.prepare("INSERT INTO users (email, password_hash, role, email_verified_at) VALUES (?, ?, ?, UTC_TIMESTAMP())");
   const seedHash = hashPasswordSync('stayon123'); // same test password for every demo account (normal seed only)
-  const PRIVATE = new Set(['bia', 'ana']);
   const demoEmail = (email: string) => addDemo ? `${email.split('@')[0]}${DEMO_DOMAIN}` : email;
-  const demoHash = (key: string) => !addDemo ? seedHash : PRIVATE.has(key) ? privateHash : hashPasswordSync(randomBytes(18).toString('base64url'));
+  // --add-demo: every demo account gets the private password typed in the Terminal, so the owner can open any of them.
+  const demoHash = () => addDemo ? privateHash : seedHash;
   const insProfile = db.prepare(`INSERT INTO profiles (user_id, display_name, full_name, username, initials, bio, city, avatar_tone, level, focus_modality, modalities, goals,
       training_days, reminder_slot, phone, birth_date, sex, height_cm, address, weekly_goal, pro_title, onboarding_done, password_changed_at)
     VALUES (@user_id, @display_name, @full_name, @username, @initials, @bio, @city, @avatar_tone, @level, @focus, @modalities, @goals, @days, @slot, @phone, @birth, @sex, @height, @address, @weekly, @pro_title, @done, @pwd)`);
 
   const people: Record<string, number> = {};
   const mk = async (key: string, email: string, role: 'user' | 'pro', p: Partial<Record<string, unknown>> & { display_name: string; username: string }) => {
-    const id = Number((await insUser.run(demoEmail(email), demoHash(key), role)).lastInsertRowid);
+    const id = Number((await insUser.run(demoEmail(email), demoHash(), role)).lastInsertRowid);
     await insProfile.run({
       user_id: id, full_name: p.display_name, initials: initialsOf(p.display_name), bio: '', city: 'Porto Alegre, RS', avatar_tone: 'damasco', level: 'Intermediário',
       focus: null, modalities: '[]', goals: '[]', days: '[]', slot: null, phone: null, birth: null, sex: null, height: null, address: '{}', weekly: 5, pro_title: null, done: 1, pwd: null,
@@ -342,6 +342,38 @@ await tx(async () => {
   ];
   for (const [i, v] of series.entries()) { await insM.run(bia, addDays(T, -(5 - i) * 30 - 2), ...v); }
 
+  // ------------------------------------------------------------------ the wider community (db/community.ts)
+  const addMin = (hhmm: string, m: number) => { const [h, mm] = hhmm.split(':').map(Number); const t = Math.min(23 * 60 + 59, h! * 60 + mm! + m); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+  const crowd: number[] = [];
+  for (const c of COMMUNITY) {
+    crowd.push(await mk(c.key, `${c.key}@email.com`, 'user', { display_name: c.name, username: c.username, avatar_tone: c.tone, level: c.level, focus: c.focus, modalities: JSON.stringify(c.modalities), city: c.city, bio: c.bio }));
+  }
+  for (const [i, id] of crowd.entries()) {
+    for (let k = 1; k <= 4; k++) await follow.run(id, crowd[(i + k) % crowd.length]);
+    await follow.run(id, bia); await follow.run(id, camila);
+  }
+  for (const id of crowd.slice(0, 5)) await follow.run(bia, id);
+  const fans = [...crowd, bia, camila, lucas, julia, theo, ana];
+  let n = 0;
+  const publish = async (uid: number, activityId: number | null, kind: string, title: string, body: string, day: number, time: string) => {
+    const pid = Number((await insPost.run(uid, activityId, kind, title, body, null, at(addDays(T, day), time))).lastInsertRowid);
+    const others = fans.filter((f) => f !== uid);
+    const likes = Math.min(others.length, 3 + (n * 7) % 9);
+    for (let k = 0; k < likes; k++) await insLike.run(pid, others[(n * 5 + k) % others.length]!);
+    if (n % 3 !== 1) await insCom.run(pid, others[(n * 7 + 1) % others.length], CHEERS[n % CHEERS.length], at(addDays(T, day), addMin(time, 35)), null);
+    if (n % 4 === 0) await insCom.run(pid, others[(n * 11 + 4) % others.length], CHEERS[(n + 3) % CHEERS.length], at(addDays(T, day), addMin(time, 80)), null);
+    n++;
+  };
+  for (const [i, c] of COMMUNITY.entries()) {
+    const uid = crowd[i]!;
+    for (const a of c.acts) {
+      const aid = await act({ user_id: uid, type: a.type, title: a.title, place: a.place, started_at: at(addDays(T, a.day), a.time), duration_s: a.min * 60, distance_m: a.km ? Math.round(a.km * 1000) : null,
+        calories: a.kcal, sets: a.sets ?? null, volume: a.volume ?? null, hr: 128 + (n * 7) % 30 });
+      await publish(uid, aid, 'activity', a.title, a.body, a.day, addMin(a.time, a.min + 15));
+    }
+    for (const x of c.texts ?? []) await publish(uid, null, 'text', x.title, x.body, x.day, x.time);
+  }
+
   // ------------------------------------------------------------------ challenges & achievements
   // Challenges are shown to everyone: --add-demo does not create them, so real people never see a demo challenge.
   if (!addDemo) {
@@ -426,6 +458,10 @@ await tx(async () => {
   await insK.run(julia, ana, `${addDays(T, 5)}T07:30`, 'presencial', 'Nova avaliação física', 'stayon-demo-julia-ana', ana);
 
   const demoIds = Object.values(people).join(','); // only the accounts created here: real people's data is never touched
+  // Suggested profiles: new accounts start following them (routes/auth.ts) and they show in "Sugestões para seguir".
+  await db.prepare(`UPDATE profiles SET featured = 1 WHERE user_id IN (${demoIds})`).run();
+  // People who already had an account (production) follow them too, so their feed has posts.
+  if (addDemo) await db.prepare(`INSERT IGNORE INTO follows (follower_id, following_id) SELECT u.id, p.user_id FROM users u JOIN profiles p ON p.featured = 1 WHERE u.id NOT IN (${demoIds})`).run();
   // Demo GPS tracks for recent outdoor activities (loops around Porto Alegre parks), so maps have a path.
   const recent = await db.prepare(`SELECT id, distance_m FROM activities WHERE type IN ('run', 'walk', 'bike') AND distance_m > 0 AND started_at >= ? AND user_id IN (${demoIds})`).all(addDays(T, -45)) as { id: number; distance_m: number }[];
   const centers: [number, number][] = [[-30.0385, -51.2135], [-30.0560, -51.2350], [-30.0280, -51.1990]];
@@ -448,7 +484,8 @@ await tx(async () => {
   await db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'health', '2026-12', 1 FROM users WHERE id IN (${demoIds})`).run();
 });
 
+const created = addDemo ? (await db.prepare('SELECT email FROM users WHERE email LIKE ? ORDER BY id').all(`%${DEMO_DOMAIN}`) as { email: string }[]).map((r) => r.email) : [];
 await pool.end();
 console.log(addDemo
-  ? `Contas demo criadas. Entre com bia${DEMO_DOMAIN} ou ana${DEMO_DOMAIN} e a senha que você digitou.`
+  ? `${created.length} contas demo criadas, todas com a senha que você digitou:\n${created.map((e) => `  ${e}`).join('\n')}`
   : 'Banco criado com a usuária demo Bia Martins (senha de teste: stayon123).');
