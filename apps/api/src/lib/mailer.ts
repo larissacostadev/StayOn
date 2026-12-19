@@ -22,6 +22,7 @@ export async function sendMail(mail: Mail): Promise<void> {
     });
     // Brevo's reason (no secrets in it), e.g. sender not confirmed or IP not authorised.
     if (!res.ok) throw new Error(`Envio de e-mail falhou (Brevo ${res.status}): ${(await res.text().catch(() => '')).slice(0, 300)}`);
+    console.log(`✉️  E-mail aceito pelo Brevo: "${mail.subject}" para ${maskEmail(mail.to)}`);
     return;
   }
   if (config.MAIL_PROVIDER === 'resend') {
@@ -43,3 +44,6 @@ export function parseFrom(from: string): { name: string; email: string } {
   const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
   return m ? { name: m[1] || 'StayOn', email: m[2].trim() } : { name: 'StayOn', email: from.trim() };
 }
+
+/** "larissa@gmail.com" → "la***@gmail.com" (logs never carry the full address). */
+const maskEmail = (e: string) => e.replace(/^(.{0,2}).*@/, '$1***@');

@@ -102,6 +102,7 @@ authPublic.post('/password/forgot', forgotLimit, async (req, res) => {
     await countEvent(key);
     const u = await db.prepare('SELECT id, email FROM users WHERE lower(email) = ?').get(b.email) as R | undefined;
     if (u) { await issueCode(u.id, u.email, 'reset'); await audit(u.id, 'password_reset_requested', clientIp(req)); }
+    else console.log('Esqueci a senha: nenhuma conta com esse e-mail (nada enviado).');
   }
   res.json(SENT);
 });
