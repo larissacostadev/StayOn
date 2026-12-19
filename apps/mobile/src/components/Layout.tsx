@@ -10,6 +10,7 @@ import { IconButton } from './Button';
 import { Icon, IconColor, type IconName } from './Icon';
 import { T } from './Text';
 import { Aurora } from './Glass';
+import { WebPullScroll } from './WebPull';
 
 /** Scrollable screen with the design's 20 px margins and 20 px gaps. */
 export function Screen({ children, header, bottom, refreshing, onRefresh, bg, gap = 20, padTop = true, scroll = true, dark, aurora }: {
@@ -22,7 +23,9 @@ export function Screen({ children, header, bottom, refreshing, onRefresh, bg, ga
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const content = <View style={{ gap, paddingHorizontal: 20, paddingTop: header ? 8 : padTop ? insets.top + 12 : 12, paddingBottom: bottom ? 20 : insets.bottom + 110 }}>{children}</View>;
-  const body = scroll ? (
+  const body = scroll && onRefresh && Platform.OS === 'web' ? (
+    <WebPullScroll onRefresh={onRefresh} refreshing={!!refreshing}>{content}</WebPullScroll>
+  ) : scroll ? (
     <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={brand.brasaSolid} /> : undefined}>
       {content}
