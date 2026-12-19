@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useAddCoachKind, useConsultations, useMe, useProClient } from '@/api/hooks';
+import { useAddCoachKind, useConsultations, useMe, useProClient, useSaveWorkoutTemplate } from '@/api/hooks';
+import { UseTemplateSheet } from '@/components/WorkoutTemplates';
 import type { CoachKind, ProClientDetail } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
@@ -77,14 +78,27 @@ function StartKind({ d, kind }: { d: ProClientDetail; kind: CoachKind }) {
 
 function TrainingTab({ d }: { d: ProClientDetail }) {
   const t = useTheme();
+  const toast = useToast();
+  const saveTpl = useSaveWorkoutTemplate();
+  const [useTpl, setUseTpl] = useState(false);
   if (!d.caps.training) return <Note icon="shield">Receitar treino é para profissionais de educação física (CREF). Inclua a área no seu perfil se for o seu caso.</Note>;
   if (!d.kinds.includes('training')) return <StartKind d={d} kind="training" />;
   const newWorkout = () => router.push(`/montar-treino?clientId=${d.client.id}`);
+  const first = d.client.name.split(' ')[0];
+  const saveAs = () => saveTpl.mutate({ name: `Plano de ${first}`.slice(0, 60), description: '', level: '', fromClientId: d.client.id }, {
+    onSuccess: (n) => { toast('Modelo criado com os treinos de agora. Renomeie como quiser.'); router.push(`/pro/modelo-treino/${n.id}`); },
+    onError: (e) => toast(e.message, 'error'),
+  });
   return (
     <>
       <Pressable accessibilityRole="button" onPress={newWorkout} style={{ height: 64, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: brand.brasaSolid }}>
         <Icon name="plus" size={22} color={brand.cacauText} /><T style={{ fontSize: 16, fontFamily: fonts.bold, color: brand.cacauText }}>Receitar treino</T>
       </Pressable>
+      <Row gap={8}>
+        <View style={{ flex: 1 }}><Button title="Usar modelo" icon="copy" kind="outline" full onPress={() => setUseTpl(true)} /></View>
+        {d.workouts.length ? <View style={{ flex: 1 }}><Button title="Salvar modelo" icon="download" kind="outline" full loading={saveTpl.isPending} onPress={saveAs} /></View> : null}
+      </Row>
+      {useTpl ? <UseTemplateSheet clientId={d.client.id} clientName={d.client.name} onClose={() => setUseTpl(false)} /> : null}
       <Card gap={0}>
         <H2 right={<T style={{ fontSize: 13, fontFamily: fonts.bold }}>{d.workouts.length}</T>}>Plano de treino</H2>
         {d.workouts.length ? d.workouts.map((w, i) => (

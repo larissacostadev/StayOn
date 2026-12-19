@@ -5,7 +5,8 @@ import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { addDays, today, weekStart, weekdayIndex } from '../lib/util.js';
 import { activityDto } from '../services/serialize.js';
 import { personalRecords, strengthOf, userCard } from '../services/stats.js';
-import { coaches, proCaps } from './pro.js';
+import { STARTER_PROGRAMS } from '../db/workout-templates.js';
+import { coaches, proCaps, requirePro } from './pro.js';
 
 export const training = Router();
 type R = Record<string, any>;
@@ -130,7 +131,7 @@ async function workoutDto(w: R, me: number, withItems = true) {
 training.get('/plan', async (req, res) => {
   const t = today();
   const ws = weekStart(t);
-  const workouts = await Promise.all((await db.prepare('SELECT * FROM workouts WHERE user_id = ? ORDER BY position, id').all(req.userId) as R[]).map(async (w) => {
+  const workouts = await Promise.all((await db.prepare('SELECT * FROM workouts WHERE user_id = ? AND template_id IS NULL ORDER BY position, id').all(req.userId) as R[]).map(async (w) => {
     const dto = await workoutDto(w, req.userId, false);
     const doneThisWeek = !!await db.prepare(`SELECT 1 FROM activities WHERE user_id = ? AND workout_id = ? AND started_at >= ?`).get(req.userId, w.id, ws);
     return { ...dto, doneThisWeek, isToday: w.weekday === weekdayIndex(t) };
@@ -173,21 +174,24 @@ const workoutSchema = z.object({
   estMinutes: z.number().int().min(5).max(300).optional().nullable(),
   notes: z.string().max(500).optional(),
   clientId: z.number().int().optional(),
+  templateId: z.number().int().optional(),
   items: z.array(z.object({ exerciseId: z.number().int(), sets: z.number().int().min(1).max(12).default(3), reps: z.string().max(12).default('10'), restSeconds: z.number().int().min(15).max(300).default(60), targetLoadKg: z.number().min(0).max(500).nullable().optional(), setPlan: setPlanSchema })).optional(),
 });
 
 training.post('/workouts', async (req, res) => {
   const b = parse(workoutSchema, req.body);
   // A professional prescribes for a client they follow in training.
-  const owner = b.clientId && b.clientId !== req.userId ? b.clientId : req.userId;
+  const owner = b.clientId && b.clientId !== req.userId && !b.templateId ? b.clientId : req.userId;
+  if (b.templateId) await ownTemplate(b.templateId, req.userId);
   if (owner !== req.userId) {
     if (!(await proCaps(req.userId)).training) throw new HttpError(403, 'Só profissionais de educação física podem receitar treino.');
     if (!await coaches(req.userId, owner, 'training')) throw new HttpError(403, 'Comece o acompanhamento de treino desse cliente antes.');
   }
   const id = await tx(async () => {
-    const pos = (await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM workouts WHERE user_id = ?').get(owner) as R).n;
-    const wid = Number((await db.prepare('INSERT INTO workouts (user_id, author_id, letter, name, modality, weekday, est_minutes, notes, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(owner, req.userId, b.letter ?? null, b.name, b.modality, b.weekday ?? null, b.estMinutes ?? null, b.notes ?? '', pos)).lastInsertRowid);
+    const pos = (await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM workouts WHERE user_id = ? AND template_id <=> ?').get(owner, b.templateId ?? null) as R).n;
+    const wid = Number((await db.prepare('INSERT INTO workouts (user_id, author_id, letter, name, modality, weekday, est_minutes, notes, position, template_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(owner, req.userId, b.letter ?? null, b.name, b.modality, b.weekday ?? null, b.estMinutes ?? null, b.notes ?? '', pos, b.templateId ?? null)).lastInsertRowid);
+    if (b.templateId) await db.prepare('UPDATE workout_templates SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(b.templateId);
     for (const [i, it] of (b.items ?? []).entries()) { await insertItem(wid, it, i); }
     return wid;
   });
@@ -392,4 +396,110 @@ training.delete('/activities/:id', async (req, res) => {
   if (a.user_id !== req.userId) throw forbidden();
   await db.prepare('DELETE FROM activities WHERE id = ?').run(id);
   res.status(204).end();
+});
+
+// ============================================================ training templates ("Iniciante ABC"), reused for many clients
+async function requireTrainer(me: number) {
+  await requirePro(me);
+  if (!(await proCaps(me)).training) throw new HttpError(403, 'Os modelos de treino são para profissionais de educação física. Inclua a área nos dados do seu perfil.');
+}
+async function ownTemplate(id: number, me: number) {
+  await requireTrainer(me);
+  const t = await db.prepare('SELECT * FROM workout_templates WHERE id = ? AND pro_id = ?').get(id, me) as R | undefined;
+  if (!t) throw notFound('Modelo');
+  return t;
+}
+const summaryOf = async (w: R) => {
+  const items = await db.prepare('SELECT e.name, we.sets FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.position, we.id').all(w.id) as R[];
+  return { id: w.id as number, letter: w.letter as string | null, name: w.name as string, modality: w.modality as string, exerciseCount: items.length, setCount: items.reduce((n, i) => n + (i.sets as number), 0), exercises: items.map((i) => i.name as string) };
+};
+async function templateDto(t: R) {
+  const workouts = await Promise.all((await db.prepare('SELECT * FROM workouts WHERE template_id = ? ORDER BY position, id').all(t.id) as R[]).map(summaryOf));
+  return { id: t.id as number, key: null, starter: false, name: t.name as string, description: t.description as string, level: t.level as string, workouts };
+}
+const starterDto = (p: (typeof STARTER_PROGRAMS)[number]) => ({
+  id: null, key: p.key, starter: true, name: p.name, description: p.description, level: p.level,
+  workouts: p.workouts.map((w) => ({ id: null, letter: w.letter, name: w.name, modality: w.modality, exerciseCount: w.items.length, setCount: w.items.reduce((n, i) => n + i[1], 0), exercises: w.items.map((i) => i[0]) })),
+});
+
+/** Copies workouts (with their exercises) to `userId`, written by `authorId`, into a template or a plan. */
+async function copyWorkouts(source: R[], userId: number, authorId: number, templateId: number | null) {
+  let pos = (await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM workouts WHERE user_id = ? AND template_id <=> ?').get(userId, templateId) as R).n as number;
+  for (const w of source) {
+    const wid = Number((await db.prepare('INSERT INTO workouts (user_id, author_id, letter, name, modality, weekday, est_minutes, notes, position, template_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, authorId, w.letter ?? null, w.name, w.modality ?? 'Musculação', templateId ? null : w.weekday ?? null, w.est_minutes ?? null, w.notes ?? '', pos++, templateId)).lastInsertRowid);
+    const items = await db.prepare('SELECT * FROM workout_exercises WHERE workout_id = ? ORDER BY position, id').all(w.id) as R[];
+    for (const it of items) {
+      await db.prepare('INSERT INTO workout_exercises (workout_id, exercise_id, position, sets, reps, rest_seconds, target_load_kg, notes, set_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(wid, it.exercise_id, it.position, it.sets, it.reps, it.rest_seconds, it.target_load_kg, it.notes, it.set_plan);
+    }
+  }
+  return source.length;
+}
+/** A StayOn starting program as workouts of `userId` (exercises looked up in the library by name). */
+async function copyStarter(key: string, userId: number, authorId: number, templateId: number | null) {
+  const p = STARTER_PROGRAMS.find((x) => x.key === key);
+  if (!p) throw notFound('Modelo');
+  let pos = (await db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM workouts WHERE user_id = ? AND template_id <=> ?').get(userId, templateId) as R).n as number;
+  for (const w of p.workouts) {
+    const wid = Number((await db.prepare('INSERT INTO workouts (user_id, author_id, letter, name, modality, notes, position, template_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, authorId, w.letter, w.name, w.modality, w.notes ?? '', pos++, templateId)).lastInsertRowid);
+    for (const [i, [name, sets, reps, rest]] of w.items.entries()) {
+      const ex = await db.prepare('SELECT id FROM exercises WHERE owner_id IS NULL AND name = ?').get(name) as R | undefined;
+      if (ex) await insertItem(wid, { exerciseId: ex.id, sets, reps, restSeconds: rest }, i);
+    }
+  }
+  return p.workouts.length;
+}
+
+training.get('/pro/workout-templates', async (req, res) => {
+  await requireTrainer(req.userId);
+  const mine = await Promise.all((await db.prepare('SELECT * FROM workout_templates WHERE pro_id = ? ORDER BY updated_at DESC, id DESC').all(req.userId) as R[]).map(templateDto));
+  res.json({ mine, starters: STARTER_PROGRAMS.map(starterDto) });
+});
+training.get('/pro/workout-templates/:id', async (req, res) => {
+  res.json(await templateDto(await ownTemplate(idParam(req), req.userId)));
+});
+
+const tplSchema = z.object({ name: z.string().trim().min(2, 'Dê um nome ao modelo').max(60), description: z.string().trim().max(300).default(''), level: z.string().trim().max(20).default('') });
+/** New template: blank, a copy of a StayOn program (fromKey), of one of yours (fromId) or of a client's current plan (fromClientId). */
+training.post('/pro/workout-templates', async (req, res) => {
+  await requireTrainer(req.userId);
+  const b = parse(tplSchema.extend({ fromKey: z.string().max(40).optional(), fromId: z.number().int().optional(), fromClientId: z.number().int().optional() }), req.body);
+  if ((await db.prepare('SELECT COUNT(*) AS n FROM workout_templates WHERE pro_id = ?').get(req.userId) as R).n >= 100) throw new HttpError(400, 'Você já tem 100 modelos. Apague algum antes.');
+  if (b.fromClientId && !await coaches(req.userId, b.fromClientId, 'training')) throw new HttpError(403, 'Você não acompanha o treino desse cliente.');
+  const source = b.fromId ? await ownTemplate(b.fromId, req.userId) : null;
+  const id = await tx(async () => {
+    const tid = Number((await db.prepare('INSERT INTO workout_templates (pro_id, name, description, level) VALUES (?, ?, ?, ?)').run(req.userId, b.name, b.description, b.level)).lastInsertRowid);
+    if (b.fromKey) await copyStarter(b.fromKey, req.userId, req.userId, tid);
+    else if (source) await copyWorkouts(await db.prepare('SELECT * FROM workouts WHERE template_id = ? ORDER BY position, id').all(source.id) as R[], req.userId, req.userId, tid);
+    else if (b.fromClientId) await copyWorkouts(await db.prepare('SELECT * FROM workouts WHERE user_id = ? AND template_id IS NULL ORDER BY position, id').all(b.fromClientId) as R[], req.userId, req.userId, tid);
+    return tid;
+  });
+  res.status(201).json(await templateDto(await ownTemplate(id, req.userId)));
+});
+training.patch('/pro/workout-templates/:id', async (req, res) => {
+  const t = await ownTemplate(idParam(req), req.userId);
+  const b = parse(tplSchema.partial(), req.body);
+  await db.prepare('UPDATE workout_templates SET name = ?, description = ?, level = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(b.name ?? t.name, b.description ?? t.description, b.level ?? t.level, t.id);
+  res.json(await templateDto(await ownTemplate(t.id, req.userId)));
+});
+training.delete('/pro/workout-templates/:id', async (req, res) => {
+  const t = await ownTemplate(idParam(req), req.userId);
+  await db.prepare('DELETE FROM workout_templates WHERE id = ?').run(t.id); // its workouts go with it
+  res.status(204).end();
+});
+/** Puts a template's workouts in a client's plan. `replace`: the workouts you wrote for them before are removed. */
+training.post('/pro/workout-templates/apply', async (req, res) => {
+  await requireTrainer(req.userId);
+  const b = parse(z.object({ clientId: z.number().int(), templateId: z.number().int().optional(), key: z.string().max(40).optional(), replace: z.boolean().default(false) }), req.body);
+  if (!b.templateId && !b.key) throw new HttpError(400, 'Escolha um modelo.');
+  if (!await coaches(req.userId, b.clientId, 'training')) throw new HttpError(403, 'Comece o acompanhamento de treino desse cliente antes.');
+  const t = b.templateId ? await ownTemplate(b.templateId, req.userId) : null;
+  const created = await tx(async () => {
+    if (b.replace) await db.prepare('DELETE FROM workouts WHERE user_id = ? AND author_id = ? AND template_id IS NULL').run(b.clientId, req.userId);
+    return t ? copyWorkouts(await db.prepare('SELECT * FROM workouts WHERE template_id = ? ORDER BY position, id').all(t.id) as R[], b.clientId, req.userId, null)
+      : copyStarter(b.key!, b.clientId, req.userId, null);
+  });
+  res.json({ created });
 });

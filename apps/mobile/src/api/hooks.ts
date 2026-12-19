@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  DietTemplate, DietTemplateBody, Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
+  DietTemplate, DietTemplateBody, WorkoutTemplate, Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -368,6 +368,27 @@ export function useSaveDietTemplate() {
 export function useDeleteDietTemplate() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (id: number) => api<void>(`/pro/diet-templates/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['dietTemplates'] }) });
+}
+export const useWorkoutTemplates = (enabled = true) => useQuery({ queryKey: ['workoutTemplates'], queryFn: () => api<{ mine: WorkoutTemplate[]; starters: WorkoutTemplate[] }>('/pro/workout-templates'), enabled });
+export const useWorkoutTemplate = (id: number) => useQuery({ queryKey: ['workoutTemplate', id], queryFn: () => api<WorkoutTemplate>(`/pro/workout-templates/${id}`), enabled: id > 0 });
+type WorkoutTemplateBody = { name?: string; description?: string; level?: string; fromKey?: string; fromId?: number; fromClientId?: number };
+export function useSaveWorkoutTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...b }: WorkoutTemplateBody & { id?: number }) => api<WorkoutTemplate>(id ? `/pro/workout-templates/${id}` : '/pro/workout-templates', { method: id ? 'PATCH' : 'POST', json: b }),
+    onSuccess: (t) => { qc.invalidateQueries({ queryKey: ['workoutTemplates'] }); qc.setQueryData(['workoutTemplate', t.id], t); },
+  });
+}
+export function useDeleteWorkoutTemplate() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/pro/workout-templates/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['workoutTemplates'] }) });
+}
+export function useApplyWorkoutTemplate() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (b: { clientId: number; templateId?: number; key?: string; replace: boolean }) => api<{ created: number }>('/pro/workout-templates/apply', { method: 'POST', json: b }),
+    onSuccess: (_r, b) => inv(['proClient', b.clientId], ['proClients']),
+  });
 }
 export const useFoods = (q: string) => useQuery({ queryKey: ['foods', q], queryFn: () => api<Food[]>(`/foods?q=${encodeURIComponent(q)}`) });
 export function useCreateFood() {

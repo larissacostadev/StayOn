@@ -89,6 +89,7 @@ export default function Painel() {
                 <Icon name="users" size={22} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.bold }}>Convidar cliente</T>
               </Pressable>
             </Row>
+            {d.caps?.training ? <OptionRow icon="dumbbell" title="Modelos de treino" sub="Divisões prontas (A, B, C…) para usar em vários alunos" onPress={() => router.push('/pro/modelos-treino')} /> : null}
             {d.caps?.nutrition ? <OptionRow icon="food" title="Modelos de dieta" sub="Dietas fixas (1.200 kcal…) para usar em vários pacientes" onPress={() => router.push('/pro/modelos-dieta')} /> : null}
             {d.consultations?.length ? (
               <View style={{ gap: 10 }}>

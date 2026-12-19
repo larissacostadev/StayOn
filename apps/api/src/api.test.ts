@@ -939,3 +939,45 @@ test('modelos de dieta: os do StayOn, criar, editar, duplicar, apagar e só para
   assert.equal((await api(`/pro/diet-templates/${made.data.id}`, { as: 'ana', method: 'DELETE' })).status, 204);
   assert.equal((await api(`/pro/diet-templates/${made.data.id}`, { as: 'ana' })).status, 404);
 });
+
+test('modelos de treino: os do StayOn, duplicar, editar treinos do modelo, aplicar no aluno e não aparecer no plano', async () => {
+  await api('/me/pro-profile', { method: 'PATCH', as: 'ana', json: { areas: ['personal', 'nutri'] } });
+  const bia = (await api('/me')).data.profile.id ?? (await api('/me')).data.id;
+  const list = await api('/pro/workout-templates', { as: 'ana' });
+  assert.equal(list.status, 200);
+  const abc = list.data.starters.find((s: { key: string }) => s.key === 'stayon-abc');
+  assert.equal(abc.workouts.length, 3);
+  assert.ok(abc.workouts.every((w: { exerciseCount: number }) => w.exerciseCount >= 5));
+
+  const made = await api('/pro/workout-templates', { as: 'ana', json: { name: 'ABC da Ana', fromKey: 'stayon-abc', level: 'Intermediário' } });
+  assert.equal(made.status, 201);
+  assert.deepEqual(made.data.workouts.map((w: { letter: string }) => w.letter), ['A', 'B', 'C']);
+  assert.equal(made.data.workouts[0].exerciseCount, abc.workouts[0].exerciseCount, 'exercícios copiados');
+  // a workout added to the template, with the normal editor
+  const ex = (await api('/exercises?q=Prancha', { as: 'ana' })).data[0];
+  const d = await api('/workouts', { as: 'ana', json: { name: 'Core', letter: 'D', templateId: made.data.id, items: [{ exerciseId: ex.id }] } });
+  assert.equal(d.status, 201);
+  assert.equal((await api(`/pro/workout-templates/${made.data.id}`, { as: 'ana' })).data.workouts.length, 4);
+  assert.ok(!(await api('/plan', { as: 'ana' })).data.workouts.some((w: { name: string }) => w.name === 'Core'), 'treino de modelo não entra no plano do personal');
+
+  const before = (await api('/plan')).data.workouts.length;
+  const applied = await api('/pro/workout-templates/apply', { as: 'ana', json: { clientId: bia, templateId: made.data.id } });
+  assert.equal(applied.status, 200);
+  assert.equal(applied.data.created, 4);
+  const plan = (await api('/plan')).data.workouts;
+  assert.equal(plan.length, before + 4);
+  assert.ok(plan.filter((w: { author: { name: string } | null }) => w.author?.name === 'Ana Prado').length >= 4, 'aparece como montado pela Ana');
+  const replaced = await api('/pro/workout-templates/apply', { as: 'ana', json: { clientId: bia, key: 'stayon-fullbody', replace: true } });
+  assert.equal(replaced.data.created, 2);
+  const mineNow = (await api('/plan')).data.workouts.filter((w: { author: { name: string } | null; byMe: boolean }) => !w.byMe && w.author?.name === 'Ana Prado');
+  assert.equal(mineNow.length, 2, 'trocou os treinos que a Ana tinha montado');
+
+  const copy = await api('/pro/workout-templates', { as: 'ana', json: { name: 'Treino atual da Bia', fromClientId: bia } });
+  assert.ok(copy.data.workouts.length >= 2);
+  assert.equal((await api('/pro/workout-templates', { as: 'bia' })).status, 403);
+  assert.equal((await api(`/pro/workout-templates/${made.data.id}`, { as: 'rafael' })).status === 200, false);
+  assert.equal((await api('/pro/workout-templates/apply', { as: 'ana', json: { clientId: 999999, key: 'stayon-abc' } })).status, 403);
+  assert.equal((await api(`/pro/workout-templates/${made.data.id}`, { as: 'ana', method: 'PATCH', json: { name: 'ABC Ana' } })).data.name, 'ABC Ana');
+  assert.equal((await api(`/pro/workout-templates/${made.data.id}`, { as: 'ana', method: 'DELETE' })).status, 204);
+  assert.equal((await api(`/workouts/${d.data.id}`, { as: 'ana' })).status, 404, 'os treinos do modelo vão junto');
+});

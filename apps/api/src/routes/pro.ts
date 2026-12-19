@@ -102,7 +102,7 @@ pro.get('/pro/clients', async (req, res) => {
   const ids = (await db.prepare('SELECT DISTINCT client_id FROM coaching WHERE pro_id = ? ORDER BY client_id').all(req.userId) as R[]).map((r) => r.client_id as number);
   res.json(await Promise.all(ids.map(async (c) => ({
     ...(await userCard(c))!, kinds: await kindsOf(req.userId, c), lastActivity: await lastActivity(c),
-    workouts: (await db.prepare('SELECT COUNT(*) AS n FROM workouts WHERE user_id = ? AND author_id = ?').get(c, req.userId) as R).n,
+    workouts: (await db.prepare('SELECT COUNT(*) AS n FROM workouts WHERE user_id = ? AND author_id = ? AND template_id IS NULL').get(c, req.userId) as R).n,
     meals: (await db.prepare('SELECT COUNT(*) AS n FROM meals WHERE user_id = ? AND author_id = ?').get(c, req.userId) as R).n,
   }))));
 });
@@ -124,7 +124,7 @@ const qtyLabel = (f: Food) => (f.qty === 1 ? f.measure : `${String(f.qty).replac
 
 async function clientDetail(proId: number, c: number) {
   const kinds = await kindsOf(proId, c);
-  const workouts = await Promise.all((await db.prepare('SELECT * FROM workouts WHERE user_id = ? ORDER BY position, id').all(c) as R[]).map(async (w) => ({
+  const workouts = await Promise.all((await db.prepare('SELECT * FROM workouts WHERE user_id = ? AND template_id IS NULL ORDER BY position, id').all(c) as R[]).map(async (w) => ({
     id: w.id, letter: w.letter, name: w.name, modality: w.modality, weekday: w.weekday, byMe: w.author_id === proId, authorName: w.author_id ? (await userCard(w.author_id))?.name ?? null : null,
     exerciseCount: (await db.prepare('SELECT COUNT(*) AS n FROM workout_exercises WHERE workout_id = ?').get(w.id) as R).n,
     setCount: (await db.prepare('SELECT COALESCE(SUM(sets), 0) AS n FROM workout_exercises WHERE workout_id = ?').get(w.id) as R).n,
@@ -228,6 +228,7 @@ function templateDto(r: R, me: number) {
   };
 }
 async function requireNutritionist(me: number) {
+  await requirePro(me);
   if (!(await proCaps(me)).nutrition) throw new HttpError(403, 'Os modelos de dieta são para nutricionistas. Inclua a área nos dados do seu perfil.');
 }
 async function ownTemplate(id: number, me: number) {

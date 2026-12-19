@@ -101,7 +101,7 @@ export async function runReminders(now = new Date(), send: Sender = webPushSende
     if (wk && notif.reminders !== false && days.includes(weekdayIndex(date)) && due(mins(wk))) {
       const doneToday = await db.prepare('SELECT 1 FROM activities WHERE user_id = ? AND started_at LIKE ? LIMIT 1').get(u.id, `${date}%`);
       if (!doneToday) {
-        const w = await db.prepare('SELECT id, letter, name FROM workouts WHERE user_id = ? AND weekday = ? ORDER BY position LIMIT 1').get(u.id, weekdayIndex(date)) as R | undefined;
+        const w = await db.prepare('SELECT id, letter, name FROM workouts WHERE user_id = ? AND template_id IS NULL AND weekday = ? ORDER BY position LIMIT 1').get(u.id, weekdayIndex(date)) as R | undefined;
         await once(u.id, 'workout', 'day', { title: 'Hoje é dia de treino 💪', body: w ? `${w.letter ? `Treino ${w.letter} · ` : ''}${w.name} te espera.` : 'Bora? Até um treino curto conta.', url: w ? `/treino/${w.id}` : '/iniciar-treino', tag: 'workout' });
       }
     }

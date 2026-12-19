@@ -137,6 +137,8 @@ export type DietTemplate = {
   id: number; name: string; description: string; starter: boolean; mine: boolean; targets: DietTargets; meals: DietTemplateMeal[];
   mealCount: number; kcal: number; proteinG: number; carbsG: number; fatG: number;
 };
+export type WorkoutTemplateWorkout = { id: number | null; letter: string | null; name: string; modality: string; exerciseCount: number; setCount: number; exercises: string[] };
+export type WorkoutTemplate = { id: number | null; key: string | null; starter: boolean; name: string; description: string; level: string; workouts: WorkoutTemplateWorkout[] };
 export type DietTemplateBody = { name: string; description: string; targets: DietTargets; meals: DietTemplateMeal[] };
 export type ProClientDetail = {
   client: UserCard; kinds: CoachKind[]; caps: ProCaps; lastActivity: string | null;
