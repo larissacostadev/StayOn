@@ -18,6 +18,15 @@ if (config.NODE_ENV === 'production' && !addDemo && !removeDemo) {
   process.exit(1);
 }
 
+// Demo commands always target the app's main database ("stayon", or DEMO_DB) on the host of DATABASE_URL,
+// even when .env points to the development one (stayon_dev). They print where they write.
+if (addDemo || removeDemo) {
+  const u = new URL(config.databaseUrl);
+  u.pathname = `/${process.env.DEMO_DB || 'stayon'}`;
+  (config as { databaseUrl: string }).databaseUrl = u.toString();
+  console.log(`Banco: ${u.hostname} / ${u.pathname.slice(1)}`);
+}
+
 /** Reads a line without showing what is typed (for the private password). */
 async function askHidden(question: string): Promise<string> {
   const { createInterface } = await import('node:readline');

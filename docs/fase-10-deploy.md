@@ -118,13 +118,15 @@ Cria as contas de teste com os dados de exemplo **sem apagar nada** do banco. A 
 No Terminal do Mac, na pasta `StayOn/apps/api`:
 
 ```bash
-DATABASE_URL="$(grep ^DATABASE_URL= .env | cut -d= -f2- | sed 's#/stayon_dev$#/stayon#')" npm run demo:add
+npm run demo:add
 ```
+
+Ele usa o servidor do `DATABASE_URL` do `.env`, mas grava sempre no banco `stayon` (o do app online), mesmo que o `.env` aponte para o `stayon_dev`. A primeira linha mostra onde gravou.
 
 Depois entre no app com `bia.demo@example.com` ou `ana.demo@example.com`. O domínio `example.com` não recebe e-mail, então nenhum código vai para pessoas reais.
 
 - Os desafios de exemplo não são criados (todo mundo veria).
-- As publicações da Bia e dos amigos aparecem nos filtros do feed e a Ana aparece na busca de profissionais. Para tirar tudo: `npm run demo:remove` (mesmo `DATABASE_URL`).
+- As publicações da Bia e dos amigos aparecem nos filtros do feed e a Ana aparece na busca de profissionais. Para tirar tudo: `npm run demo:remove`.
 
 ## 5. Ainda falta para lançar de verdade
 
