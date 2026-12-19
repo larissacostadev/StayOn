@@ -849,7 +849,7 @@ test('lembretes: aparelho, ajustes, refeição na hora (uma vez só), água e ap
 test('jejum: começar, um por vez, ajustar o início, encerrar, histórico e notificações', async () => {
   const { db } = await import('./db/index.js');
   const { runReminders } = await import('./services/reminders.js');
-  assert.equal((await api('/fasting', { method: 'POST', json: { hours: 16 } })).status, 400, 'só 6, 8, 12, 14 ou 24');
+  assert.equal((await api('/fasting', { method: 'POST', json: { hours: 10 } })).status, 400, 'só 6, 8, 12, 14, 16 ou 24');
   const f = await api('/fasting', { method: 'POST', json: { hours: 14 } });
   assert.equal(f.status, 201);
   assert.equal(f.data.status, 'active');
@@ -881,7 +881,7 @@ test('jejum: começar, um por vez, ajustar o início, encerrar, histórico e not
   const list = await api('/fasting');
   assert.equal(list.data.current, null);
   assert.equal(list.data.history[0].id, f.data.id);
-  assert.deepEqual(list.data.hours, [6, 8, 12, 14, 24]);
+  assert.deepEqual(list.data.hours, [6, 8, 12, 14, 16, 24]);
 
   // A fast for later is "scheduled" and can be cancelled, not ended.
   const later = await api('/fasting', { method: 'POST', json: { hours: 12, startAt: new Date(Date.now() + 2 * 3600_000).toISOString() } });

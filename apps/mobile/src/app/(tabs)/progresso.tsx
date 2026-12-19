@@ -54,7 +54,7 @@ function JejumCard() {
           <Row gap={12}>
             <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}><Icon name="clock" size={24} color={t.text} /></View>
             <View style={{ flex: 1, gap: 2 }}>
-              <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>6, 8, 12, 14 ou 24 horas</T>
+              <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>6, 8, 12, 14, 16 ou 24 horas</T>
               <T v="caption" tone="muted">{q.data?.completedCount ? `${q.data.completedCount} jejuns completos. Toque para começar outro.` : 'Escolha o horário, acompanhe e receba avisos.'}</T>
             </View>
           </Row>

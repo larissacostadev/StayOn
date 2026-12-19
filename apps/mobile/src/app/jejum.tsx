@@ -17,7 +17,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 const H = 3600_000;
 const STEP = 15 * 60_000;
 const ABOUT: Record<number, string> = {
-  6: 'Leve, bom para começar.', 8: 'Fácil de encaixar entre refeições.', 12: 'O mais comum: a noite toda.', 14: 'Um pouco mais longo, comum no 14:10.', 24: 'Avançado. Só com orientação.',
+  6: 'Leve, bom para começar.', 8: 'Fácil de encaixar entre refeições.', 12: 'O mais comum: a noite toda.', 14: 'Um pouco mais longo, comum no 14:10.', 16: 'O mais usado: 16 h de jejum e 8 h para comer (16:8).', 24: 'Avançado. Só com orientação.',
 };
 
 /** Allowed and not allowed while fasting: shown before starting and during the fast. */
@@ -41,7 +41,7 @@ export function FastRules() {
   );
 }
 
-/** Intermittent fasting: choose 6, 8, 12, 14 or 24 h, when it starts, follow it and end it. */
+/** Intermittent fasting: choose 6, 8, 12, 14, 16 or 24 h, when it starts, follow it and end it. */
 export default function Jejum() {
   const t = useTheme();
   const q = useFasting();

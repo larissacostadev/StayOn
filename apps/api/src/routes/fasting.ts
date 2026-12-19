@@ -7,7 +7,7 @@ import { requireHealthConsent } from '../services/consent.js';
 /** Intermittent fasting: start (now or at a chosen time), adjust, end, history. */
 export const fasting = Router();
 type R = Record<string, any>;
-export const FAST_HOURS = [6, 8, 12, 14, 24];
+export const FAST_HOURS = [6, 8, 12, 14, 16, 24];
 const H = 3600_000;
 
 const dto = (f: R, now = Date.now()) => {
@@ -36,7 +36,7 @@ fasting.get('/fasting', async (req, res) => {
 const iso = z.string().datetime({ offset: true });
 fasting.post('/fasting', async (req, res) => {
   await requireHealthConsent(req.userId);
-  const b = parse(z.object({ hours: z.number().int().refine((h) => FAST_HOURS.includes(h), 'Escolha 6, 8, 12, 14 ou 24 horas'), startAt: iso.optional() }), req.body);
+  const b = parse(z.object({ hours: z.number().int().refine((h) => FAST_HOURS.includes(h), 'Escolha 6, 8, 12, 14, 16 ou 24 horas'), startAt: iso.optional() }), req.body);
   if (await current(req.userId)) throw new HttpError(409, 'Você já tem um jejum em andamento. Encerre ou cancele antes de começar outro.');
   const start = b.startAt ? Date.parse(b.startAt) : Date.now();
   if (start < Date.now() - 24 * H || start > Date.now() + 24 * H) throw new HttpError(400, 'O início precisa ser nas últimas ou nas próximas 24 horas.');
