@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { isOnline } from '@/lib/network';
 import { getSession, setSession } from './session';
@@ -96,7 +97,12 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   return data as T;
 }
 
-/** Turn an image picked on the phone into a multipart file part. */
+/**
+ * Turn a file on the phone (photo, PDF, voice clip) into a multipart file part.
+ * Expo's fetch (SDK 58) does not read React Native's old `{ uri, name, type }` parts: it needs a part
+ * that can give its bytes. The file is read from disk only when the request is sent.
+ */
 export function filePart(uri: string, name = 'photo.jpg', type = 'image/jpeg') {
-  return { uri, name, type } as unknown as Blob;
+  if (Platform.OS === 'web') return { uri, name, type } as unknown as Blob;
+  return { name, type, bytes: async () => new Uint8Array(await new File(uri).arrayBuffer()) } as unknown as Blob;
 }
