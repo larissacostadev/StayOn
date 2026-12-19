@@ -139,6 +139,12 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
  * that can give its bytes. The file is read from disk only when the request is sent.
  */
 export function filePart(uri: string, name = 'photo.jpg', type = 'image/jpeg') {
-  if (Platform.OS === 'web') return { uri, name, type } as unknown as Blob;
   return { name, type, bytes: async () => new Uint8Array(await new File(uri).arrayBuffer()) } as unknown as Blob;
+}
+
+/** Adds a file to a form. On the web the picked file is a blob: or data: link, read here into a real Blob. */
+export async function addFile(form: FormData, field: string, uri: string, name: string, type: string) {
+  if (Platform.OS !== 'web') return form.append(field, filePart(uri, name, type));
+  const blob = await (await fetch(uri)).blob();
+  form.append(field, new Blob([blob], { type: blob.type || type }), name);
 }

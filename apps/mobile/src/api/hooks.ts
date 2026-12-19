@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { api, filePart, saveTokens } from './client';
+import { addFile, api, saveTokens } from './client';
 import { setSession, useSession as useAuthSession } from './session';
 import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
@@ -134,9 +134,9 @@ export function useUpdateSettings() {
 export function useUploadAvatar() {
   const inv = useInvalidate();
   return useMutation({
-    mutationFn: (a: { uri: string; mimeType?: string | null; fileName?: string | null }) => {
+    mutationFn: async (a: { uri: string; mimeType?: string | null; fileName?: string | null }) => {
       const form = new FormData();
-      form.append('photo', filePart(a.uri, a.fileName ?? 'avatar.jpg', a.mimeType ?? 'image/jpeg'));
+      await addFile(form, 'photo', a.uri, a.fileName ?? 'avatar.jpg', a.mimeType ?? 'image/jpeg');
       return api<Profile>('/me/avatar', { method: 'POST', form });
     },
     onSuccess: () => inv(qk.me, ['feed'], ['user'], qk.todayOn),
@@ -162,22 +162,22 @@ export const useSearchUsers = (q: string) => useQuery({ queryKey: ['searchUsers'
 export const useSuggestedUsers = () => useQuery({ queryKey: ['suggestedUsers'], queryFn: () => api<import('./types').UserCard[]>('/users/suggested') });
 export const useTodayOn = () => useQuery({ queryKey: qk.todayOn, queryFn: () => api<TodayOn[]>('/today-on') });
 
-function postForm(b: { title?: string; body?: string; activityId?: number; media?: { uri: string; mimeType?: string | null; fileName?: string | null }[]; removeMediaIds?: number[] }) {
+async function postForm(b: { title?: string; body?: string; activityId?: number; media?: { uri: string; mimeType?: string | null; fileName?: string | null }[]; removeMediaIds?: number[] }) {
   const form = new FormData();
   if (b.title !== undefined) form.append('title', b.title);
   if (b.body !== undefined) form.append('body', b.body);
   if (b.activityId) form.append('activityId', String(b.activityId));
   if (b.removeMediaIds) form.append('removeMediaIds', JSON.stringify(b.removeMediaIds));
-  (b.media ?? []).forEach((m, i) => form.append('media', filePart(m.uri, m.fileName ?? `foto-${i}.jpg`, m.mimeType ?? 'image/jpeg')));
+  for (const [i, m] of (b.media ?? []).entries()) await addFile(form, 'media', m.uri, m.fileName ?? `foto-${i}.jpg`, m.mimeType ?? 'image/jpeg');
   return form;
 }
 export function useCreatePost() {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (b: Parameters<typeof postForm>[0]) => api<Post>('/posts', { method: 'POST', form: postForm(b) }), onSuccess: () => inv(['feed'], ['userPosts'], ['userMedia']) });
+  return useMutation({ mutationFn: async (b: Parameters<typeof postForm>[0]) => api<Post>('/posts', { method: 'POST', form: await postForm(b) }), onSuccess: () => inv(['feed'], ['userPosts'], ['userMedia']) });
 }
 export function useEditPost(id: number) {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (b: Parameters<typeof postForm>[0]) => api<Post>(`/posts/${id}`, { method: 'PATCH', form: postForm(b) }), onSuccess: () => inv(['feed'], qk.post(id), ['userPosts'], ['userMedia']) });
+  return useMutation({ mutationFn: async (b: Parameters<typeof postForm>[0]) => api<Post>(`/posts/${id}`, { method: 'PATCH', form: await postForm(b) }), onSuccess: () => inv(['feed'], qk.post(id), ['userPosts'], ['userMedia']) });
 }
 export function useDeletePost() {
   const inv = useInvalidate();
@@ -377,9 +377,9 @@ export const useMealOptions = (mealId: number) => useQuery({ queryKey: ['meal-op
 export function useMealPhoto(mealId: number) {
   const inv = useInvalidate();
   return useMutation({
-    mutationFn: (a: { uri: string; mimeType?: string | null; fileName?: string | null }) => {
+    mutationFn: async (a: { uri: string; mimeType?: string | null; fileName?: string | null }) => {
       const form = new FormData();
-      form.append('photo', filePart(a.uri, a.fileName ?? 'prato.jpg', a.mimeType ?? 'image/jpeg'));
+      await addFile(form, 'photo', a.uri, a.fileName ?? 'prato.jpg', a.mimeType ?? 'image/jpeg');
       return api<{ photoUrl: string }>(`/meals/${mealId}/photo`, { method: 'POST', form });
     },
     onSuccess: () => inv(qk.nutrition),
@@ -408,9 +408,9 @@ export const useClientFiles = (id: number) => useQuery({ queryKey: ['clientFiles
 export function useUploadClientFile(id: number) {
   const inv = useInvalidate();
   return useMutation({
-    mutationFn: (f: { uri: string; name: string; mime: string; kind: ClientFileKind; note: string; title?: string }) => {
+    mutationFn: async (f: { uri: string; name: string; mime: string; kind: ClientFileKind; note: string; title?: string }) => {
       const form = new FormData();
-      form.append('file', filePart(f.uri, f.name, f.mime));
+      await addFile(form, 'file', f.uri, f.name, f.mime);
       form.append('kind', f.kind);
       form.append('note', f.note);
       if (f.title) form.append('name', f.title);

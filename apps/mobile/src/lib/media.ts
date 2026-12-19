@@ -1,6 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
+
+// On the web the browser's own file picker asks nothing first, and waiting on a permission call can
+// make Safari drop the tap and refuse to open the picker.
+const web = Platform.OS === 'web';
 
 export type PickedMedia = { uri: string; mimeType?: string | null; fileName?: string | null; type: 'image' | 'video' };
 
@@ -28,7 +32,7 @@ async function toPicked(a: ImagePicker.ImagePickerAsset): Promise<PickedMedia> {
 
 /** Camera capture (photo or short video). Returns null when cancelled or not allowed. */
 export async function fromCamera(kind: 'images' | 'videos', opts: { square?: boolean } = {}): Promise<PickedMedia | null> {
-  const perm = await ImagePicker.requestCameraPermissionsAsync();
+  const perm = web ? { granted: true } : await ImagePicker.requestCameraPermissionsAsync();
   if (!perm.granted) { denied('à câmera'); return null; }
   const r = await ImagePicker.launchCameraAsync({ mediaTypes: [kind], quality: 0.8, videoMaxDuration: 60, allowsEditing: !!opts.square, aspect: opts.square ? [1, 1] : undefined });
   return r.canceled ? null : toPicked(r.assets[0]);
@@ -36,7 +40,7 @@ export async function fromCamera(kind: 'images' | 'videos', opts: { square?: boo
 
 /** Gallery picker. `limit` > 1 enables multiple selection (no crop in that mode). */
 export async function fromLibrary(kinds: ImagePicker.MediaType[], opts: { limit?: number; square?: boolean } = {}): Promise<PickedMedia[]> {
-  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const perm = web ? { granted: true } : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) { denied('às fotos'); return []; }
   const multiple = (opts.limit ?? 1) > 1;
   const r = await ImagePicker.launchImageLibraryAsync({
