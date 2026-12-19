@@ -240,7 +240,7 @@ export default function Assistente() {
           </Pressable>
         </Row>
       </View>
-      {call ? <VoiceCall onClose={() => setCall(false)} ask={async (c) => (await ask.mutateAsync(c)).assistant.content} /> : null}
+      {call ? <VoiceCall onClose={() => setCall(false)} ask={async (c) => (await ask.mutateAsync({ content: c, voice: true })).assistant.content} /> : null}
       <Sheet visible={menu} onClose={() => setMenu(false)} title="ON">
         <SheetOption icon="trash" title="Limpar conversa" danger onPress={() => {
           setMenu(false);

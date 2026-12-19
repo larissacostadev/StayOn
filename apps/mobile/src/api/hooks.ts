@@ -331,7 +331,7 @@ export const useAiConversation = () => useQuery({ queryKey: qk.ai, queryFn: () =
 export function useAskAi() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (content: string) => api<{ user: AiMessage; assistant: AiMessage }>('/ai/messages', { method: 'POST', json: { content } }),
+    mutationFn: (q: string | { content: string; voice?: boolean }) => api<{ user: AiMessage; assistant: AiMessage }>('/ai/messages', { method: 'POST', json: typeof q === 'string' ? { content: q } : q }),
     onSettled: () => qc.invalidateQueries({ queryKey: qk.ai }),
   });
 }

@@ -32,7 +32,7 @@ ai.delete('/ai/conversation', (req, res) => {
 });
 
 ai.post('/ai/messages', async (req, res) => {
-  const b = parse(z.object({ content: z.string().trim().min(1, 'Escreva a pergunta').max(1000) }), req.body);
+  const b = parse(z.object({ content: z.string().trim().min(1, 'Escreva a pergunta').max(1000), voice: z.boolean().optional() }), req.body);
   // Checked before saving the question: a blocked question is not kept.
   if (usesOutsideAi()) { requireAiConsent(req.userId); checkLimits(req.userId); }
   const id = conversationOf(req.userId);
@@ -40,7 +40,7 @@ ai.post('/ai/messages', async (req, res) => {
   const userMsg = Number(db.prepare(`INSERT INTO ai_messages (conversation_id, role, content, provider) VALUES (?, 'user', ?, 'user')`).run(id, b.content).lastInsertRowid);
   let reply;
   try {
-    reply = await assistantReply(req.userId, b.content, history);
+    reply = await assistantReply(req.userId, b.content, history, b.voice === true);
   } catch (e) {
     if (e instanceof HttpError) throw new HttpError(e.status, e.message, { userMessageId: userMsg }, e.code);
     console.error(e);

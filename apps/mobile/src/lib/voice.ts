@@ -102,12 +102,28 @@ export function forSpeech(text: string): string {
 }
 
 let voiceId: string | undefined | null = null;
-/** The best Portuguese (Brazil) voice installed on the phone; the enhanced ones sound far better. */
+/** Female Brazilian Portuguese voices that sound natural (iOS: Luciana, Fernanda; Android names vary). */
+const PREFERRED = ['luciana', 'fernanda', 'francisca', 'thalita', 'vitoria', 'female'];
+/** iOS novelty voices: they exist in pt-BR but sound robotic. */
+const NOVELTY = ['eddy', 'flo', 'grandma', 'grandpa', 'reed', 'rocko', 'sandy', 'shelley', 'felipe', 'male'];
+
+/**
+ * The best young-sounding female pt-BR voice installed on the phone. Premium/enhanced versions sound far
+ * more natural; they are free downloads in the phone's settings.
+ */
 async function bestVoice(): Promise<string | undefined> {
   if (voiceId !== null) return voiceId;
   try {
-    const voices = (await Speech.getAvailableVoicesAsync()).filter((v) => v.language?.toLowerCase().replace('_', '-') === 'pt-br');
-    voiceId = (voices.find((v) => String(v.quality) === 'Enhanced') ?? voices[0])?.identifier;
+    const all = (await Speech.getAvailableVoicesAsync()).filter((v) => v.language?.toLowerCase().replace('_', '-') === 'pt-br');
+    const score = (v: { name?: string; identifier: string; quality?: unknown }) => {
+      const id = `${v.name ?? ''} ${v.identifier}`.toLowerCase();
+      if (NOVELTY.some((n) => id.includes(n))) return -1;
+      const pref = PREFERRED.findIndex((n) => id.includes(n));
+      const premium = id.includes('premium') ? 4 : String(v.quality) === 'Enhanced' || id.includes('enhanced') ? 2 : 0;
+      return premium + (pref >= 0 ? 2 - pref * 0.1 : 0);
+    };
+    const best = all.map((v) => ({ v, s: score(v) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s)[0]?.v;
+    voiceId = best?.identifier;
   } catch { voiceId = undefined; }
   return voiceId;
 }
@@ -121,7 +137,7 @@ export async function say(text: string, onWord?: () => void): Promise<void> {
     const end = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
     // Safety net: if the phone never reports the end, listening starts again anyway.
     const guard = setTimeout(end, 8000 + spoken.length * 110);
-    Speech.speak(spoken, { language: 'pt-BR', voice, onDone: end, onStopped: end, onError: end, onBoundary: () => onWord?.() });
+    Speech.speak(spoken, { language: 'pt-BR', voice, pitch: 1.12, rate: Platform.OS === 'ios' ? 1.06 : 1.08, onDone: end, onStopped: end, onError: end, onBoundary: () => onWord?.() });
   });
 }
 
