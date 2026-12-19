@@ -14,7 +14,7 @@ import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { VoiceCall } from '@/components/VoiceCall';
 import { confirmAction } from '@/lib/confirm';
-import { startRecording, stopRecording, transcribe, useVoiceRecorder } from '@/lib/voice';
+import { abandonRecording, startRecording, stopRecording, transcribe } from '@/lib/voice';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -115,7 +115,6 @@ export default function Assistente() {
   const [menu, setMenu] = useState(false);
   const [call, setCall] = useState(false);
   const [dictation, setDictation] = useState<'idle' | 'recording' | 'transcribing'>('idle');
-  const recorder = useVoiceRecorder();
   const dictTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const demo = q.data?.provider === 'demo';
@@ -131,7 +130,7 @@ export default function Assistente() {
     if (dictTimer.current) clearTimeout(dictTimer.current);
     setDictation('transcribing');
     try {
-      const clip = await stopRecording(recorder);
+      const clip = await stopRecording();
       const said = clip && clip.ms >= 500 ? await transcribe(clip.uri) : '';
       if (said) setText((old) => (old.trim() ? `${old.trim()} ${said}` : said));
       else toast('Não entendi. Tente falar de novo.');
@@ -144,13 +143,13 @@ export default function Assistente() {
     if (dictation === 'transcribing') return;
     if (dictation === 'recording') { void stopDictation(); return; }
     if (!voiceReady()) return;
-    const ok = await startRecording(recorder).catch(() => false);
+    const ok = await startRecording().catch(() => false);
     if (!ok) { toast('Permita o microfone nos Ajustes do iPhone para ditar.', 'error'); return; }
     setDictation('recording');
     dictTimer.current = setTimeout(() => { void stopDictation(); }, 60_000);
   };
 
-  useEffect(() => () => { if (dictTimer.current) clearTimeout(dictTimer.current); if (recorder.getStatus().isRecording) void stopRecording(recorder); }, [recorder]);
+  useEffect(() => () => { if (dictTimer.current) clearTimeout(dictTimer.current); abandonRecording(); }, []);
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60); }, [q.data?.messages.length, pending, failed]);
 
   const send = (content: string) => {

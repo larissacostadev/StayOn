@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { GradientBox } from '@/components/Layout';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
-import { say, startRecording, stopRecording, stopSpeaking, transcribe, useVoiceRecorder } from '@/lib/voice';
+import { abandonRecording, micLevel, say, startRecording, stopRecording, stopSpeaking, transcribe } from '@/lib/voice';
 import { brand, fonts } from '@/theme/tokens';
 
 type Phase = 'listening' | 'thinking' | 'speaking' | 'error';
@@ -32,7 +32,6 @@ const clock = () => Date.now();
  */
 export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: string) => Promise<string> }) {
   const insets = useSafeAreaInsets();
-  const rec = useVoiceRecorder();
   const [phase, setPhase] = useState<Phase>('listening');
   const [heard, setHeard] = useState('');
   const [reply, setReply] = useState('');
@@ -48,13 +47,13 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
   const listen = async () => {
     if (!alive.current) return;
     setPhase('listening'); setError('');
-    const ok = await startRecording(rec).catch(() => false);
+    const ok = await startRecording().catch(() => false);
     if (!alive.current) return;
     if (!ok) { setPhase('error'); setError('Permita o microfone para o StayOn (ou o Expo Go) nos Ajustes do iPhone para conversar com o On.'); return; }
     vad.current = { spoke: false, silentSince: 0, startedAt: clock() };
     stopPoll();
     poll.current = setInterval(() => {
-      const db = rec.getStatus().metering ?? -160;
+      const db = micLevel();
       Animated.timing(level, { toValue: Math.max(0, Math.min(1, (db + 55) / 45)), duration: 110, useNativeDriver: true }).start();
       const v = vad.current;
       const now = clock();
@@ -72,7 +71,7 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
     busy.current = true;
     stopPoll();
     try {
-      const clip = await stopRecording(rec);
+      const clip = await stopRecording();
       if (!alive.current) return;
       if (!clip || clip.ms < 500) { busy.current = false; void listen(); return; }
       setPhase('thinking');
@@ -103,7 +102,7 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
       stopPoll();
       void stopSpeaking();
       try { void Promise.resolve(deactivateKeepAwake('voice-call')).catch(() => undefined); } catch { /* not active (web without wake lock) */ }
-      if (rec.getStatus().isRecording) void stopRecording(rec);
+      abandonRecording();
     };
     // Runs once per call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
