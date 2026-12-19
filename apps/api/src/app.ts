@@ -1,6 +1,7 @@
 import { config } from './lib/config.js';
 import cors from 'cors';
 import express from 'express';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readStoredFile } from './lib/files.js';
 import { errorHandler, HttpError } from './lib/http.js';
@@ -25,7 +26,7 @@ export function createApp() {
   // Behind a proxy in production (Render, Fly…), so req.ip is the real client for rate limits.
   if (config.isProdLike) app.set('trust proxy', 1);
 
-  // Security headers: this API only serves JSON and files, never pages.
+  // Security headers. The API answers JSON and files; the web app (below) gets its own page policy.
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -36,7 +37,8 @@ export function createApp() {
     next();
   });
   // The phone app sends no Origin header; browsers only from the listed web origins.
-  app.use(cors({ origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)) }));
+  // credentials: the web preview in development (localhost:8081) keeps its session cookie for the API.
+  app.use(cors({ origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)), credentials: true }));
   app.use(express.json({ limit: '1mb' }));
 
   // Private files: only with a valid, unexpired signature (the API hands out signed links).
@@ -72,6 +74,36 @@ export function createApp() {
   api.use(pro);
   api.use(care);
   app.use('/api/v1', api);
+
+  // The web app (PWA), built by `npm run build:web` into apps/api/web. Same address as the API, so the
+  // session cookie is first-party (Safari on the iPhone blocks cookies between different sites).
+  const webDir = join(config.apiRoot, 'web');
+  if (existsSync(join(webDir, 'index.html'))) {
+    const page = (res: express.Response) => {
+      res.setHeader('Content-Security-Policy', [
+        "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:",
+        "media-src 'self' blob:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self' blob:",
+        "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+      ].join('; '));
+      // Camera, microphone (dictation) and location (GPS runs) only for this site.
+      res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+    };
+    app.use(express.static(webDir, {
+      index: false,
+      setHeaders: (res, path) => {
+        page(res as express.Response);
+        // Bundles have a content hash in the name: cache for a year. Everything else: revalidate.
+        res.setHeader('Cache-Control', path.includes(`${join('_expo', 'static')}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    }));
+    const index = join(webDir, 'index.html');
+    app.get(/^\/(?!api\/|uploads\/|static\/|health$).*/, (req, res, next) => {
+      if (!req.accepts('html')) return next();
+      page(res);
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(index);
+    });
+  }
 
   app.use((_req, res) => res.status(404).json({ error: 'Rota não encontrada.' }));
   app.use(errorHandler);

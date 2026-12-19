@@ -7,6 +7,7 @@ import { clearEvents, clientIp, countEvent, eventsSince, rateLimit } from '../li
 import { initialsOf } from '../lib/util.js';
 import { PRIVACY_VERSION, recordConsent } from '../services/consent.js';
 import { audit, consumeCode, createSession, issueCode, revokeAll, revokeSession, rotateSession } from '../services/auth.js';
+import { clearWebCookie, isWeb, readWebCookie, sendTokens } from '../lib/webSession.js';
 
 type R = Record<string, any>;
 const MIN = 60_000;
@@ -63,7 +64,8 @@ authPublic.post('/register', signUpLimit, async (req, res) => {
   });
   await audit(userId, 'signup', clientIp(req), { terms: TERMS_VERSION });
   await issueCode(userId, b.email, 'verify');
-  res.status(201).json({ ...await createSession(userId, device(req), clientIp(req)), user: { id: userId, role: 'user' } });
+  res.status(201);
+  sendTokens(req, res, await createSession(userId, device(req), clientIp(req)), { id: userId, role: 'user' });
 });
 
 authPublic.post('/login', loginLimit, async (req, res) => {
@@ -81,15 +83,19 @@ authPublic.post('/login', loginLimit, async (req, res) => {
   await clearEvents(key);
   if (needsRehash(u.password_hash)) await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(b.password), u.id);
   await audit(u.id, 'login', clientIp(req));
-  res.json({ ...await createSession(u.id, device(req), clientIp(req)), user: { id: u.id, role: u.role } });
+  sendTokens(req, res, await createSession(u.id, device(req), clientIp(req)), { id: u.id, role: u.role });
 });
 
 authPublic.post('/refresh', refreshLimit, async (req, res) => {
-  const b = parse(z.object({ refreshToken: z.string().min(10).max(200) }), req.body);
-  const r = await rotateSession(b.refreshToken, clientIp(req));
+  // The phone sends the token in the body; the web app (PWA) has it only in an HttpOnly cookie.
+  const fromCookie = isWeb(req) ? readWebCookie(req) : undefined;
+  // Web app opened without a session: nothing to renew (not an error worth retrying).
+  if (isWeb(req) && !fromCookie && !req.body?.refreshToken) throw new HttpError(401, 'Entre na sua conta.', undefined, 'no_session');
+  const b = parse(z.object({ refreshToken: z.string().min(10).max(200) }), fromCookie ? { refreshToken: fromCookie } : req.body ?? {});
+  const r = await rotateSession(b.refreshToken, clientIp(req), !!fromCookie);
   if (!r) throw new HttpError(401, 'Sua sessão terminou. Entre de novo.');
   const u = await db.prepare('SELECT role FROM users WHERE id = ?').get(r.userId) as R;
-  res.json({ ...r.tokens, user: { id: r.userId, role: u.role } });
+  sendTokens(req, res, r.tokens, { id: r.userId, role: u.role });
 });
 
 const SENT = { ok: true, message: 'Se existir uma conta com esse e-mail, enviamos um código para redefinir a senha.' };
@@ -128,6 +134,7 @@ export const authPrivate = Router();
 authPrivate.post('/auth/logout', async (req, res) => {
   await revokeSession(req.sessionId);
   await audit(req.userId, 'logout', clientIp(req));
+  clearWebCookie(res);
   res.status(204).end();
 });
 

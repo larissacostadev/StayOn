@@ -29,12 +29,15 @@ type SessionRow = { id: string; user_id: number; refresh_expires_at: number; rev
 /**
  * Exchanges a refresh token for new tokens (rotation). Presenting a refresh token that was already
  * rotated means it leaked: that session is revoked.
+ * `fromWeb`: two tabs of the web app can refresh at the same moment with the same cookie; a reuse within
+ * a few seconds of the rotation is refused (no new tokens) but doesn't end the session.
  */
-export async function rotateSession(refreshToken: string, ip: string): Promise<{ tokens: Tokens; userId: number } | null> {
+export async function rotateSession(refreshToken: string, ip: string, fromWeb = false): Promise<{ tokens: Tokens; userId: number } | null> {
   const h = sha256(refreshToken);
   const s = await db.prepare('SELECT id, user_id, refresh_expires_at, revoked_at FROM sessions WHERE refresh_hash = ?').get(h) as SessionRow | undefined;
   if (!s) {
-    const stolen = await db.prepare('SELECT id, user_id FROM sessions WHERE prev_refresh_hash = ? AND revoked_at IS NULL').get(h) as SessionRow | undefined;
+    const stolen = await db.prepare(`SELECT id, user_id, last_used_at > (UTC_TIMESTAMP() - INTERVAL 20 SECOND) AS just_rotated FROM sessions WHERE prev_refresh_hash = ? AND revoked_at IS NULL`).get(h) as (SessionRow & { just_rotated: number }) | undefined;
+    if (stolen && fromWeb && stolen.just_rotated) return null;
     if (stolen) { await revokeSession(stolen.id); await audit(stolen.user_id, 'refresh_reuse_revoked', ip); }
     return null;
   }

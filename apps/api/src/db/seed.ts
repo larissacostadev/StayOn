@@ -6,26 +6,77 @@
 import { config } from '../lib/config.js';
 
 const reset = process.argv.includes('--reset');
-// Demo accounts share a public test password: never in the real (production) database.
-if (config.NODE_ENV === 'production') {
-  console.error('O seed cria contas de demonstração com senha pública e não roda em produção.');
+// --add-demo: adds the demo accounts to a database that already has real people (production included),
+// without erasing anything. Bia and Ana get a private password typed here; the others get a random one.
+// --remove-demo: deletes those demo accounts again (and everything tied to them).
+const addDemo = process.argv.includes('--add-demo');
+const removeDemo = process.argv.includes('--remove-demo');
+const DEMO_DOMAIN = '.demo@example.com'; // example.com never receives e-mail: no code goes to a real person
+// Demo accounts of the normal seed share a public test password: never in the real (production) database.
+if (config.NODE_ENV === 'production' && !addDemo && !removeDemo) {
+  console.error('O seed cria contas de demonstração com senha pública e não roda em produção. Use "npm run demo:add".');
   process.exit(1);
 }
 
-const { db, tx, pool, syncLibraryPhotos, dropAll, applySchema } = await import('./index.js');
-if (reset) {
-  await dropAll();
-  await applySchema();
+/** Reads a line without showing what is typed (for the private password). */
+async function askHidden(question: string): Promise<string> {
+  const { createInterface } = await import('node:readline');
+  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  const out = rl as unknown as { _writeToOutput: (s: string) => void; output: NodeJS.WriteStream };
+  let muted = false;
+  out._writeToOutput = (str: string) => { if (!muted || str.includes('\n')) out.output.write(muted ? '\n' : str); };
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => { rl.close(); resolve(answer); });
+    muted = true;
+  });
 }
+
+const { db, tx, pool, syncLibraryPhotos, dropAll, applySchema } = await import('./index.js');
 const { MEAL_OPTIONS } = await import('./recipes.js');
 const { today, addDays, weekStart, initialsOf } = await import('../lib/util.js');
-const { hashPasswordSync } = await import('../lib/passwords.js');
+const { hashPasswordSync, passwordProblem } = await import('../lib/passwords.js');
+const { randomBytes } = await import('node:crypto');
 
-const already = await db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
-if (already.n > 0 && !reset) {
-  console.log('Banco já tem dados. Use "npm run db:reset" para recriar.');
+if (removeDemo) {
+  const ids = (await db.prepare('SELECT id FROM users WHERE email LIKE ?').all(`%${DEMO_DOMAIN}`) as { id: number }[]).map((r) => r.id);
+  if (!ids.length) { console.log('Nenhuma conta demo encontrada.'); await pool.end(); process.exit(0); }
+  const list = ids.join(',');
+  await tx(async () => {
+    await db.prepare(`DELETE FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_members WHERE user_id IN (${list}))`).run();
+    await db.prepare(`DELETE FROM users WHERE id IN (${list})`).run(); // everything else cascades
+  });
   await pool.end();
+  console.log(`${ids.length} contas demo apagadas.`);
   process.exit(0);
+}
+
+let privateHash = '';
+if (addDemo) {
+  const taken = await db.prepare('SELECT COUNT(*) AS n FROM users WHERE email LIKE ?').get(`%${DEMO_DOMAIN}`) as { n: number };
+  if (taken.n > 0) {
+    console.log('As contas demo já existem. Para recriar, rode antes "npm run demo:remove".');
+    await pool.end();
+    process.exit(0);
+  }
+  let pwd = process.env.DEMO_PASSWORD ?? '';
+  if (!pwd) {
+    pwd = await askHidden('Senha para entrar como Bia e Ana (não aparece ao digitar): ');
+    if (pwd !== await askHidden('Digite a senha de novo: ')) { console.error('As senhas não são iguais.'); await pool.end(); process.exit(1); }
+  }
+  const problem = passwordProblem(pwd);
+  if (problem) { console.error(problem); await pool.end(); process.exit(1); }
+  privateHash = hashPasswordSync(pwd);
+} else {
+  if (reset) {
+    await dropAll();
+    await applySchema();
+  }
+  const already = await db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
+  if (already.n > 0 && !reset) {
+    console.log('Banco já tem dados. Use "npm run db:reset" para recriar.');
+    await pool.end();
+    process.exit(0);
+  }
 }
 
 const T = today();
@@ -48,14 +99,17 @@ const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
 await tx(async () => {
   // ------------------------------------------------------------------ users
   const insUser = db.prepare("INSERT INTO users (email, password_hash, role, email_verified_at) VALUES (?, ?, ?, UTC_TIMESTAMP())");
-  const seedHash = hashPasswordSync('stayon123'); // same test password for every demo account
+  const seedHash = hashPasswordSync('stayon123'); // same test password for every demo account (normal seed only)
+  const PRIVATE = new Set(['bia', 'ana']);
+  const demoEmail = (email: string) => addDemo ? `${email.split('@')[0]}${DEMO_DOMAIN}` : email;
+  const demoHash = (key: string) => !addDemo ? seedHash : PRIVATE.has(key) ? privateHash : hashPasswordSync(randomBytes(18).toString('base64url'));
   const insProfile = db.prepare(`INSERT INTO profiles (user_id, display_name, full_name, username, initials, bio, city, avatar_tone, level, focus_modality, modalities, goals,
       training_days, reminder_slot, phone, birth_date, sex, height_cm, address, weekly_goal, pro_title, onboarding_done, password_changed_at)
     VALUES (@user_id, @display_name, @full_name, @username, @initials, @bio, @city, @avatar_tone, @level, @focus, @modalities, @goals, @days, @slot, @phone, @birth, @sex, @height, @address, @weekly, @pro_title, @done, @pwd)`);
 
   const people: Record<string, number> = {};
   const mk = async (key: string, email: string, role: 'user' | 'pro', p: Partial<Record<string, unknown>> & { display_name: string; username: string }) => {
-    const id = Number((await insUser.run(email, seedHash, role)).lastInsertRowid);
+    const id = Number((await insUser.run(demoEmail(email), demoHash(key), role)).lastInsertRowid);
     await insProfile.run({
       user_id: id, full_name: p.display_name, initials: initialsOf(p.display_name), bio: '', city: 'Porto Alegre, RS', avatar_tone: 'damasco', level: 'Intermediário',
       focus: null, modalities: '[]', goals: '[]', days: '[]', slot: null, phone: null, birth: null, sex: null, height: null, address: '{}', weekly: 5, pro_title: null, done: 1, pwd: null,
@@ -278,13 +332,16 @@ await tx(async () => {
   for (const [i, v] of series.entries()) { await insM.run(bia, addDays(T, -(5 - i) * 30 - 2), ...v); }
 
   // ------------------------------------------------------------------ challenges & achievements
-  const y = Number(T.slice(0, 4));
-  const ch1 = Number((await db.prepare('INSERT INTO challenges (title, description, modality, goal_km, max_sessions, ends_at, physical_medal) VALUES (?, ?, ?, ?, ?, ?, 1)')
-    .run('Corrida de Verão 21K', 'Some 21 km em até 3 corridas, onde você estiver. Completou, a medalha física chega na sua casa.', 'run', 21, 3, `${y + 1}-01-31`)).lastInsertRowid);
-  await db.prepare('INSERT INTO challenges (title, description, modality, goal_km, max_sessions, ends_at, physical_medal) VALUES (?, ?, ?, ?, ?, ?, 0)')
-    .run('100 km de bike em dezembro', 'Pedale 100 km até o fim do mês. Vale rua ou indoor.', 'bike', 100, null, `${y}-12-31`);
-  const insCP = db.prepare('INSERT INTO challenge_participants (challenge_id, user_id, progress_km) VALUES (?, ?, ?)');
-  await insCP.run(ch1, bia, 12.4); await insCP.run(ch1, camila, 21); await insCP.run(ch1, lucas, 5.2);
+  // Challenges are shown to everyone: --add-demo does not create them, so real people never see a demo challenge.
+  if (!addDemo) {
+    const y = Number(T.slice(0, 4));
+    const ch1 = Number((await db.prepare('INSERT INTO challenges (title, description, modality, goal_km, max_sessions, ends_at, physical_medal) VALUES (?, ?, ?, ?, ?, ?, 1)')
+      .run('Corrida de Verão 21K', 'Some 21 km em até 3 corridas, onde você estiver. Completou, a medalha física chega na sua casa.', 'run', 21, 3, `${y + 1}-01-31`)).lastInsertRowid);
+    await db.prepare('INSERT INTO challenges (title, description, modality, goal_km, max_sessions, ends_at, physical_medal) VALUES (?, ?, ?, ?, ?, ?, 0)')
+      .run('100 km de bike em dezembro', 'Pedale 100 km até o fim do mês. Vale rua ou indoor.', 'bike', 100, null, `${y}-12-31`);
+    const insCP = db.prepare('INSERT INTO challenge_participants (challenge_id, user_id, progress_km) VALUES (?, ?, ?)');
+    await insCP.run(ch1, bia, 12.4); await insCP.run(ch1, camila, 21); await insCP.run(ch1, lucas, 5.2);
+  }
 
   const achId: Record<string, number> = {};
   for (const a of await db.prepare('SELECT id, code FROM achievements').all<{ id: number; code: string }>()) achId[a.code] = a.id;
@@ -357,8 +414,9 @@ await tx(async () => {
   await insK.run(bia, ana, `${addDays(T, 3)}T18:30`, 'call', 'Ajustar o treino de pernas', 'stayon-demo-bia-ana', bia);
   await insK.run(julia, ana, `${addDays(T, 5)}T07:30`, 'presencial', 'Nova avaliação física', 'stayon-demo-julia-ana', ana);
 
+  const demoIds = Object.values(people).join(','); // only the accounts created here: real people's data is never touched
   // Demo GPS tracks for recent outdoor activities (loops around Porto Alegre parks), so maps have a path.
-  const recent = await db.prepare(`SELECT id, distance_m FROM activities WHERE type IN ('run', 'walk', 'bike') AND distance_m > 0 AND started_at >= ?`).all(addDays(T, -45)) as { id: number; distance_m: number }[];
+  const recent = await db.prepare(`SELECT id, distance_m FROM activities WHERE type IN ('run', 'walk', 'bike') AND distance_m > 0 AND started_at >= ? AND user_id IN (${demoIds})`).all(addDays(T, -45)) as { id: number; distance_m: number }[];
   const centers: [number, number][] = [[-30.0385, -51.2135], [-30.0560, -51.2350], [-30.0280, -51.1990]];
   const setRoute = db.prepare('UPDATE activities SET route = ? WHERE id = ?');
   for (const [k, a] of recent.entries()) {
@@ -375,9 +433,11 @@ await tx(async () => {
   }
 
   // LGPD: demo accounts accepted the terms and the use of health data at sign-up (AI stays off until they turn it on).
-  await db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'terms', '2026-12', 1 FROM users`).run();
-  await db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'health', '2026-12', 1 FROM users`).run();
+  await db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'terms', '2026-12', 1 FROM users WHERE id IN (${demoIds})`).run();
+  await db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'health', '2026-12', 1 FROM users WHERE id IN (${demoIds})`).run();
 });
 
 await pool.end();
-console.log('Banco criado com a usuária demo Bia Martins (senha de teste: stayon123).');
+console.log(addDemo
+  ? `Contas demo criadas. Entre com bia${DEMO_DOMAIN} ou ana${DEMO_DOMAIN} e a senha que você digitou.`
+  : 'Banco criado com a usuária demo Bia Martins (senha de teste: stayon123).');

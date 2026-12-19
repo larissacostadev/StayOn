@@ -4,8 +4,9 @@ import { Platform } from 'react-native';
 
 /**
  * The signed-in session. On the phone the tokens live in the Keychain (iOS) / Keystore (Android)
- * through expo-secure-store, never in plain storage. On the web preview they stay only in memory
- * (signing in again after a reload), so no token ever goes to localStorage.
+ * through expo-secure-store, never in plain storage. On the web (PWA) no token is ever stored by the page:
+ * the refresh token is an HttpOnly cookie set by the API, and at start the app asks the API for a new
+ * access token with it (see restoreWebSession in client.ts).
  */
 export type Session = { accessToken: string; refreshToken: string; userId: number; role: 'user' | 'pro' };
 
@@ -16,12 +17,18 @@ let ready = false;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
+let webRestore: (() => Promise<Session | null>) | null = null;
+/** client.ts registers how the web app gets its session back from the cookie. */
+export const registerWebRestore = (fn: () => Promise<Session | null>) => { webRestore = fn; };
+
 /** Reads the saved session once, at app start. */
 export async function loadSession(): Promise<void> {
   if (ready) return;
   try {
-    const raw = native ? await SecureStore.getItemAsync(KEY) : null;
-    current = raw ? (JSON.parse(raw) as Session) : null;
+    if (native) {
+      const raw = await SecureStore.getItemAsync(KEY);
+      current = raw ? (JSON.parse(raw) as Session) : null;
+    } else current = (await webRestore?.()) ?? null;
   } catch { current = null; }
   ready = true;
   emit();

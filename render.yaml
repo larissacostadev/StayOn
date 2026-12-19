@@ -8,7 +8,13 @@ services:
     plan: free
     region: virginia            # mesma região da AWS do banco no TiDB Cloud (us-east-1)
     rootDir: apps/api
-    buildCommand: npm ci --include=dev
+    # API + app web (PWA), servido no mesmo endereço
+    buildCommand: npm ci --include=dev && npm run build:web
+    buildFilter:
+      paths:
+        - apps/api/**
+        - apps/mobile/**
+        - render.yaml
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true

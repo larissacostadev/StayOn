@@ -53,12 +53,16 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
   useEffect(() => { if (items.length && !open) setOpen(items[0].key); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const patch = (key: string, p: Partial<Draft>) => setItems((l) => l.map((d) => (d.key === key ? { ...d, ...p } : d)));
-  const add = (e: Exercise) => {
-    const key = `n${++seq}`;
-    setItems((l) => [...l, { key, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, mediaFrames: e.mediaFrames, sets: 3, reps: '10', restSeconds: 60, targetLoadKg: null }]);
-    setOpen(key); setLib(false);
-    toast(`${e.name} adicionado.`);
+  const draftOf = (e: Exercise): Draft => ({ key: `n${++seq}`, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, mediaFrames: e.mediaFrames, sets: 3, reps: '10', restSeconds: 60, targetLoadKg: null });
+  /** Adds the exercises ticked in the library, in the order they were ticked. */
+  const addMany = (list: Exercise[]) => {
+    if (!list.length) return;
+    const drafts = list.map(draftOf);
+    setItems((l) => [...l, ...drafts]);
+    setOpen(drafts[0].key); setLib(false); setErr(null);
+    toast(list.length === 1 ? `${list[0].name} adicionado.` : `${list.length} exercícios adicionados.`);
   };
+  const add = (e: Exercise) => addMany([e]);
   const move = (key: string, dir: -1 | 1) => setItems((l) => {
     const i = l.findIndex((d) => d.key === key); const j = i + dir;
     if (j < 0 || j >= l.length) return l;
@@ -66,8 +70,10 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
   });
 
   const save = async () => {
-    if (name.trim().length < 2) return setErr('Dê um nome ao treino.');
-    if (!items.length) return setErr('Adicione pelo menos um exercício.');
+    // The message also goes in a toast: the field below the list can be out of sight.
+    const fail = (m: string) => { setErr(m); toast(m, 'error'); };
+    if (name.trim().length < 2) return fail('Dê um nome ao treino.');
+    if (!items.length) return fail('Adicione pelo menos um exercício.');
     setErr(null); setSaving(true);
     try {
       const body = (d: Draft) => ({ sets: d.sets, reps: d.reps, restSeconds: d.restSeconds, targetLoadKg: d.targetLoadKg });
@@ -102,7 +108,7 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
       toast('Treino atualizado.');
       router.back();
     } catch (e) {
-      setErr((e as Error).message);
+      fail((e as Error).message);
     } finally { setSaving(false); }
   };
   const remove = () => Alert.alert('Excluir treino?', clientId ? 'O treino sai do plano do cliente. Os treinos já feitos continuam no histórico.' : 'O treino sai do seu plano. O histórico de treinos feitos continua salvo.', [
@@ -164,11 +170,11 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
       })}
       <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: 20, borderWidth: 1.5, borderColor: t.borderStrong }}>
         <Icon name="search" size={20} color={t.text} />
-        <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>Adicionar exercício da biblioteca</T>
+        <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>Adicionar exercícios da biblioteca</T>
       </Pressable>
       {err ? <T v="bodyS" tone="brasa">{err}</T> : null}
       <Note icon="users">{clientId ? 'Não achou um exercício na lista? Toque em “Criar meu exercício” e cadastre o seu.' : 'Treinos que você monta ficam marcados como “por você”. Se contratar um personal, ele pode revisar.'}</Note>
-      <ExerciseLibrary visible={lib} onClose={() => setLib(false)} onPick={add} />
+      <ExerciseLibrary visible={lib} onClose={() => setLib(false)} onPick={add} onPickMany={addMany} />
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
         <SheetOption icon="chev-d" title="Mover para cima" onPress={() => { move(menu!.key, -1); setMenu(null); }} />
         <SheetOption icon="chev-d" title="Mover para baixo" onPress={() => { move(menu!.key, 1); setMenu(null); }} />

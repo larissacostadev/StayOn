@@ -12,6 +12,8 @@ export const testOutbox: Mail[] = [];
  */
 export async function sendMail(mail: Mail): Promise<void> {
   if (isTest) { testOutbox.push(mail); return; }
+  // Demo accounts use example.com, a domain that never receives mail: nothing to send.
+  if (mail.to.toLowerCase().endsWith('@example.com')) { console.log('✉️ Conta demo (example.com): e-mail não enviado.'); return; }
   if (config.MAIL_PROVIDER === 'brevo') {
     const { name, email } = parseFrom(config.MAIL_FROM);
     const res = await fetch('https://api.brevo.com/v3/smtp/email', {

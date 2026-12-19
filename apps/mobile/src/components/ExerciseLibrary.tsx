@@ -10,11 +10,14 @@ import { Chip, Field } from './Controls';
 import { Loading, Sheet, useToast } from './Feedback';
 import { ExerciseThumb } from './ExerciseThumb';
 import { Icon } from './Icon';
-import { Badge, Row } from './Layout';
+import { Badge, GradientBox, Row } from './Layout';
 import { T } from './Text';
 
-/** Exercise library: search, filter by group, pick; create / edit / delete your own exercises. */
-export function ExerciseLibrary({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (e: Exercise) => void }) {
+/**
+ * Exercise library: search, filter by group, pick; create / edit / delete your own exercises.
+ * With onPickMany, several exercises are ticked and added together.
+ */
+export function ExerciseLibrary({ visible, onClose, onPick, onPickMany }: { visible: boolean; onClose: () => void; onPick: (e: Exercise) => void; onPickMany?: (list: Exercise[]) => void }) {
   const t = useTheme();
   const toast = useToast();
   const [q, setQ] = useState('');
@@ -23,6 +26,12 @@ export function ExerciseLibrary({ visible, onClose, onPick }: { visible: boolean
   const groups = useExerciseGroups();
   const del = useDeleteExercise();
   const [form, setForm] = useState<Partial<Exercise> | null>(null);
+  const [picked, setPicked] = useState<Exercise[]>([]);
+  // The choice starts empty each time the sheet opens.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) { setWasVisible(visible); if (!visible) setPicked([]); }
+  const isPicked = (e: Exercise) => picked.some((x) => x.id === e.id);
+  const tap = (e: Exercise) => (onPickMany ? setPicked((l) => (l.some((x) => x.id === e.id) ? l.filter((x) => x.id !== e.id) : [...l, e])) : onPick(e));
 
   const remove = (e: Exercise, force = false) => del.mutate({ id: e.id, force }, {
     onSuccess: () => toast('Exercício excluído.'),
@@ -45,7 +54,8 @@ export function ExerciseLibrary({ visible, onClose, onPick }: { visible: boolean
           </ScrollView>
           <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
             {list.isLoading ? <Loading /> : list.data?.length ? list.data.map((e) => (
-              <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Adicionar ${e.name}`} onPress={() => onPick(e)}
+              <Pressable key={e.id} accessibilityRole={onPickMany ? 'checkbox' : 'button'} accessibilityState={onPickMany ? { checked: isPicked(e) } : undefined}
+                accessibilityLabel={onPickMany ? (isPicked(e) ? `Desmarcar ${e.name}` : `Marcar ${e.name}`) : `Adicionar ${e.name}`} onPress={() => tap(e)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.divider }}>
                 <ExerciseThumb url={e.mediaUrl} frames={e.mediaFrames} size={48} name={e.name} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -57,10 +67,15 @@ export function ExerciseLibrary({ visible, onClose, onPick }: { visible: boolean
                     <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${e.name}`} hitSlop={6} onPress={() => setForm(e)} style={{ padding: 6 }}><Icon name="edit" size={20} color={t.text} /></Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Excluir ${e.name}`} hitSlop={6} onPress={() => confirmRemove(e)} style={{ padding: 6 }}><Icon name="trash" size={20} color={t.brasaText} /></Pressable>
                   </>
+                ) : onPickMany && isPicked(e) ? (
+                  <GradientBox style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} /></GradientBox>
                 ) : <Icon name="plus" size={22} color={t.text} />}
               </Pressable>
             )) : <T v="bodyS" tone="muted" style={{ paddingVertical: 20 }} center>Nenhum exercício encontrado. Crie o seu abaixo.</T>}
           </ScrollView>
+          {onPickMany && picked.length ? (
+            <Button title={picked.length === 1 ? 'Adicionar 1 exercício' : `Adicionar ${picked.length} exercícios`} icon="check" full onPress={() => { onPickMany(picked); setPicked([]); }} />
+          ) : null}
           <Button title="Criar meu exercício" kind="outline" icon="plus" full onPress={() => setForm({ name: q.trim() })} />
         </View>
       )}

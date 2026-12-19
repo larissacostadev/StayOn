@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { isOnline } from '@/lib/network';
-import { getSession, setSession } from './session';
+import { getSession, registerWebRestore, setSession, type Session } from './session';
 
 /**
  * Where the API lives. In development the phone talks to the same computer that runs Metro:
@@ -12,6 +12,8 @@ import { getSession, setSession } from './session';
 function resolveBaseUrl(): string {
   const env = process.env.EXPO_PUBLIC_API_URL;
   if (env) return env.replace(/\/$/, '');
+  // The web app (PWA) is served by the API itself: same address. In development, the API on port 4000.
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return __DEV__ ? `http://${window.location.hostname}:4000` : window.location.origin;
   const hostUri = Constants.expoConfig?.hostUri ?? (Constants as unknown as { manifest2?: { extra?: { expoGo?: { debuggerHost?: string } } } }).manifest2?.extra?.expoGo?.debuggerHost;
   const host = hostUri?.split(':')[0];
   if (host) return `http://${host}:4000`;
@@ -40,6 +42,32 @@ type Tokens = { accessToken: string; refreshToken: string; user: { id: number; r
 let tokenAt = 0;
 export const saveTokens = (t: Tokens) => { tokenAt = Date.now(); return setSession({ accessToken: t.accessToken, refreshToken: t.refreshToken, userId: t.user.id, role: t.user.role }); };
 
+const WEB = Platform.OS === 'web';
+/** On the web the API keeps the refresh token in an HttpOnly cookie; this header asks for that mode. */
+const WEB_HEADERS: Record<string, string> = WEB ? { 'x-stayon-web': '1' } : {};
+
+/** Web: asks for new tokens with the cookie. A second tab may have just rotated it: try once more. */
+async function webRefresh(): Promise<Tokens | null> {
+  for (let i = 0; i < 2; i++) {
+    const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'include', headers: { Accept: 'application/json', 'x-device-name': DEVICE, ...WEB_HEADERS } });
+    if (res.ok) return await res.json();
+    if (res.status !== 401) throw new Error(`refresh ${res.status}`);
+    if (((await res.json().catch(() => null)) as { code?: string } | null)?.code === 'no_session') return null;
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  return null;
+}
+
+registerWebRestore(async (): Promise<Session | null> => {
+  if (!WEB) return null;
+  try {
+    const t = await webRefresh();
+    if (!t) return null;
+    tokenAt = Date.now();
+    return { accessToken: t.accessToken, refreshToken: '', userId: t.user.id, role: t.user.role };
+  } catch { return null; }
+});
+
 let refreshing: Promise<boolean> | null = null;
 /** One refresh at a time, even when several requests get 401 together. */
 function refreshSession(): Promise<boolean> {
@@ -47,6 +75,12 @@ function refreshSession(): Promise<boolean> {
   if (!s) return Promise.resolve(false);
   refreshing ??= (async () => {
     try {
+      if (WEB) {
+        const t = await webRefresh();
+        if (!t) { await setSession(null); return false; }
+        await saveTokens(t);
+        return true;
+      }
       const res = await fetch(`${BASE}/auth/refresh`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-device-name': DEVICE }, body: JSON.stringify({ refreshToken: s.refreshToken }) });
       if (!res.ok) { if (res.status === 401) await setSession(null); return false; }
       await saveTokens(await res.json());
@@ -58,7 +92,7 @@ function refreshSession(): Promise<boolean> {
 
 async function request(path: string, opts: Opts): Promise<Response> {
   const qs = opts.query ? `?${Object.entries(opts.query).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')}` : '';
-  const headers: Record<string, string> = { Accept: 'application/json', 'x-device-name': DEVICE };
+  const headers: Record<string, string> = { Accept: 'application/json', 'x-device-name': DEVICE, ...WEB_HEADERS };
   const token = opts.auth === false ? null : getSession()?.accessToken;
   if (token) headers.Authorization = `Bearer ${token}`;
   let body: BodyInit | undefined;
@@ -67,7 +101,7 @@ async function request(path: string, opts: Opts): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.form ? 120_000 : REMOTE ? 65_000 : 30_000);
   try {
-    return await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctrl.signal });
+    return await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctrl.signal, credentials: WEB ? 'include' : undefined });
   } catch (e) {
     if (!isOnline()) throw new ApiError(0, 'Você está sem internet. Assim que a conexão voltar, é só tentar de novo.');
     if (ctrl.signal.aborted) throw new ApiError(0, 'O StayOn demorou demais para responder. Tente de novo.');

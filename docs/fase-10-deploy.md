@@ -99,6 +99,33 @@ Para voltar a usar a API do Mac, apague essa linha e reinicie o `npm run app`.
 
 O banco de produção começa **vazio**: sem as contas de demonstração, porque a senha delas é pública. Crie a sua conta pelo cadastro do app. A biblioteca de exercícios, alimentos, receitas e conquistas entra sozinha.
 
+## 4b. Instalar como app (PWA), sem Expo Go
+
+O Render também serve a versão web do app no mesmo endereço da API (o build roda `npm run build:web`).
+
+1. No iPhone, abra **https://stayon-api.onrender.com** no **Safari**.
+2. Toque em **Compartilhar** (o quadrado com a seta) → **Adicionar à Tela de Início** → **Adicionar**.
+3. O ícone do StayOn aparece na tela. Para outra pessoa usar, é só mandar o link.
+
+Como a sessão funciona na web: o token de renovação fica num cookie `HttpOnly` (o JavaScript não lê), e o de acesso só na memória. Nada de senha ou token no armazenamento do navegador.
+
+Limites da versão web: não lê o Apple Saúde, o GPS só grava com o app aberto na tela, e a primeira abertura depois de 15 min parado demora (o Render acorda).
+
+## 4c. Contas de demonstração (Bia, Ana…) em produção
+
+Cria as contas de teste com os dados de exemplo **sem apagar nada** do banco. A senha da Bia e da Ana é você quem escolhe, digitando só no Terminal (ela não aparece na tela). As outras contas demo ganham senhas aleatórias.
+
+No Terminal do Mac, na pasta `StayOn/apps/api`:
+
+```bash
+DATABASE_URL="$(grep ^DATABASE_URL= .env | cut -d= -f2- | sed 's#/stayon_dev$#/stayon#')" npm run demo:add
+```
+
+Depois entre no app com `bia.demo@example.com` ou `ana.demo@example.com`. O domínio `example.com` não recebe e-mail, então nenhum código vai para pessoas reais.
+
+- Os desafios de exemplo não são criados (todo mundo veria).
+- As publicações da Bia e dos amigos aparecem nos filtros do feed e a Ana aparece na busca de profissionais. Para tirar tudo: `npm run demo:remove` (mesmo `DATABASE_URL`).
+
 ## 5. Ainda falta para lançar de verdade
 
 - **E-mail de verdade** (código de "esqueci a senha" e verificação), pelo Brevo grátis (300 por dia, sem domínio):
