@@ -11,6 +11,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { loadSession, useSession } from '@/api/session';
 import { OfflineBanner, ToastProvider } from '@/components/Feedback';
+import { installWebAlert, WebAlertHost } from '@/components/WebAlert';
+
+installWebAlert();
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { brand } from '@/theme/tokens';
 
@@ -45,6 +48,7 @@ function Root() {
           <Stack.Screen name="treino-ao-vivo" options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
           <Stack.Screen name="descanso" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         </Stack>
+        <WebAlertHost />
       </ToastProvider>
     </View>
   );
