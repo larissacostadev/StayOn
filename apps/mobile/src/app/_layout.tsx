@@ -20,8 +20,8 @@ function AuthWatcher() {
   const qc = useQueryClient();
   const had = useRef(false);
   const segments = useSegments();
-  // Signed-out screens: the onboarding group (welcome, sign in, sign up, password recovery) and the gate.
-  const open = !segments.length || segments[0] === 'onboarding';
+  // Signed-out screens: the onboarding group (welcome, sign in, sign up, password recovery), the legal texts and the gate.
+  const open = !segments.length || segments[0] === 'onboarding' || segments[0] === 'legal';
   useEffect(() => {
     if (!ready) return;
     if (session) { had.current = true; return; }

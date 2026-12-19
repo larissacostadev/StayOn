@@ -1,4 +1,5 @@
-import { Alert, Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
 import { useMe, useUpdateSettings } from '@/api/hooks';
 import type { Profile } from '@/api/types';
 import { Button } from '@/components/Button';
@@ -92,7 +93,8 @@ export default function Configuracoes() {
       <Group title="PRIVACIDADE">
         {radio('Perfil público', 'Qualquer pessoa vê seus treinos', p.privacy === 'public', () => set({ privacy: 'public' }))}
         {radio('Só seguidores', 'Só quem segue você vê seus treinos', p.privacy === 'followers', () => set({ privacy: 'followers' }))}
-        {tg('Esconder início e fim das corridas', 'Protege a sua casa no mapa (200 m)', p.hideRouteEnds, (v) => set({ hideRouteEnds: v }), true)}
+        {tg('Esconder início e fim das corridas', 'Protege a sua casa no mapa (200 m)', p.hideRouteEnds, (v) => set({ hideRouteEnds: v }))}
+        <ListItem icon="shield" title="Privacidade e dados" sub="Permissões, cópia dos dados e documentos" onPress={() => router.push('/conta/privacidade')} last />
       </Group>
       <Group title="UNIDADES E IDIOMA">
         <Row gap={12} style={{ minHeight: 60, borderBottomWidth: 1, borderBottomColor: t.divider }}>
@@ -107,9 +109,9 @@ export default function Configuracoes() {
       </Group>
       <View style={{ gap: 10, padding: 16, borderRadius: 22, borderWidth: 1.5, borderColor: brand.lavender2 }}>
         <Row gap={10}><Icon name="trash" size={20} color={t.brasaText} /><T style={{ flex: 1, fontSize: 15, fontFamily: fonts.bold }} tone="brasa">Excluir conta</T></Row>
-        <T v="caption" tone="text2">Apaga treinos, medidas, fotos e mensagens em 30 dias. Antes, dá para baixar uma cópia dos seus dados.</T>
+        <T v="caption" tone="text2">Apaga na hora treinos, medidas, fotos e mensagens. Antes, dá para baixar uma cópia dos seus dados.</T>
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button title="Excluir minha conta" kind="outline" size="m" onPress={() => Alert.alert('Excluir conta', 'A exclusão da conta e de todos os seus dados chega na próxima atualização. Enquanto isso, você pode baixar os seus dados em Minha conta.')} />
+          <Button title="Excluir minha conta" kind="outline" size="m" onPress={() => router.push('/conta/excluir')} />
         </View>
       </View>
     </Screen>

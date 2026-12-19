@@ -68,6 +68,8 @@ export function revokeAll(userId: number, keep?: string): number {
 export function pruneSessions() {
   db.prepare(`DELETE FROM sessions WHERE refresh_expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < datetime('now', '-30 days'))`).run(Date.now());
   db.prepare(`DELETE FROM auth_codes WHERE expires_at < ?`).run(Date.now() - 24 * 3600_000);
+  // Retention (LGPD): the security log is kept for 1 year.
+  db.prepare(`DELETE FROM audit_log WHERE created_at < datetime('now', '-1 year')`).run();
 }
 
 // ------------------------------------------------------------------ one-time codes

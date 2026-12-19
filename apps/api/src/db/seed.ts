@@ -365,6 +365,10 @@ tx(() => {
     }
     setRoute.run(JSON.stringify(pts), a.id);
   });
+
+  // LGPD: demo accounts accepted the terms and the use of health data at sign-up (AI stays off until they turn it on).
+  db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'terms', '2026-12', 1 FROM users`).run();
+  db.prepare(`INSERT INTO consents (user_id, purpose, version, granted) SELECT id, 'health', '2026-12', 1 FROM users`).run();
 });
 
 console.log(`Banco criado em ${DB_PATH} com a usuária demo Bia Martins (senha de teste: stayon123).`);

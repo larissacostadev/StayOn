@@ -72,9 +72,10 @@ export default function MinhaConta() {
       <Group title="CONTA">
         <ListItem icon="card" title="Assinatura" sub={subscription.trialEndsAt ? `StayOn Pro · teste grátis até ${brDate(subscription.trialEndsAt)}` : subscription.plan} onPress={() => toast('Pagamentos ainda não estão ligados nesta versão de demonstração.')} />
         <ListItem icon="download" title="Baixar meus dados" sub="Treinos, medidas e perfil em um arquivo" onPress={exportData} />
+        <ListItem icon="shield" title="Privacidade e dados" sub="Permissões, termos e política" onPress={() => router.push('/conta/privacidade')} />
         <ListItem icon="logout" title={logout.isPending ? 'Saindo…' : 'Sair da conta'} danger last right={<View />} onPress={signOut} />
       </Group>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/conta/configuracoes')} style={{ alignSelf: 'center', padding: 8 }}>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/conta/excluir')} style={{ alignSelf: 'center', padding: 8 }}>
         <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="muted">Excluir conta</T>
       </Pressable>
     </Screen>

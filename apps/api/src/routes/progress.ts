@@ -1,3 +1,4 @@
+import { requireHealthConsent } from '../services/consent.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/index.js';
@@ -82,6 +83,7 @@ export const measureSchema = z.object({
 
 /** Saves a measurement for userId; authorId is the professional who took it (null when the person logs it). */
 export function insertMeasure(userId: number, b: z.infer<typeof measureSchema>, authorId: number | null) {
+  requireHealthConsent(userId, authorId != null && authorId !== userId);
   const fatKg = b.weightKg && b.bodyFatPct ? Math.round(b.weightKg * b.bodyFatPct) / 100 : null;
   const id = Number(db.prepare(`INSERT INTO measurements (user_id, date, source, weight_kg, body_fat_pct, muscle_kg, fat_kg, water_pct, waist_cm, hip_cm, arm_cm, thigh_cm, chest_cm, calf_cm, visceral_fat, bmr_kcal, author_id)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

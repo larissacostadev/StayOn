@@ -330,11 +330,11 @@ test('sem sessão nada abre, e o cabeçalho x-user-id não vale mais', async () 
 
 test('cadastro, verificação de e-mail e regras de senha', async () => {
   const { testOutbox } = await import('./lib/mailer.js');
-  const weak = await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: '12345678', displayName: 'Nova', acceptTerms: true } });
+  const weak = await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: '12345678', displayName: 'Nova', acceptTerms: true, acceptHealth: true } });
   assert.equal(weak.status, 400);
   const noTerms = await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: 'Treino2027', displayName: 'Nova' } });
   assert.equal(noTerms.status, 400);
-  const ok = await api('/auth/register', { as: null, json: { email: 'Nova@Teste.com', password: 'Treino2027', displayName: 'Nova Atleta', acceptTerms: true } });
+  const ok = await api('/auth/register', { as: null, json: { email: 'Nova@Teste.com', password: 'Treino2027', displayName: 'Nova Atleta', acceptTerms: true, acceptHealth: true } });
   assert.equal(ok.status, 201);
   assert.match(ok.data.accessToken, /^sa_/);
   assert.match(ok.data.refreshToken, /^sr_/);
@@ -342,7 +342,7 @@ test('cadastro, verificação de e-mail e regras de senha', async () => {
   assert.equal(me.data.profile.email, 'nova@teste.com');
   assert.equal(me.data.profile.emailVerified, false);
   assert.equal(me.data.profile.onboardingDone, false);
-  assert.equal((await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: 'Treino2027', displayName: 'Outra', acceptTerms: true } })).status, 409);
+  assert.equal((await api('/auth/register', { as: null, json: { email: 'nova@teste.com', password: 'Treino2027', displayName: 'Outra', acceptTerms: true, acceptHealth: true } })).status, 409);
 
   const mail = testOutbox.filter((m) => m.to === 'nova@teste.com').at(-1)!;
   const code = /([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(mail.text)![1];
@@ -450,4 +450,86 @@ test('isolamento: ninguém acessa dados de outra pessoa', async () => {
   assert.equal(mine.status, 201);
   assert.ok([403, 404].includes((await api(`/posts/${mine.data.id}`, { method: 'DELETE', as: 'camila' })).status));
   assert.equal((await api(`/posts/${mine.data.id}`, { method: 'DELETE' })).status, 204);
+});
+
+// ============================================================== LGPD
+
+async function newAccount(email: string) {
+  const r = await api('/auth/register', { as: null, json: { email, password: 'Treino2027', displayName: 'Pessoa Teste', acceptTerms: true, acceptHealth: true } });
+  assert.equal(r.status, 201);
+  return r.data.accessToken as string;
+}
+
+test('cadastro exige consentimento específico para dados de saúde e registra o histórico', async () => {
+  const no = await api('/auth/register', { as: null, json: { email: 'semsaude@teste.com', password: 'Treino2027', displayName: 'Sem Saúde', acceptTerms: true } });
+  assert.equal(no.status, 400);
+  const token = await newAccount('consent@teste.com');
+  const c = await api('/me/consents', { token });
+  assert.equal(c.data.current.terms.granted, true);
+  assert.equal(c.data.current.health.granted, true);
+  assert.equal(c.data.current.ai.granted, false); // IA começa desligada
+  assert.equal((await api('/me/consents/terms', { token, method: 'PUT', json: { granted: false } })).status, 400);
+  assert.equal((await api('/me/consents/ai', { token, method: 'PUT', json: { granted: true } })).data.current.ai.granted, true);
+});
+
+test('sem consentimento de saúde não grava medidas, água nem anexos do profissional', async () => {
+  const token = await newAccount('revoga@teste.com');
+  assert.equal((await api('/measurements', { token, json: { weightKg: 70 } })).status, 201);
+  const off = await api('/me/consents/health', { token, method: 'PUT', json: { granted: false } });
+  assert.equal(off.data.current.health.granted, false);
+  assert.equal((await api('/measurements', { token, json: { weightKg: 71 } })).status, 403);
+  assert.equal((await api('/water', { token, json: { ml: 250 } })).status, 403);
+  const hist = await api('/me/consents', { token });
+  assert.deepEqual(hist.data.history.filter((h: { purpose: string }) => h.purpose === 'health').map((h: { granted: number }) => h.granted), [0, 1]);
+  // apagar só os dados de saúde
+  const del = await api('/me/health-data', { token, method: 'DELETE' });
+  assert.equal(del.data.deleted.measurements, 1);
+  assert.equal((await api('/me/consents/health', { token, method: 'PUT', json: { granted: true } })).status, 200);
+  assert.equal((await api('/measurements', { token, json: { weightKg: 71 } })).status, 201);
+
+  // profissional não grava medida de cliente que revogou
+  const { db } = await import('./db/index.js');
+  const camila = (db.prepare(`SELECT id FROM users WHERE email = 'camila@email.com'`).get() as { id: number }).id;
+  await api('/me/consents/health', { as: 'camila', method: 'PUT', json: { granted: false } });
+  assert.equal((await api(`/pro/clients/${camila}/measurements`, { as: 'ana', json: { weightKg: 60 } })).status, 403);
+  await api('/me/consents/health', { as: 'camila', method: 'PUT', json: { granted: true } });
+  assert.equal((await api(`/pro/clients/${camila}/measurements`, { as: 'ana', json: { weightKg: 60 } })).status, 201);
+});
+
+test('exportação traz os dados da conta sem segredos', async () => {
+  const ex = await api('/me/export');
+  assert.equal(ex.status, 200);
+  for (const k of ['account', 'profile', 'consents', 'measurements', 'mealLogs', 'water', 'posts', 'devices', 'aiChats', 'messagesSent']) assert.ok(k in ex.data, k);
+  const text = JSON.stringify(ex.data);
+  assert.ok(!/password_hash|access_hash|refresh_hash|scrypt/.test(text));
+});
+
+test('excluir conta pede a senha e apaga dados e arquivos', async () => {
+  const { existsSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { UPLOADS_DIR } = await import('./db/paths.js');
+  const { db } = await import('./db/index.js');
+  const token = await newAccount('apagar@teste.com');
+  const fd = new FormData();
+  fd.append('photo', new Blob([PNG], { type: 'image/png' }), 'a.png');
+  const av = await api('/me/avatar', { token, method: 'POST', body: fd });
+  assert.equal(av.status, 200);
+  const file = join(UPLOADS_DIR, String(av.data.avatarUrl).split('?')[0].replace('/uploads/', ''));
+  assert.ok(existsSync(file));
+  await api('/measurements', { token, json: { weightKg: 70 } });
+  const id = (db.prepare(`SELECT id FROM users WHERE email = 'apagar@teste.com'`).get() as { id: number }).id;
+
+  assert.equal((await api('/me', { token, method: 'DELETE', json: { password: 'errada123' } })).status, 400);
+  assert.equal((await api('/me', { token, method: 'DELETE', json: { password: 'Treino2027' } })).status, 200);
+  assert.ok(!existsSync(file));
+  assert.equal((await api('/me', { token })).status, 401);
+  for (const t of ['users', 'profiles', 'sessions', 'consents']) {
+    const col = t === 'users' ? 'id' : 'user_id';
+    assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${col} = ?`).get(id) as { n: number }).n, 0, t);
+  }
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM measurements WHERE user_id = ?').get(id) as { n: number }).n, 0);
+  const log = db.prepare(`SELECT user_id, meta FROM audit_log WHERE event = 'account_deleted' ORDER BY id DESC LIMIT 1`).get() as { user_id: null; meta: string };
+  assert.equal(log.user_id, null);
+  assert.ok(!log.meta.includes('apagar'));
+  assert.equal((await api('/auth/login', { as: null, json: { email: 'apagar@teste.com', password: 'Treino2027' } })).status, 401);
 });

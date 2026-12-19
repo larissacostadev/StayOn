@@ -5,6 +5,7 @@ import { db } from '../db/index.js';
 import { docUpload } from '../lib/upload.js';
 import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { deleteUpload, publicUrl } from '../lib/upload.js';
+import { requireHealthConsent } from '../services/consent.js';
 import { addDays, today } from '../lib/util.js';
 import { askAboutClient, clientReport, summarizeFile } from '../services/ai/client.js';
 import { userCard } from '../services/stats.js';
@@ -78,7 +79,7 @@ care.get('/pro/clients/:id/files', (req, res) => {
 
 care.post('/pro/clients/:id/files', docUpload.single('file'), async (req, res) => {
   const c = idParam(req);
-  try { requireClient(req.userId, c); } catch (e) { if (req.file) deleteUpload(publicUrl(req.file.filename)); throw e; }
+  try { requireClient(req.userId, c); requireHealthConsent(c, true); } catch (e) { if (req.file) deleteUpload(publicUrl(req.file.filename)); throw e; }
   if (!req.file) throw new HttpError(400, 'Escolha um arquivo.');
   const b = parse(z.object({ name: z.string().trim().max(80).optional(), kind: z.enum(['exame', 'bioimpedancia', 'avaliacao', 'outro']).default('outro'), note: z.string().trim().max(300).default('') }), req.body ?? {});
   const url = publicUrl(req.file.filename);

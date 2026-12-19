@@ -44,7 +44,7 @@ function useAuthMutation<B>(path: string) {
   });
 }
 export const useLogin = () => useAuthMutation<{ email: string; password: string }>('/auth/login');
-export const useRegister = () => useAuthMutation<{ email: string; password: string; displayName: string; acceptTerms: true }>('/auth/register');
+export const useRegister = () => useAuthMutation<{ email: string; password: string; displayName: string; acceptTerms: true; acceptHealth: true }>('/auth/register');
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
@@ -54,6 +54,35 @@ export function useLogout() {
 }
 export const useForgotPassword = () => useMutation({ mutationFn: (b: { email: string }) => api<{ ok: true; message: string }>('/auth/password/forgot', { method: 'POST', json: b, auth: false }) });
 export const useResetPassword = () => useMutation({ mutationFn: (b: { email: string; code: string; password: string }) => api<{ ok: true; message: string }>('/auth/password/reset', { method: 'POST', json: b, auth: false }) });
+// ------------------------------------------------------------------ LGPD: consents, health data, account
+export type ConsentPurpose = 'terms' | 'health' | 'ai';
+export type Consents = {
+  current: Record<ConsentPurpose, { granted: boolean; version: string | null; at: string | null }>;
+  history: { purpose: ConsentPurpose; version: string; granted: number; at: string }[];
+};
+export const useConsents = () => useQuery({ queryKey: ['consents'], queryFn: () => api<Consents>('/me/consents') });
+export function useSetConsent() {
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (b: { purpose: ConsentPurpose; granted: boolean }) => api<Pick<Consents, 'current'>>(`/me/consents/${b.purpose}`, { method: 'PUT', json: { granted: b.granted } }),
+    onSuccess: () => inv(['consents']),
+  });
+}
+export function useDeleteHealthData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ ok: true; deleted: Record<string, number> }>('/me/health-data', { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+/** Deletes the account on the server, then forgets the session on this phone. */
+export function useDeleteAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (password: string) => api<{ ok: true }>('/me', { method: 'DELETE', json: { password } }),
+    onSuccess: async () => { await setSession(null); qc.clear(); },
+  });
+}
 export const useSessions = () => useQuery({ queryKey: ['sessions'], queryFn: () => api<DeviceSession[]>('/auth/sessions') });
 export function useRevokeSession() {
   const inv = useInvalidate();

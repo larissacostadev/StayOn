@@ -5,6 +5,7 @@ import type { Ingredient } from '../db/recipes.js';
 import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { addDays, today, weekStart } from '../lib/util.js';
 import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
+import { requireHealthConsent } from '../services/consent.js';
 import { userCard } from '../services/stats.js';
 
 export const nutrition = Router();
@@ -139,6 +140,7 @@ nutrition.put('/meals/:id/done', (req, res) => {
     free: z.boolean().default(false), freeNote: z.string().trim().max(200).nullable().optional(),
   }), req.body);
   const date = b.date ?? today();
+  if (b.done) requireHealthConsent(req.userId);
   if (b.optionId != null && !db.prepare('SELECT 1 FROM meal_options WHERE id = ? AND meal_id = ?').get(b.optionId, id)) throw new HttpError(400, 'Essa opção não pertence a esta refeição.');
   if (b.done) db.prepare(`INSERT INTO meal_logs (meal_id, user_id, date, option_id, free, free_note) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(meal_id, date) DO UPDATE SET option_id = excluded.option_id, free = excluded.free, free_note = excluded.free_note`).run(id, req.userId, date, b.free ? null : b.optionId ?? null, b.free ? 1 : 0, b.free ? b.freeNote || null : null);
@@ -155,6 +157,7 @@ nutrition.post('/meals/:id/photo', upload.single('photo', 'image'), (req, res) =
   const id = idParam(req);
   ownMeal(id, req.userId);
   if (!req.file) throw new HttpError(400, 'Envie uma foto.');
+  try { requireHealthConsent(req.userId); } catch (e) { deleteUpload(publicUrl(req.file.filename)); throw e; }
   if (!req.file.mimetype.startsWith('image/')) { deleteUpload(publicUrl(req.file.filename)); throw new HttpError(415, 'A foto do prato precisa ser uma imagem.'); }
   const log = db.prepare('SELECT photo_url FROM meal_logs WHERE meal_id = ? AND date = ?').get(id, today()) as R | undefined;
   if (!log) { deleteUpload(publicUrl(req.file.filename)); throw new HttpError(409, 'Conclua a refeição antes de registrar a foto.'); }
@@ -200,6 +203,7 @@ nutrition.delete('/meals/:id', (req, res) => {
 
 nutrition.post('/water', (req, res) => {
   const b = parse(z.object({ ml: z.number().int().min(50).max(2000).default(250), date: z.string().optional() }), req.body);
+  requireHealthConsent(req.userId);
   db.prepare('INSERT INTO water_logs (user_id, date, ml) VALUES (?, ?, ?)').run(req.userId, b.date ?? today(), b.ml);
   res.status(201).json({ ok: true });
 });

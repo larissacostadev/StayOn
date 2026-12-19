@@ -5,11 +5,12 @@ import { HttpError, notFound, parse } from '../lib/http.js';
 import { hashPassword, needsRehash, passwordProblem, sha256, verifyPassword } from '../lib/passwords.js';
 import { clearEvents, clientIp, countEvent, eventsSince, rateLimit } from '../lib/rateLimit.js';
 import { initialsOf } from '../lib/util.js';
+import { PRIVACY_VERSION, recordConsent } from '../services/consent.js';
 import { audit, consumeCode, createSession, issueCode, revokeAll, revokeSession, rotateSession } from '../services/auth.js';
 
 type R = Record<string, any>;
 const MIN = 60_000;
-export const TERMS_VERSION = '2026-12';
+const TERMS_VERSION = PRIVACY_VERSION;
 
 const email = z.string().trim().toLowerCase().email('E-mail inválido').max(254);
 const device = (req: Request) => String(req.header('x-device-name') ?? req.header('user-agent') ?? '').slice(0, 80);
@@ -43,6 +44,8 @@ authPublic.post('/register', signUpLimit, async (req, res) => {
     password: z.string(),
     displayName: z.string().trim().min(2, 'Como podemos te chamar?').max(40),
     acceptTerms: z.literal(true, { message: 'Aceite os termos para continuar' }),
+    // Separate, specific consent for health data (LGPD art. 11). Required: the app is built around it.
+    acceptHealth: z.literal(true, { message: 'Autorize o uso dos dados de saúde para continuar' }),
   }), req.body);
   newPassword(b.password, b.email);
   if (db.prepare('SELECT 1 FROM users WHERE lower(email) = ?').get(b.email)) {
@@ -54,6 +57,8 @@ authPublic.post('/register', signUpLimit, async (req, res) => {
     const id = Number(db.prepare(`INSERT INTO users (email, password_hash, role) VALUES (?, ?, 'user')`).run(b.email, hash).lastInsertRowid);
     db.prepare(`INSERT INTO profiles (user_id, display_name, username, initials, password_changed_at) VALUES (?, ?, ?, ?, date('now'))`)
       .run(id, b.displayName, uniqueUsername(b.displayName.split(' ')[0] || b.email.split('@')[0]), initialsOf(b.displayName));
+    recordConsent(id, 'terms', true);
+    recordConsent(id, 'health', true);
     return id;
   })();
   audit(userId, 'signup', clientIp(req), { terms: TERMS_VERSION });

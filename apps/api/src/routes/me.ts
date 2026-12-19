@@ -7,6 +7,7 @@ import { initialsOf, today } from '../lib/util.js';
 import { hashPassword, passwordProblem, verifyPassword } from '../lib/passwords.js';
 import { clientIp } from '../lib/rateLimit.js';
 import { audit, issueCode, revokeAll } from '../services/auth.js';
+import { PURPOSES, accountFiles, consentState, deleteHealthData, recordConsent } from '../services/consent.js';
 import { achievementsOf, dayStreak, levelOf, followCounts, weekStreak, weekSummary } from '../services/stats.js';
 
 export const me = Router();
@@ -207,19 +208,81 @@ function update(userId: number, fields: Record<string, unknown>) {
   db.prepare(`UPDATE profiles SET ${entries.map(([k]) => `${k} = ?`).join(', ')} WHERE user_id = ?`).run(...entries.map(([, v]) => v as never), userId);
 }
 
-/** Data portability: everything the user created, as JSON. */
+/** Data portability (LGPD art. 18, V): everything the account holds about the person, as JSON. Never secrets or hashes. */
 me.get('/export', (req, res) => {
   const u = req.userId;
-  const all = (sql: string) => db.prepare(sql).all(u);
+  const all = (sql: string, ...more: unknown[]) => db.prepare(sql).all(u, ...more);
+  const account = db.prepare('SELECT id, email, role, created_at, email_verified_at FROM users WHERE id = ?').get(u);
+  res.setHeader('Content-Disposition', `attachment; filename="stayon-meus-dados-${today()}.json"`);
   res.json({
     exportedAt: new Date().toISOString(),
+    account,
     profile: serializeProfile(u),
+    consents: all('SELECT purpose, version, granted, created_at FROM consents WHERE user_id = ? ORDER BY id'),
     activities: all('SELECT * FROM activities WHERE user_id = ? ORDER BY started_at'),
     sets: all('SELECT * FROM set_logs WHERE user_id = ? ORDER BY session_date, set_number'),
     workouts: all('SELECT * FROM workouts WHERE user_id = ?'),
+    customExercises: all('SELECT * FROM exercises WHERE owner_id = ?'),
     measurements: all('SELECT * FROM measurements WHERE user_id = ? ORDER BY date'),
+    nutritionTargets: all('SELECT * FROM nutrition_targets WHERE user_id = ?'),
     meals: all('SELECT * FROM meals WHERE user_id = ?'),
+    mealLogs: all('SELECT * FROM meal_logs WHERE user_id = ? ORDER BY date'),
+    water: all('SELECT date, ml, created_at FROM water_logs WHERE user_id = ? ORDER BY id'),
     posts: all('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at'),
+    postMedia: all('SELECT m.* FROM post_media m JOIN posts p ON p.id = m.post_id WHERE p.user_id = ?'),
     comments: all('SELECT * FROM comments WHERE user_id = ? ORDER BY created_at'),
+    following: all('SELECT following_id AS user_id, created_at FROM follows WHERE follower_id = ?'),
+    followers: all('SELECT follower_id AS user_id, created_at FROM follows WHERE following_id = ?'),
+    coaching: all('SELECT pro_id, client_id, kind, created_at FROM coaching WHERE client_id = ? OR pro_id = ?', u),
+    consultations: all('SELECT * FROM consultations WHERE client_id = ? OR pro_id = ?', u),
+    filesAboutMe: all('SELECT id, pro_id, name, kind, note, mime, size, summary, created_at FROM client_files WHERE client_id = ?'),
+    messagesSent: all('SELECT conversation_id, body, attachment, created_at FROM messages WHERE sender_id = ? ORDER BY id'),
+    aiChats: all(`SELECT m.role, m.content, m.created_at FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id WHERE c.user_id = ? ORDER BY m.id`),
+    achievements: all('SELECT a.code, ua.earned_at FROM user_achievements ua JOIN achievements a ON a.id = ua.achievement_id WHERE ua.user_id = ?'),
+    devices: all('SELECT device, ip, created_at, last_used_at, revoked_at FROM sessions WHERE user_id = ?'),
+    securityLog: all('SELECT event, ip, created_at FROM audit_log WHERE user_id = ? ORDER BY id'),
   });
+});
+
+// ------------------------------------------------------------------ LGPD: consents and erasure
+
+me.get('/consents', (req, res) => {
+  res.json({
+    current: consentState(req.userId),
+    history: db.prepare('SELECT purpose, version, granted, created_at AS at FROM consents WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(req.userId),
+  });
+});
+
+me.put('/consents/:purpose', (req, res) => {
+  const purpose = z.enum(PURPOSES).safeParse(req.params.purpose);
+  if (!purpose.success) throw new HttpError(404, 'Consentimento não encontrado.');
+  if (purpose.data === 'terms') throw new HttpError(400, 'Os termos de uso são necessários para ter conta. Se não concorda mais, você pode excluir a conta.');
+  const b = parse(z.object({ granted: z.boolean() }), req.body);
+  recordConsent(req.userId, purpose.data, b.granted);
+  audit(req.userId, b.granted ? 'consent_granted' : 'consent_revoked', clientIp(req), { purpose: purpose.data });
+  res.json({ current: consentState(req.userId) });
+});
+
+/** Erases only the health records (the account stays). */
+me.delete('/health-data', (req, res) => {
+  const counts = deleteHealthData(req.userId);
+  audit(req.userId, 'health_data_deleted', clientIp(req), counts);
+  res.json({ ok: true, deleted: counts });
+});
+
+/** Deletes the account and everything tied to it (LGPD art. 18, VI). Asks for the password again. */
+me.delete('/', async (req, res) => {
+  const b = parse(z.object({ password: z.string().min(1, 'Digite sua senha').max(200) }), req.body ?? {});
+  const row = db.prepare('SELECT password_hash, role FROM users WHERE id = ?').get(req.userId) as P;
+  if (!(await verifyPassword(b.password, row.password_hash))) throw new HttpError(400, 'Senha incorreta.', [{ path: 'password', message: 'Senha incorreta' }]);
+  const files = accountFiles(req.userId);
+  db.transaction(() => {
+    // 1:1 chats would be left with nobody on the other side: removed. In groups only the person's own messages go (cascade).
+    db.prepare(`DELETE FROM conversations WHERE is_group = 0 AND id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)`).run(req.userId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(req.userId); // everything else cascades
+    // No personal data in this record: only that an account was deleted and its role.
+    audit(null, 'account_deleted', '', { role: row.role });
+  })();
+  files.forEach(deleteUpload);
+  res.json({ ok: true });
 });
