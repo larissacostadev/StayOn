@@ -13,12 +13,12 @@ await prune();
 setInterval(prune, 3600_000).unref();
 
 const seeded = (await db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n > 0;
-if (!seeded) {
+if (!seeded && !config.isProdLike) {
   console.warn('⚠️  Banco vazio. Rode "npm run seed" (na pasta apps/api) para criar a usuária demo.');
 }
 
 createApp().listen(PORT, '0.0.0.0', () => {
   const ips = Object.values(networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => n!.address);
   console.log(`StayOn API rodando na porta ${PORT}`);
-  for (const ip of ips) console.log(`  → http://${ip}:${PORT}/health  (use este endereço no celular)`);
+  if (!config.isProdLike) for (const ip of ips) console.log(`  → http://${ip}:${PORT}/health  (use este endereço no celular)`);
 });
