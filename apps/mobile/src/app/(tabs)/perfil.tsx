@@ -82,7 +82,7 @@ export default function PerfilScreen() {
       <Card gap={0}>
         <H2>Ajustes</H2>
         <ListItem icon="users" title="Meus profissionais" sub={coaches.length ? coaches.map((c) => c.name).join(' · ') : 'Nenhum profissional conectado'} onPress={() => router.push('/mensagens')} />
-        <ListItem icon="watch" title="Dispositivos conectados" sub="Nenhum conectado nesta versão" onPress={() => toast('Relógio e balança precisam de um build nativo. Ainda não conectados.')} />
+        <ListItem icon="watch" title="Dispositivos conectados" sub="Relógio, pulseira, balança e app de saúde" onPress={() => router.push('/conta/dispositivos')} />
         <ListItem icon="target" title="Metas e nível" sub={`${p.weeklyGoal} treinos por semana`} onPress={() => router.push('/conquistas')} />
         <ListItem icon="bell" title="Lembretes" sub={p.reminderSlot ? `Treino ${p.reminderSlot}` : 'Sem lembrete definido'} onPress={() => router.push('/conta/configuracoes')} />
         <ListItem icon="shield" title="Privacidade" sub={p.privacy === 'public' ? 'Perfil público' : 'Só seguidores'} onPress={() => router.push('/conta/configuracoes')} />

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { useToast } from '@/components/Feedback';
+
 import { Icon, type IconName } from '@/components/Icon';
 import { Card, Note } from '@/components/Layout';
 import { OB, Title } from '@/components/Onboarding';
@@ -13,7 +13,6 @@ const DEVICES: [IconName, string, string][] = [['watch', 'Relógio ou pulseira',
 
 export default function Dispositivos() {
   const t = useTheme();
-  const toast = useToast();
   const go = () => router.push('/onboarding/corpo');
   return (
     <OB step={7} skip={go} footer={<Button title="Continuar" full onPress={go} />}>
@@ -26,7 +25,7 @@ export default function Dispositivos() {
               <T style={{ fontSize: 16, fontFamily: fonts.bold }}>{title}</T>
               <T v="caption" tone="muted">{sub}</T>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Conectar ${title}`} onPress={() => toast('Conexão com aparelhos precisa de um build nativo do app. Fica para a próxima etapa.')}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Conectar ${title}`} onPress={() => router.push('/conta/dispositivos')}
               style={{ height: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface2, justifyContent: 'center' }}>
               <T style={{ fontSize: 14, fontFamily: fonts.semibold }}>Conectar</T>
             </Pressable>

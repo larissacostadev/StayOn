@@ -54,7 +54,7 @@ const InText = createContext(false);
 
 /** "54", "5.957", "1h04", "12:48", "+313", "2/5", "−1,2" → drawn with the dot-matrix digits. */
 const NUMERIC = /^[+\-−–~≈]?\s?[\d.,:/%×]*\d[\d.,:/%×]*\s?(h\d{0,2}|min|s)?$/;
-const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO', 'XP', 'LGPD', 'CNPJ', 'ANPD', 'DPO', 'CPF']);
+const KEEP = new Set(['ON', 'PR', 'PRO', 'CREF', 'CRN', 'UF', 'PNG', 'ABCD', 'AB', 'ABC', 'HIIT', 'RPE', 'IMC', 'TACO', 'XP', 'LGPD', 'FC', 'BPM', 'CNPJ', 'ANPD', 'DPO', 'CPF']);
 /**
  * Headings were written in capitals for the old condensed face. The new face reads in sentence case:
  * "TREINO C CONCLUÍDO." → "Treino C concluído.", "SEU StayOn ESTÁ ON." keeps the brand and "ON".

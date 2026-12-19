@@ -54,6 +54,19 @@ export function useLogout() {
 }
 export const useForgotPassword = () => useMutation({ mutationFn: (b: { email: string }) => api<{ ok: true; message: string }>('/auth/password/forgot', { method: 'POST', json: b, auth: false }) });
 export const useResetPassword = () => useMutation({ mutationFn: (b: { email: string; code: string; password: string }) => api<{ ok: true; message: string }>('/auth/password/reset', { method: 'POST', json: b, auth: false }) });
+// ------------------------------------------------------------------ health hubs (Apple Saúde / Health Connect)
+export type HealthDevice = { id: number; source: 'apple_health' | 'health_connect'; name: string; scopes: string[]; connectedAt: string; lastSyncAt: string | null; samples: number };
+export type HealthDay = { date: string; steps: number | null; activeKcal: number | null; sleepMin: number | null; restingHr: number | null; distanceKm: number | null };
+export const useHealthDevices = () => useQuery({ queryKey: ['healthDevices'], queryFn: () => api<HealthDevice[]>('/health/devices') });
+export const useHealthSummary = (days = 7) => useQuery({ queryKey: ['healthSummary', days], queryFn: () => api<{ days: HealthDay[] }>('/health/summary', { query: { days } }) });
+export function useDisconnectDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { id: number; erase: boolean }) => api<void>(`/health/devices/${b.id}`, { method: 'DELETE', query: { apagar: b.erase ? 1 : undefined } }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
 // ------------------------------------------------------------------ LGPD: consents, health data, account
 export type ConsentPurpose = 'terms' | 'health' | 'ai';
 export type Consents = {

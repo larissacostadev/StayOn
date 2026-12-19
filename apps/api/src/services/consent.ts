@@ -52,6 +52,7 @@ export function deleteHealthData(userId: number) {
     measurements: db.prepare('DELETE FROM measurements WHERE user_id = ?').run(userId).changes,
     mealLogs: db.prepare('DELETE FROM meal_logs WHERE user_id = ?').run(userId).changes,
     water: db.prepare('DELETE FROM water_logs WHERE user_id = ?').run(userId).changes,
+    deviceData: db.prepare('DELETE FROM health_samples WHERE user_id = ?').run(userId).changes,
     files: db.prepare('DELETE FROM client_files WHERE client_id = ?').run(userId).changes,
     aiNotes: db.prepare('DELETE FROM client_ai_messages WHERE client_id = ?').run(userId).changes,
   }))();

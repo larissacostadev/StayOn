@@ -2,6 +2,7 @@ import { db } from '../../db/index.js';
 import { addDays, today, weekStart } from '../../lib/util.js';
 import { hasConsent } from '../consent.js';
 import { dayStreak, levelOf, modalitySummary, personalRecords, weekSummary } from '../stats.js';
+import { healthDaily } from '../../routes/health.js';
 import type { ToolDef } from './llm.js';
 
 /**
@@ -116,6 +117,16 @@ export const TOOLS: Tool[] = [
         data: d, metas: tg ? { kcal: tg.kcal, proteina_g: tg.protein_g, carboidrato_g: tg.carbs_g, gordura_g: tg.fat_g, agua_ml: tg.water_ml, refeicoes_livres_por_semana: tg.free_meals } : null,
         agua_ml: water, refeicoes: meals.map((m) => ({ horario: m.time, nome: m.name, itens: m.items, kcal: m.kcal, proteina_g: m.protein_g, feita: !!m.feita, refeicao_livre: m.free ? (m.free_note || true) : undefined })),
       };
+    },
+  },
+  {
+    name: 'dados_do_relogio',
+    description: 'Totais por dia vindos do Apple Saúde ou Health Connect (relógio, pulseira, celular): passos, calorias ativas, sono em minutos, frequência cardíaca de repouso e distância. Vazio se nada estiver conectado.',
+    health: true,
+    parameters: { type: 'object', properties: { dias: { type: 'integer', description: 'De 1 a 31. Padrão 7.' } } },
+    run: (u, a) => {
+      const has = db.prepare('SELECT 1 FROM health_samples WHERE user_id = ? LIMIT 1').get(u);
+      return has ? { dias: healthDaily(u, int(a.dias, 7, 1, 31)) } : { conectado: false, aviso: 'Nenhum dado de relógio ou app de saúde recebido ainda.' };
     },
   },
 ];

@@ -228,6 +228,8 @@ me.get('/export', (req, res) => {
     meals: all('SELECT * FROM meals WHERE user_id = ?'),
     mealLogs: all('SELECT * FROM meal_logs WHERE user_id = ? ORDER BY date'),
     water: all('SELECT date, ml, created_at FROM water_logs WHERE user_id = ? ORDER BY id'),
+    healthConnections: all('SELECT source, name, scopes, connected_at, last_sync_at, revoked_at FROM devices WHERE user_id = ?'),
+    healthSamples: all('SELECT type, start_at, end_at, value, origin FROM health_samples WHERE user_id = ? ORDER BY start_at'),
     posts: all('SELECT * FROM posts WHERE user_id = ? ORDER BY created_at'),
     postMedia: all('SELECT m.* FROM post_media m JOIN posts p ON p.id = m.post_id WHERE p.user_id = ?'),
     comments: all('SELECT * FROM comments WHERE user_id = ? ORDER BY created_at'),

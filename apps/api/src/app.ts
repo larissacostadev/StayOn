@@ -10,6 +10,7 @@ import { authPrivate, authPublic } from './routes/auth.js';
 import { pro } from './routes/pro.js';
 import { care } from './routes/care.js';
 import { ai } from './routes/ai.js';
+import { health } from './routes/health.js';
 import { me } from './routes/me.js';
 import { messages } from './routes/messages.js';
 import { nutrition } from './routes/nutrition.js';
@@ -64,6 +65,7 @@ export function createApp() {
   api.use(progress);
   api.use(messages);
   api.use(ai);
+  api.use(health);
   api.use(pro);
   api.use(care);
   app.use('/api/v1', api);

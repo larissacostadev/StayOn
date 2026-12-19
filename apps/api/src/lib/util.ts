@@ -3,6 +3,12 @@ export function today(d = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: process.env.TZ_APP ?? 'America/Sao_Paulo' }).format(d);
 }
 
+/** Any ISO date-time (with Z or offset) as the app's local time, "YYYY-MM-DDTHH:MM:SS", like stored activities. */
+export function localDateTime(iso: string): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: process.env.TZ_APP ?? 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .format(new Date(iso)).replace(' ', 'T');
+}
+
 export function addDays(date: string, n: number): string {
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

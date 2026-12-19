@@ -610,3 +610,52 @@ test('IA: pede consentimento, usa ferramentas só com os dados da pessoa, respei
     fake.close();
   }
 });
+
+// ============================================================== integrações de saúde
+
+test('saúde: conectar, sincronizar sem duplicar, validar, resumo e desconectar', async () => {
+  const dev = await api('/health/devices', { json: { source: 'apple_health', name: 'iPhone da Bia', scopes: ['steps', 'workouts'] } });
+  assert.equal(dev.status, 201);
+  const now = new Date();
+  const iso = (d: number, h = 8) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - d, h).toISOString();
+  const batch = {
+    deviceId: dev.data.id,
+    samples: [
+      { id: 's1', type: 'steps', start: iso(1, 0), end: iso(1, 23), value: 8421, origin: 'Zepp Life' },
+      { id: 's2', type: 'sleep_min', start: iso(1, 0), end: iso(1, 7), value: 412 },
+      { id: 's3', type: 'resting_hr', start: iso(1, 6), end: iso(1, 6), value: 900 }, // impossível: ignorado
+    ],
+    workouts: [{ id: 'w1', type: 'run', start: iso(2, 7), durationS: 1800, distanceM: 5200, kcal: 380, avgHr: 152, origin: 'Apple Watch' }],
+    weights: [{ id: 'p1', date: iso(1, 7), weightKg: 64.2, bodyFatPct: 24.1 }],
+  };
+  const s1 = await api('/health/sync', { json: batch });
+  assert.equal(s1.status, 200);
+  assert.deepEqual([s1.data.samples, s1.data.workouts, s1.data.weights, s1.data.skipped], [2, 1, 1, 1]);
+  const s2 = await api('/health/sync', { json: batch }); // reenvio: nada duplica
+  assert.equal(s2.data.inserted, 0);
+  // future dates refused
+  assert.equal((await api('/health/sync', { json: { deviceId: dev.data.id, samples: [{ id: 'f', type: 'steps', start: '2099-01-01T00:00:00Z', end: '2099-01-01T01:00:00Z', value: 10 }] } })).status, 400);
+  // someone else's connection
+  assert.equal((await api('/health/sync', { as: 'camila', json: { deviceId: dev.data.id, samples: [] } })).status, 404);
+
+  const sum = await api('/health/summary?days=3');
+  const y = sum.data.days.at(-2);
+  assert.equal(y.steps, 8421);
+  assert.equal(y.sleepMin, 412);
+  assert.equal(y.restingHr, null);
+  const acts = await api('/activities?limit=50');
+  const imported = (Array.isArray(acts.data) ? acts.data : acts.data.items ?? []).find((a: { distanceM?: number; distance_m?: number }) => (a.distanceM ?? a.distance_m) === 5200);
+  assert.ok(imported, 'treino importado aparece nas atividades');
+  const list = await api('/health/devices');
+  assert.equal(list.data[0].samples, 2);
+  assert.ok(list.data[0].lastSyncAt);
+
+  // sem consentimento de saúde: não sincroniza
+  await api('/me/consents/health', { method: 'PUT', json: { granted: false } });
+  assert.equal((await api('/health/sync', { json: batch })).status, 403);
+  await api('/me/consents/health', { method: 'PUT', json: { granted: true } });
+
+  assert.equal((await api(`/health/devices/${dev.data.id}?apagar=1`, { method: 'DELETE' })).status, 204);
+  assert.deepEqual((await api('/health/devices')).data, []);
+  assert.deepEqual((await api('/health/summary')).data.days, []);
+});

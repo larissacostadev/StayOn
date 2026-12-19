@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { usePlan } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { Switch } from '@/components/Controls';
-import { useToast, Skeleton } from '@/components/Feedback';
+import { Skeleton } from '@/components/Feedback';
 import { ACTIVITY, Icon } from '@/components/Icon';
 import { Card, Divider, GradientBox, H2, Hero, IconTile, Label, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
@@ -18,7 +18,6 @@ const CTA: Record<string, string> = { run: 'Começar corrida', walk: 'Começar c
 
 export default function IniciarTreino() {
   const t = useTheme();
-  const toast = useToast();
   const plan = usePlan();
   const [type, setType] = useState<(typeof TYPES)[number]>('run');
   const [gps, setGps] = useState(true);
@@ -26,7 +25,7 @@ export default function IniciarTreino() {
   const today = plan.data?.workouts.find((w) => w.isToday) ?? plan.data?.workouts.find((w) => !w.doneThisWeek);
   const outdoor = OUTDOOR.includes(type);
   const start = () => router.push({ pathname: '/treino-ao-vivo', params: { type, gps: outdoor && gps ? '1' : '0', goalKm: outdoor && goal ? String(goal) : '' } });
-  const comingSoon = () => toast('Relógio, balança e saúde do celular precisam de um build nativo. Ainda não conectados.');
+  const comingSoon = () => router.push('/conta/dispositivos');
 
   return (
     <Screen>
