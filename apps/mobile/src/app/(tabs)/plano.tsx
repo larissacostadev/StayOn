@@ -335,6 +335,10 @@ function WaterCard({ d }: { d: NutritionDay }) {
         ))}
       </View>
       <Button title="+ 250 ml" kind="ghost" size="m" loading={water.add.isPending} onPress={() => water.add.mutate(250)} />
+      <Pressable accessibilityRole="link" onPress={() => router.push('/conta/lembretes')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+        <Icon name="bell" size={15} color={t.muted} />
+        <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="muted">Lembrar de beber água</T>
+      </Pressable>
     </Card>
   );
 }

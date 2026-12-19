@@ -799,3 +799,49 @@ test('lista de compras: soma os ingredientes pelos dias, agrupa por seção e re
     assert.equal(picked.data.meals.find((m: { id: number }) => m.id === withOptions.id).optionId, other.id);
   }
 });
+
+test('lembretes: aparelho, ajustes, refeição na hora (uma vez só), água e aparelho que sumiu', async () => {
+  const { db } = await import('./db/index.js');
+  const { runReminders, slotTime } = await import('./services/reminders.js');
+  assert.equal(slotTime('Fim do dia'), '18:30');
+  assert.equal(slotTime('Manhã cedo · 6:30'), '06:30');
+  assert.equal(slotTime(null), null);
+  const s0 = await api('/reminders');
+  assert.equal(s0.status, 200);
+  assert.ok(s0.data.publicKey.length > 40, 'chave pública VAPID criada sozinha');
+  assert.equal(s0.data.water, true);
+  assert.equal((await api('/push/subscribe', { method: 'POST', json: { endpoint: 'http://inseguro', keys: { p256dh: 'x'.repeat(20), auth: 'yyyy' } } })).status, 400);
+  const sub = await api('/push/subscribe', { method: 'POST', json: { endpoint: 'https://push.example.com/abc', keys: { p256dh: 'x'.repeat(20), auth: 'yyyy' } } });
+  assert.equal(sub.status, 201);
+  assert.equal(sub.data.devices, 1);
+  assert.equal((await api('/reminders', { method: 'PUT', json: { waterFrom: '22:00', waterTo: '08:00' } })).status, 400);
+  const set = await api('/reminders', { method: 'PUT', json: { waterEvery: 60, mealLead: 10 } });
+  assert.equal(set.data.waterEvery, 60);
+
+  const me = await db.prepare("SELECT u.id FROM users u JOIN profiles p ON p.user_id = u.id WHERE p.username = 'biamartins'").get() as { id: number };
+  await db.prepare('DELETE FROM meal_logs WHERE user_id = ? AND date = ?').run(me.id, today());
+  const meal = await db.prepare("SELECT id, time FROM meals WHERE user_id = ? AND time > '06:30' AND time < '20:00' ORDER BY time LIMIT 1").get(me.id) as { id: number; time: string };
+  // 10 minutes before the meal (mealLead) plus 5: inside the window.
+  const [h, m] = meal.time.split(':').map(Number);
+  const at = new Date(`${today()}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00-03:00`);
+  const now = new Date(at.getTime() - 5 * 60_000);
+  const got: { title: string; url: string }[] = [];
+  const fake = async (_s: unknown, p: { title: string; url: string }) => { got.push(p); return 'ok' as const; };
+  await runReminders(now, fake);
+  assert.ok(got.some((p) => p.url === `/refeicao/${meal.id}`), 'lembrete da refeição');
+  const n = got.length;
+  await runReminders(now, fake);
+  assert.equal(got.length, n, 'não manda duas vezes');
+
+  // Water: on the hour inside the window, while below the goal and without water in the last minutes.
+  await db.prepare('DELETE FROM water_logs WHERE user_id = ? AND date = ?').run(me.id, today());
+  await runReminders(new Date(`${today()}T15:05:00-03:00`), fake);
+  assert.ok(got.some((p) => p.url === '/plano?tab=dieta'), 'lembrete de água');
+
+  // A device the push service no longer knows is removed.
+  await db.prepare('DELETE FROM reminder_sent WHERE user_id = ?').run(me.id);
+  await runReminders(now, async () => 'gone');
+  assert.equal((await api('/reminders')).data.devices, 0);
+  const cron = await fetch(`${base.replace(/\/api\/v1$/, "")}/cron/reminders`, { method: 'POST' });
+  assert.equal(cron.status, 200);
+});

@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  SetPlan, ShoppingList, StrengthRow,
+  ReminderSettings, SetPlan, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -379,6 +379,11 @@ export const useShopping = (days: number, pick: Record<number, number>) => {
   const p = Object.entries(pick).map(([m, o]) => `${m}:${o}`).join(',');
   return useQuery({ queryKey: ['shopping', days, p], queryFn: () => api<ShoppingList>('/nutrition/shopping', { query: { days: String(days), pick: p || undefined } }), placeholderData: (prev) => prev });
 };
+export const useReminders = () => useQuery({ queryKey: ['reminders'], queryFn: () => api<ReminderSettings>('/reminders') });
+export function useSaveReminders() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (b: Partial<ReminderSettings>) => api<ReminderSettings>('/reminders', { method: 'PUT', json: b }), onSuccess: (s) => qc.setQueryData(['reminders'], s) });
+}
 export const useMealOptions = (mealId: number) => useQuery({ queryKey: ['meal-options', mealId], queryFn: () => api<MealOptions>(`/meals/${mealId}/options`), enabled: mealId > 0 });
 export function useMealPhoto(mealId: number) {
   const inv = useInvalidate();

@@ -10,6 +10,7 @@ import { requireAuth } from './middleware/auth.js';
 import { authPrivate, authPublic } from './routes/auth.js';
 import { pro } from './routes/pro.js';
 import { care } from './routes/care.js';
+import { cronReminders, reminders } from './routes/reminders.js';
 import { ai } from './routes/ai.js';
 import { health } from './routes/health.js';
 import { me } from './routes/me.js';
@@ -55,6 +56,8 @@ export function createApp() {
   app.use('/static', express.static(join(config.apiRoot, 'static'), { maxAge: '30d' }));
 
   app.get('/health', (_req, res) => res.json({ ok: true, name: 'StayOn API' }));
+  // Reminders: the scheduled ping (GitHub Actions) wakes the free server and sends what is due.
+  app.post('/cron/reminders', async (_req, res, next) => { try { res.json(await cronReminders()); } catch (e) { next(e); } });
 
   app.use(signUploadsInJson);
   app.use('/api/v1/auth', authPublic);
@@ -73,6 +76,7 @@ export function createApp() {
   api.use(health);
   api.use(pro);
   api.use(care);
+  api.use(reminders);
   app.use('/api/v1', api);
 
   // The web app (PWA), built by `npm run build:web` into apps/api/web. Same address as the API, so the
