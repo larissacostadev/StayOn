@@ -73,7 +73,7 @@ export default function Comentarios() {
           <Icon name="chev-r" size={18} color={t.text} />
         </Pressable>
       ) : null}
-      {list.isLoading ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : list.data?.length ? (
+      {list.isLoading ? <Loading /> : (list.isError && !list.data) ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : list.data?.length ? (
         <View style={{ gap: 2 }}>
           {list.data.map((c) => editing?.id === c.id ? (
             <Card key={c.id} pad={16} gap={12}>

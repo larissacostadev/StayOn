@@ -1,6 +1,6 @@
 import { Doto_900Black } from '@expo-google-fonts/doto';
 import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold } from '@expo-google-fonts/outfit';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient, onlineManager } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { router, Stack, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import { loadSession, useSession } from '@/api/session';
-import { ToastProvider } from '@/components/Feedback';
+import { OfflineBanner, ToastProvider } from '@/components/Feedback';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { brand } from '@/theme/tokens';
 
@@ -37,6 +37,7 @@ function Root() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
       <AuthWatcher />
+      <OfflineBanner />
       <ToastProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: 'slide_from_right' }}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
@@ -53,8 +54,11 @@ export default function RootLayout() {
   const [client] = useState(() => new QueryClient({
     defaultOptions: {
       // Retry only network failures and server errors; a 4xx (no session, not found, invalid) won't change by retrying.
-      queries: { staleTime: 15_000, retry: (n, e) => n < 2 && (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) },
-      mutations: { retry: false },
+      // networkMode 'always': without internet a query fails with a clear message (or keeps its cached data)
+      // instead of waiting paused, which screens would read as "empty".
+      queries: { networkMode: 'always', staleTime: 15_000, retry: (n, e) => n < 2 && onlineManager.isOnline() && (!(e instanceof ApiError) || e.status === 0 || e.status >= 500) },
+      // Actions fail right away when offline (with a clear message) instead of waiting with a spinner.
+      mutations: { retry: false, networkMode: 'always' },
     },
   }));
   const [loaded] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Doto_900Black });

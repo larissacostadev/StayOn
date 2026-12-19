@@ -7,19 +7,19 @@ import { Glass } from '@/components/Glass';
 import { OB } from '@/components/Onboarding';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
-import { ddmm, todayISO } from '@/lib/format';
+import { ddmm } from '@/lib/format';
 import { alpha, brand, fonts } from '@/theme/tokens';
 
 export default function ProPronto() {
   const me = useMe();
   const dash = useProDashboard();
   const pp = me.data?.profile.proProfile ?? {};
-  const trial = me.data?.subscription.trialEndsAt ?? todayISO();
+  const trial = me.data?.subscription.trialEndsAt;
   const lines: [IconName, string, string][] = [
     ['shield', 'Registro', pp.registry?.number ? 'Em análise' : 'Não informado'],
     ['card', 'Serviços ativos', String((pp.services ?? []).filter((s) => s.active).length)],
-    ['cal', 'Teste grátis', `até ${ddmm(trial)}`],
-    ['users', 'Clientes conectados', String(dash.data?.clients ?? 0)],
+    ['cal', 'Teste grátis', trial ? `até ${ddmm(trial)}` : '—'],
+    ['users', 'Clientes conectados', dash.data ? String(dash.data.clients) : '—'],
   ];
   return (
     <OB back={false} footer={<Button title="Ir para o meu painel" full onPress={() => router.replace('/pro/painel')} />}>

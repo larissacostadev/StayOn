@@ -29,7 +29,7 @@ export default function Receita() {
   const [portions, setPortions] = useState(1);
   const [got, setGot] = useState<number[]>([]);
   if (q.isLoading) return <Screen><TopBar title="RECEITA" /><Loading /></Screen>;
-  if (q.isError || !q.data) return <Screen><TopBar title="RECEITA" /><ErrorState error={q.error ?? new Error('Receita não encontrada.')} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data) return <Screen><TopBar title="RECEITA" /><ErrorState error={q.error ?? new Error('Receita não encontrada.')} onRetry={() => q.refetch()} /></Screen>;
   const r = q.data;
   const k = portions;
   const tags: [IconName, string][] = [['clock', `${r.minutes} min`], ['target', r.difficulty], ['food', r.category]];

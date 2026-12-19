@@ -36,7 +36,7 @@ export function RoutineTab({ client }: { client: UserCard }) {
   const d = q.data;
   const name = firstName(client.name);
   if (q.isLoading && !d) return <Loading />;
-  if (q.isError || !d) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if ((q.isError && !q.data) || !d) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const done = d.meals.filter((m) => m.done).length;
   const isToday = d.date === d.days[d.days.length - 1].date;
   return (
@@ -132,7 +132,7 @@ export function ProgressTab({ client, meId }: { client: UserCard; meId: number }
   const [open, setOpen] = useState(false);
   const [metric, setMetric] = useState<Key>('weightKg');
   if (q.isLoading) return <Loading />;
-  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if ((q.isError && !q.data) || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const ms = q.data;
   const first = ms[0], last = ms[ms.length - 1];
   const series = ms.filter((m) => val(m, metric) != null);

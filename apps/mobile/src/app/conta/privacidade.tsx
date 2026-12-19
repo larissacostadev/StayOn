@@ -19,7 +19,7 @@ export default function PrivacidadeDados() {
   const setConsent = useSetConsent();
   const wipeHealth = useDeleteHealthData();
   if (consents.isLoading) return <Screen><TopBar title="PRIVACIDADE E DADOS" /><Loading /></Screen>;
-  if (consents.isError) return <Screen><TopBar title="PRIVACIDADE E DADOS" /><ErrorState error={consents.error} onRetry={() => consents.refetch()} /></Screen>;
+  if (consents.isError && !consents.data) return <Screen><TopBar title="PRIVACIDADE E DADOS" /><ErrorState error={consents.error} onRetry={() => consents.refetch()} /></Screen>;
   const c = consents.data!.current;
   const when = (p: ConsentPurpose) => (c[p].at ? ` · desde ${brDate(c[p].at!.slice(0, 10))}` : '');
 
@@ -48,7 +48,7 @@ export default function PrivacidadeDados() {
         <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>{title}</T>
         <T style={{ fontSize: 12 }} tone="muted">{sub}{c[purpose].granted ? when(purpose) : ''}</T>
       </View>
-      <Switch value={c[purpose].granted} onChange={(v) => toggle(purpose, v)} label={title} />
+      <Switch value={setConsent.isPending && setConsent.variables?.purpose === purpose ? setConsent.variables.granted : c[purpose].granted} onChange={(v) => { if (!setConsent.isPending) toggle(purpose, v); }} label={title} />
     </Row>
   );
 

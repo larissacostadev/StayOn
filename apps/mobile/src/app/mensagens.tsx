@@ -73,7 +73,7 @@ export default function Mensagens() {
           <Icon name="chev-r" size={20} color={brand.creme} />
         </LinearGradient>
       </Pressable>
-      {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : list.length ? (
+      {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : list.length ? (
         <Card pad={16} gap={8}>
           {pros.length ? <><Label>SEUS PROFISSIONAIS</Label>{pros.map((c, i) => <Conv key={c.id} c={c} last={i === pros.length - 1} />)}</> : null}
           {others.length ? <><Label>CONVERSAS</Label>{others.map((c, i) => <Conv key={c.id} c={c} last={i === others.length - 1} />)}</> : null}

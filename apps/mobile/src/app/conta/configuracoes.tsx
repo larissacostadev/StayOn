@@ -20,7 +20,7 @@ export default function Configuracoes() {
   const save = useUpdateSettings();
   const look = useLook();
   if (me.isLoading) return <Screen><TopBar title="CONFIGURAÇÕES" /><Loading /></Screen>;
-  if (me.isError) return <Screen><TopBar title="CONFIGURAÇÕES" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
+  if (me.isError && !me.data) return <Screen><TopBar title="CONFIGURAÇÕES" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const p = { ...me.data!.profile, ...Object.fromEntries(Object.entries(look).filter(([, v]) => v != null)) } as Profile;
   const set = (b: Partial<Profile> | Record<string, unknown>) => {
     if ('theme' in b || 'colorTheme' in b) setLook({ ...('theme' in b ? { theme: b.theme as Look['theme'] } : {}), ...('colorTheme' in b ? { colorTheme: b.colorTheme as Look['colorTheme'] } : {}) });

@@ -56,7 +56,7 @@ export default function ExercicioScreen() {
   }, [it, total, logs, last.data]);
 
   if (w.isLoading) return <Screen><Loading /></Screen>;
-  if (w.isError || !it) return <Screen><ErrorState error={w.error ?? new Error('Exercício não encontrado neste treino.')} onRetry={() => w.refetch()} /></Screen>;
+  if ((w.isError && !w.data) || !it) return <Screen><ErrorState error={w.error ?? new Error('Exercício não encontrado neste treino.')} onRetry={() => w.refetch()} /></Screen>;
 
   const isDone = (n: number) => logs.some((l) => l.setNumber === n && l.done);
   const nowSet = Array.from({ length: total }, (_, i) => i + 1).find((n) => !isDone(n));

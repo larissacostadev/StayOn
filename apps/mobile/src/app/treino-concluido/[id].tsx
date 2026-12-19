@@ -16,7 +16,7 @@ export default function TreinoConcluido() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = useActivity(id);
   if (q.isLoading) return <Screen><Loading /></Screen>;
-  if (q.isError || !q.data) return <Screen><ErrorState error={q.error ?? new Error('Treino não encontrado.')} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data) return <Screen><ErrorState error={q.error ?? new Error('Treino não encontrado.')} onRetry={() => q.refetch()} /></Screen>;
   const a = q.data;
   const [head, ...rest] = a.title.split(' · ');
   const sub = [rest.join(' · ') || null, longDate(a.startedAt.slice(0, 10)).toLowerCase()].filter(Boolean).join(' · ');

@@ -41,7 +41,7 @@ export default function PlanoSemana() {
   const q = usePlanWeek();
   const plan = usePlan();
   if (q.isLoading) return <Screen><TopBar title="MEU PLANO" /><Loading /></Screen>;
-  if (q.isError) return <Screen><TopBar title="MEU PLANO" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
+  if (q.isError && !q.data) return <Screen><TopBar title="MEU PLANO" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
   const w = q.data!;
   const all = w.days.flatMap((d) => d.sessions);
   const mix = Object.entries(all.reduce<Record<string, number>>((a, s) => ({ ...a, [s.modality]: (a[s.modality] ?? 0) + 1 }), {}));

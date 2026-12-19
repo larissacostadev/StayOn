@@ -51,7 +51,7 @@ export default function TreinoAndamento() {
   useEffect(() => () => { cancelRestEnd(); }, []);
 
   if (w.isLoading) return <Screen><Loading /></Screen>;
-  if (w.isError || !w.data) return <Screen><ErrorState error={w.error ?? new Error('Treino não encontrado.')} onRetry={() => w.refetch()} /></Screen>;
+  if ((w.isError && !w.data) || !w.data) return <Screen><ErrorState error={w.error ?? new Error('Treino não encontrado.')} onRetry={() => w.refetch()} /></Screen>;
   const wk = w.data;
   const setsOf = (it: WorkoutItem) => Math.max(it.sets + (extra[it.id] ?? 0), ...(s.data ?? []).filter((l) => l.workoutItemId === it.id).map((l) => l.setNumber));
   const done = items.filter((it) => itemDone(s.data, it)).length;

@@ -118,7 +118,7 @@ export default function Inicio() {
 
       <StreakCard />
 
-      {feed.isLoading ? <Loading label="Carregando o feed…" /> : feed.isError ? <ErrorState error={feed.error} onRetry={() => feed.refetch()} /> : feed.data?.length ? (
+      {feed.isLoading ? <Loading label="Carregando o feed…" /> : (feed.isError && !feed.data) ? <ErrorState error={feed.error} onRetry={() => feed.refetch()} /> : feed.data?.length ? (
         feed.data.map((p) => <PostCard key={p.id} post={p} />)
       ) : (
         <EmptyHero icon="users" title="FEED VAZIO POR ENQUANTO" sub="Siga amigos ou publique o seu primeiro treino para ver o feed ganhar vida." />

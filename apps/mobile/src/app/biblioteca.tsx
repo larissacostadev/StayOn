@@ -27,7 +27,7 @@ export default function Biblioteca() {
   const groups = useExerciseGroups();
   const [busy, setBusy] = useState<number | null>(null);
   if (w.isLoading) return <Screen><TopBar title="EDITAR TREINO" /><Loading /></Screen>;
-  if (w.isError || !w.data) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error ?? new Error('Treino não encontrado.')} onRetry={() => w.refetch()} /></Screen>;
+  if ((w.isError && !w.data) || !w.data) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error ?? new Error('Treino não encontrado.')} onRetry={() => w.refetch()} /></Screen>;
   const wk = w.data;
   const inW = wk.items ?? [];
   const label = wk.letter ? `treino ${wk.letter}` : 'treino';
@@ -71,7 +71,7 @@ export default function Biblioteca() {
           <Icon name="chev-r" size={14} color={t.brasaText} />
         </Pressable>
       </Card>
-      {list.isLoading ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : sections.length ? sections.map(([g, ex]) => (
+      {list.isLoading ? <Loading /> : (list.isError && !list.data) ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : sections.length ? sections.map(([g, ex]) => (
         <Card key={g} pad={14} gap={0}>
           <T v="label" tone="muted" style={{ paddingBottom: 6 }}>{`${g} · ${plural(ex.length, 'exercício', 'exercícios')}`}</T>
           {ex.map((e, k) => {

@@ -96,7 +96,7 @@ export default function Conversa() {
   ]);
 
   if (q.isLoading) return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}><Loading /></View>;
-  if (q.isError) return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 20, padding: 20 }}><ErrorState error={q.error} onRetry={() => q.refetch()} /></View>;
+  if (q.isError && !q.data) return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 20, padding: 20 }}><ErrorState error={q.error} onRetry={() => q.refetch()} /></View>;
   const th = q.data!;
   const other = th.others[0];
   const isPro = !th.isGroup && other?.role === 'pro';

@@ -22,7 +22,7 @@ export default function Conquistas() {
   const big = joined.length ? joined : (ch.data ?? []).slice(0, 1);
   const others = (ch.data ?? []).filter((c) => !big.includes(c));
   if (a.isLoading) return <Screen><TopBar title="CONQUISTAS" /><Loading /></Screen>;
-  if (a.isError) return <Screen><TopBar title="CONQUISTAS" /><ErrorState error={a.error} onRetry={() => a.refetch()} /></Screen>;
+  if (a.isError && !a.data) return <Screen><TopBar title="CONQUISTAS" /><ErrorState error={a.error} onRetry={() => a.refetch()} /></Screen>;
   const d = a.data!;
   const l = d.level;
   const toNext = Math.max(0, l.nextLevelXp - l.xp);

@@ -40,7 +40,7 @@ function ProgressoBody() {
     <Screen aurora refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
       <TopBar title="PROGRESSO" back={false} right={<IconButton name="cal" label="Escolher período" onPress={() => setPeriod(period === 'week' ? 'month' : period === 'month' ? 'year' : 'week')} />} />
       <Segmented items={[{ key: 'week', label: 'Semana' }, { key: 'month', label: 'Mês' }, { key: 'year', label: 'Ano' }]} value={period} onChange={setPeriod} />
-      {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
+      {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
         <>
           <Pulso p={q.data!} />
           <Destaques p={q.data!} />

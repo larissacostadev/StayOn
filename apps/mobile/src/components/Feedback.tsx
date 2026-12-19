@@ -1,8 +1,10 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Modal, Pressable, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Modal, Pressable, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
+import { ApiError } from '@/api/client';
+import { useOnline } from '@/lib/network';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Ring } from './Ring';
@@ -41,23 +43,92 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export const useToast = () => useContext(ToastCtx);
 
 // ------------------------------------------------------------------ states
-export function Loading({ label = 'Carregando…' }: { label?: string }) {
+/** One pulsing placeholder block. All blocks on screen pulse together. */
+const pulse = new Animated.Value(0.55);
+let pulsing = 0;
+let loop: Animated.CompositeAnimation | null = null;
+function usePulse() {
+  useEffect(() => {
+    if (pulsing++ === 0) {
+      loop = Animated.loop(Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.55, duration: 650, useNativeDriver: true }),
+      ]));
+      loop.start();
+    }
+    return () => { if (--pulsing === 0) loop?.stop(); };
+  }, []);
+  return pulse;
+}
+
+export function Skeleton({ w = '100%', h = 14, r = 8, style }: { w?: ViewStyle['width']; h?: number; r?: number; style?: ViewStyle }) {
+  const t = useTheme();
+  const op = usePulse();
+  return <Animated.View style={[{ width: w, height: h, borderRadius: r, backgroundColor: t.surface2, opacity: op }, style]} />;
+}
+
+/** Card-shaped placeholders while data loads. Offline with nothing cached, it says so instead of loading forever. */
+export function Loading({ label = 'Carregando…', rows = 3 }: { label?: string; rows?: number }) {
+  const t = useTheme();
+  const online = useOnline();
+  if (!online) {
+    return (
+      <View style={{ paddingVertical: 40, alignItems: 'center', gap: 12 }} accessibilityLiveRegion="polite">
+        <Ring size={84} frac={0} stroke={9}><Icon name="globe" size={28} /></Ring>
+        <T v="h2" center>SEM INTERNET</T>
+        <T v="bodyS" tone="text2" center style={{ maxWidth: 300 }}>Assim que a conexão voltar, isto carrega sozinho.</T>
+      </View>
+    );
+  }
   return (
-    <View style={{ paddingVertical: 60, alignItems: 'center', gap: 12 }} accessibilityLabel={label}>
-      <ActivityIndicator color={brand.ouroDeep} size="large" />
-      <T v="bodyS" tone="muted">{label}</T>
+    <View style={{ gap: 12 }} accessible accessibilityLabel={label} accessibilityRole="progressbar">
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ padding: 16, borderRadius: 22, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Skeleton w={42} h={42} r={21} />
+            <View style={{ flex: 1, gap: 8 }}>
+              <Skeleton w="55%" h={14} />
+              <Skeleton w="35%" h={11} />
+            </View>
+          </View>
+          {i === 0 ? <Skeleton h={120} r={16} /> : <Skeleton w="80%" h={12} />}
+        </View>
+      ))}
     </View>
   );
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const online = useOnline();
+  const noNet = !online || (error instanceof ApiError && error.status === 0);
+  // When the connection comes back, try again by itself.
+  const wasOffline = useRef(!online);
+  useEffect(() => {
+    if (!online) { wasOffline.current = true; return; }
+    if (wasOffline.current) { wasOffline.current = false; onRetry?.(); }
+  }, [online, onRetry]);
   const msg = error instanceof Error ? error.message : 'Não foi possível carregar.';
   return (
-    <View style={{ paddingVertical: 40, alignItems: 'center', gap: 12 }}>
-      <Ring size={84} frac={0} stroke={9}><Icon name="bell" size={28} /></Ring>
-      <T v="h2" center>NÃO DEU PARA CARREGAR</T>
+    <View style={{ paddingVertical: 40, alignItems: 'center', gap: 12 }} accessibilityLiveRegion="polite">
+      <Ring size={84} frac={0} stroke={9}><Icon name={noNet ? 'globe' : 'bell'} size={28} /></Ring>
+      <T v="h2" center>{!online ? 'SEM INTERNET' : noNet ? 'SEM CONEXÃO' : 'NÃO DEU PARA CARREGAR'}</T>
       <T v="bodyS" tone="text2" center style={{ maxWidth: 300 }}>{msg}</T>
       {onRetry && <Button title="Tentar de novo" kind="ghost" size="m" onPress={onRetry} />}
+    </View>
+  );
+}
+
+/** Small pill while the phone is offline. Taps go through it. */
+export function OfflineBanner() {
+  const online = useOnline();
+  const insets = useSafeAreaInsets();
+  if (online) return null;
+  return (
+    <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', zIndex: 50, elevation: 8, left: 0, right: 0, bottom: insets.bottom + 92, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: brand.darkSurface }}>
+        <Icon name="globe" size={16} color={brand.creme} />
+        <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: brand.creme }}>Sem internet · mostrando o que já carregou</T>
+      </View>
     </View>
   );
 }

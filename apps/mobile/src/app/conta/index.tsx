@@ -28,7 +28,7 @@ export default function MinhaConta() {
   const sessions = useSessions();
   const logout = useLogout();
   if (me.isLoading) return <Screen><TopBar title="MINHA CONTA" /><Loading /></Screen>;
-  if (me.isError) return <Screen><TopBar title="MINHA CONTA" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
+  if (me.isError && !me.data) return <Screen><TopBar title="MINHA CONTA" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const { profile: p, subscription, week } = me.data!;
   const n = p.notifications;
   const notifSub = [n.reminders && 'Lembretes', n.messages && 'mensagens', n.reactions && 'curtidas'].filter(Boolean).join(', ') || 'Desligadas';

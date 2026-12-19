@@ -29,7 +29,7 @@ export default function MontarTreino() {
   const clientId = Number(p.clientId ?? 0);
   const w = useWorkout(id);
   if (id && w.isLoading) return <Screen><TopBar title="EDITAR TREINO" /><Loading /></Screen>;
-  if (id && w.isError) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
+  if (id && (w.isError && !w.data)) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
   return <Editor workout={id ? w.data! : null} clientId={clientId} />;
 }
 

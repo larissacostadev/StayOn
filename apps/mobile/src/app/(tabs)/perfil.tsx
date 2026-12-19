@@ -24,7 +24,7 @@ export default function PerfilScreen() {
   const signOut = () => confirmAction('Sair da conta?', 'Você vai precisar do e-mail e da senha para entrar de novo neste aparelho.', 'Sair', () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }));
   const ach = useAchievements();
   if (me.isLoading) return <Screen><Loading /></Screen>;
-  if (me.isError) return <Screen><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
+  if (me.isError && !me.data) return <Screen><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const { profile: p, counts, coaches, subscription, medals } = me.data!;
   const earned = (ach.data?.all ?? []).filter((a) => a.kind === 'medal' && a.earned).slice(0, 3);
   const mods = p.modalities.map((m) => MODALITY_LABEL[m] ?? m).slice(0, 2).join(' · ');

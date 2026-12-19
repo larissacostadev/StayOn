@@ -24,7 +24,7 @@ export default function RefeicaoEscolher() {
   const [freeOpen, setFreeOpen] = useState(false);
   const [freeNote, setFreeNote] = useState('');
   if (q.isLoading) return <Screen><TopBar title="REFEIÇÃO" /><Loading /></Screen>;
-  if (q.isError || !q.data) return <Screen><TopBar title="REFEIÇÃO" /><ErrorState error={q.error ?? new Error('Refeição não encontrada.')} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data) return <Screen><TopBar title="REFEIÇÃO" /><ErrorState error={q.error ?? new Error('Refeição não encontrada.')} onRetry={() => q.refetch()} /></Screen>;
   const { meal, options, coach, done, chosenOptionId, free, freeNote: savedNote, freeWeek } = q.data;
   const fw = freeWeek ?? { used: 0, allowed: 1 };
   const over = !free && fw.used >= fw.allowed;

@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { isOnline } from '@/lib/network';
 import { getSession, setSession } from './session';
 
 /**
@@ -64,8 +65,11 @@ async function request(path: string, opts: Opts): Promise<Response> {
   try {
     return await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctrl.signal });
   } catch {
-    if (ctrl.signal.aborted) throw new ApiError(0, 'A API demorou demais para responder. Tente de novo.');
-    throw new ApiError(0, `Não consegui falar com a API em ${API_URL}. Confira se ela está rodando no seu Mac (npm run api, na pasta do projeto) e se o celular está no mesmo Wi‑Fi.`);
+    if (!isOnline()) throw new ApiError(0, 'Você está sem internet. Assim que a conexão voltar, é só tentar de novo.');
+    if (ctrl.signal.aborted) throw new ApiError(0, 'O StayOn demorou demais para responder. Tente de novo.');
+    throw new ApiError(0, __DEV__
+      ? `Não consegui falar com a API em ${API_URL}. Confira se ela está rodando no seu Mac (npm run api, na pasta do projeto) e se o celular está no mesmo Wi‑Fi.`
+      : 'Não foi possível falar com o StayOn agora. Confira sua conexão e tente de novo.');
   } finally { clearTimeout(timer); }
 }
 
@@ -77,7 +81,7 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   const text = await res.text();
   let data: { error?: string; details?: unknown } | null = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? 'Algo deu errado.', Array.isArray(data?.details) ? data.details : undefined);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? (res.status >= 500 ? 'O StayOn está instável agora. Tente de novo em instantes.' : 'Algo deu errado.'), Array.isArray(data?.details) ? data.details : undefined);
   return data as T;
 }
 

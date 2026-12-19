@@ -37,7 +37,7 @@ export default function DadosPessoais() {
     setSex((p.sex as Sex) ?? 'Não dizer');
   }, [p]);
   if (me.isLoading) return <Screen><TopBar title="DADOS PESSOAIS" /><Loading /></Screen>;
-  if (me.isError) return <Screen><TopBar title="DADOS PESSOAIS" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
+  if (me.isError && !me.data) return <Screen><TopBar title="DADOS PESSOAIS" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
   const set = (k: keyof typeof f, mask?: (v: string) => string) => (v: string) => setF((o) => ({ ...o, [k]: mask ? mask(v) : v }));
 
   const submit = () => {

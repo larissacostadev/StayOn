@@ -41,7 +41,7 @@ export default function EditarPerfil() {
   const avail = useUsernameAvailable(uname, !!p && unameValid && uname !== p.username);
 
   if (me.isLoading) return <Screen><TopBar title="EDITAR PERFIL" /><Loading /></Screen>;
-  if (me.isError || !p) return <Screen><TopBar title="EDITAR PERFIL" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
+  if ((me.isError && !me.data) || !p) return <Screen><TopBar title="EDITAR PERFIL" /><ErrorState error={me.error} onRetry={() => me.refetch()} /></Screen>;
 
   const pickPhoto = async (src: 'camera' | 'library') => {
     setPhotoSheet(false);

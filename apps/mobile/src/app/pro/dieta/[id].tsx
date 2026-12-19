@@ -22,7 +22,7 @@ export default function Dieta() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const q = useProClient(id);
   if (q.isLoading) return <Screen><TopBar title="Dieta" /><Loading /></Screen>;
-  if (q.isError || !q.data) return <Screen><TopBar title="Dieta" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data) return <Screen><TopBar title="Dieta" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
   return <Editor d={q.data} />;
 }
 

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { usePlan } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { Switch } from '@/components/Controls';
-import { useToast } from '@/components/Feedback';
+import { useToast, Skeleton } from '@/components/Feedback';
 import { ACTIVITY, Icon } from '@/components/Icon';
 import { Card, Divider, GradientBox, H2, Hero, IconTile, Label, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
@@ -31,7 +31,7 @@ export default function IniciarTreino() {
   return (
     <Screen>
       <TopBar title="INICIAR TREINO" />
-      {today ? (
+      {plan.isLoading ? <Skeleton h={84} r={24} /> : today ? (
         <Pressable accessibilityRole="button" onPress={() => router.push(`/treino/${today.id}`)}>
           <Hero radius={24} pad={16} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <GradientBox style={{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Icon name="dumbbell" size={26} /></GradientBox>

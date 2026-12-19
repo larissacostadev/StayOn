@@ -28,7 +28,7 @@ export default function ExercicioInfo() {
   const items = useWorkoutItems(workoutId);
   const [metric, setMetric] = useState<'load' | 'reps'>('load');
   if (q.isLoading) return <Screen><TopBar title="EXERCÍCIO" /><Loading /></Screen>;
-  if (q.isError || !q.data) return <Screen><TopBar title="EXERCÍCIO" /><ErrorState error={q.error ?? new Error('Exercício não encontrado.')} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data) return <Screen><TopBar title="EXERCÍCIO" /><ErrorState error={q.error ?? new Error('Exercício não encontrado.')} onRetry={() => q.refetch()} /></Screen>;
   const e = q.data;
   const steps = stepsOf(e.instructions || e.description || '');
   const rec = stats.data?.record;

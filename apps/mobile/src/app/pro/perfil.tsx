@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useUpdateProfile, useUploadAvatar } from '@/api/hooks';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -38,12 +38,13 @@ export default function PerfilPublico() {
     <OB step={4} total={7} footer={<Button title="Continuar" full loading={saving || upd.isPending} onPress={next} />}>
       <Title sub="É a sua vitrine dentro do StayOn.">SEU PERFIL PÚBLICO</Title>
       <Row gap={14}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Escolher foto de perfil" onPress={photo}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Escolher foto de perfil" accessibilityState={{ busy: upload.isPending }} disabled={upload.isPending} onPress={photo}>
           {p?.avatarUrl ? <Avatar initials={p.initials} url={p.avatarUrl} size={96} /> : (
             <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: t.placeholder, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
               <Icon name="camera" size={22} color={t.muted} /><T style={{ fontSize: 12, fontFamily: fonts.semibold }} tone="muted">Sua foto</T>
             </View>
           )}
+          {upload.isPending ? <View style={{ position: 'absolute', top: 0, left: 0, width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(32,13,6,0.35)', alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color="#FFFFFF" /></View> : null}
         </Pressable>
         <View style={{ flex: 1, gap: 4 }}>
           <T style={{ fontSize: 15, fontFamily: fonts.bold }}>Foto de perfil</T>

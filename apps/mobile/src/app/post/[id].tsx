@@ -28,7 +28,7 @@ export default function EditarPost() {
   }, [q.data]);
 
   if (q.isLoading) return <Screen><TopBar title="EDITAR PUBLICAÇÃO" /><Loading /></Screen>;
-  if (q.isError) return <Screen><TopBar title="EDITAR PUBLICAÇÃO" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
+  if (q.isError && !q.data) return <Screen><TopBar title="EDITAR PUBLICAÇÃO" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
   const p = q.data!;
   if (!p.mine) return <Screen><TopBar title="EDITAR PUBLICAÇÃO" /><T v="body" tone="muted">Só quem publicou pode editar.</T></Screen>;
 

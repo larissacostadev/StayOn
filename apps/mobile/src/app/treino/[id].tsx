@@ -25,7 +25,7 @@ export default function TreinoScreen() {
   const plan = usePlan();
   const create = useCreateActivity();
   if (w.isLoading) return <Screen><TopBar title="TREINO" /><Loading /></Screen>;
-  if (w.isError) return <Screen><TopBar title="TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
+  if (w.isError && !w.data) return <Screen><TopBar title="TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
   const wk = w.data!;
   const items = wk.items ?? [];
   const done = items.filter((it) => itemDone(s.data, it)).length;

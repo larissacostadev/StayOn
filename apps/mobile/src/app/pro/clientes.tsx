@@ -18,7 +18,7 @@ export default function Clientes() {
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
       <TopBar title="Clientes" right={<Pressable accessibilityRole="button" onPress={() => router.push('/pro/convite')} style={{ height: 40, paddingHorizontal: 14, borderRadius: 999, backgroundColor: t.surface2, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="plus" size={18} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.semibold }}>Convidar</T></Pressable>} />
-      {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data?.length ? (
+      {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data?.length ? (
         <Card pad={8} gap={0}>
           {q.data.map((c, i) => (
             <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`Abrir ${c.name}`} onPress={() => router.push(`/pro/cliente/${c.id}`)}

@@ -34,12 +34,12 @@ export default function Aparelhos() {
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()} bottom={hasOthers ? <Button title="Sair de todos os outros aparelhos" icon="logout" kind="outline" full loading={others.isPending} onPress={closeOthers} /> : undefined}>
       <TopBar title="APARELHOS CONECTADOS" />
       <Note icon="shield">Não reconhece algum aparelho? Saia dele e troque a sua senha.</Note>
-      {q.isLoading ? <Loading label="Buscando aparelhos…" /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
+      {q.isLoading ? <Loading label="Buscando aparelhos…" /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
         <Group title="ONDE A SUA CONTA ESTÁ ABERTA">
           {list.map((s, i) => (
             <ListItem key={s.id} icon="phone" title={s.current ? `${s.device} · este aparelho` : s.device}
               sub={`Entrou em ${new Date(`${s.createdAt.replace(' ', 'T')}Z`).toLocaleDateString('pt-BR')} · último uso ${when(s.lastUsedAt)}`}
-              onPress={() => (s.current ? closeThis() : closeOne(s.id, s.device))} right={<T v="caption" tone="brasa">Sair</T>} last={i === list.length - 1} />
+              onPress={() => (s.current ? closeThis() : closeOne(s.id, s.device))} right={<T v="caption" tone="brasa">{revoke.isPending && revoke.variables === s.id ? 'Saindo…' : 'Sair'}</T>} last={i === list.length - 1} />
           ))}
         </Group>
       )}

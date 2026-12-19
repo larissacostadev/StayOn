@@ -17,7 +17,7 @@ export default function RefeicaoOpcao() {
   const complete = useCompleteMeal();
   if (q.isLoading) return <Screen><TopBar title="REFEIÇÃO" /><Loading /></Screen>;
   const o = q.data?.options[Number(p.index)];
-  if (q.isError || !q.data || !o) return <Screen><TopBar title="REFEIÇÃO" /><ErrorState error={q.error ?? new Error('Opção não encontrada.')} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data || !o) return <Screen><TopBar title="REFEIÇÃO" /><ErrorState error={q.error ?? new Error('Opção não encontrada.')} onRetry={() => q.refetch()} /></Screen>;
   const { meal } = q.data;
   const finish = () => complete.mutate({ id: meal.id, done: true, optionId: o.id }, {
     onSuccess: () => router.replace({ pathname: '/refeicao-concluida', params: { mealId: String(meal.id), index: p.index } }),

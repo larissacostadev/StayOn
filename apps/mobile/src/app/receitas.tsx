@@ -56,7 +56,7 @@ export default function Receitas() {
           </Hero>
         </Pressable>
       ) : null}
-      {list.isLoading ? <Loading /> : list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : shown.length ? (
+      {list.isLoading ? <Loading /> : (list.isError && !list.data) ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : shown.length ? (
         <View style={{ gap: 10 }}>
           {shown.map((r) => (
             <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.kcal} quilocalorias por porção${r.inPlan ? ', do seu plano' : ''}`} onPress={() => open(r.id)}

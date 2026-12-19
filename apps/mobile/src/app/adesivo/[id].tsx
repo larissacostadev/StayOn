@@ -89,7 +89,7 @@ export default function Adesivo() {
   const [ink, setInk] = useState<Ink>('branco');
   const [busy, setBusy] = useState(false);
   if (q.isLoading) return <Screen><TopBar title="COMPARTILHAR" /><Loading /></Screen>;
-  if (q.isError || !q.data) return <Screen><TopBar title="COMPARTILHAR" /><ErrorState error={q.error ?? new Error('Treino não encontrado.')} onRetry={() => q.refetch()} /></Screen>;
+  if ((q.isError && !q.data) || !q.data) return <Screen><TopBar title="COMPARTILHAR" /><ErrorState error={q.error ?? new Error('Treino não encontrado.')} onRetry={() => q.refetch()} /></Screen>;
   const a = q.data;
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(false); } };

@@ -125,7 +125,7 @@ export default function Assistente() {
         ) : null}
       </View>
       <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
-        {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
+        {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
           <>
             {!q.data!.messages.length && !pending ? (
               <View style={{ alignItems: 'center', gap: 10, paddingVertical: 30 }}>

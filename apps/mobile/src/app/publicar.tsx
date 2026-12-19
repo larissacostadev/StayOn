@@ -31,7 +31,7 @@ export default function Publicar() {
   useEffect(() => { if (a.data) { setTitle(a.data.title); setBody(a.data.description); setVis(a.data.visibility as Vis); } }, [a.data]);
 
   if (a.isLoading) return <Screen><TopBar title="RESUMO" /><Loading /></Screen>;
-  if (a.isError) return <Screen><TopBar title="RESUMO" /><ErrorState error={a.error} onRetry={() => a.refetch()} /></Screen>;
+  if (a.isError && !a.data) return <Screen><TopBar title="RESUMO" /><ErrorState error={a.error} onRetry={() => a.refetch()} /></Screen>;
   const act = a.data!;
   const outdoor = act.distanceM != null;
   const extra: [string, string, string?][] = outdoor

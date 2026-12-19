@@ -61,7 +61,7 @@ export default function Compartilhar() {
   const fields = useMemo(() => (q.data ? fieldsFor(q.data) : []), [q.data]);
 
   if (q.isLoading) return <Screen><TopBar title="COMPARTILHAR" /><Loading /></Screen>;
-  if (q.isError) return <Screen><TopBar title="COMPARTILHAR" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
+  if (q.isError && !q.data) return <Screen><TopBar title="COMPARTILHAR" /><ErrorState error={q.error} onRetry={() => q.refetch()} /></Screen>;
   const a = q.data!;
   const route = a.route?.map(([lat, lng]) => ({ lat, lng })) ?? [];
   const shown = fields.filter((f) => f.available && !off[f.key]).slice(0, 6);

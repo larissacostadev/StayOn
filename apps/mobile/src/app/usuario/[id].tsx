@@ -32,7 +32,7 @@ export default function PerfilUsuario() {
   const [tab, setTab] = useState<Tab>('Atividades');
   const [menu, setMenu] = useState(false);
   if (u.isLoading) return <Screen><Loading /></Screen>;
-  if (u.isError) return <Screen><ErrorState error={u.error} onRetry={() => u.refetch()} /></Screen>;
+  if (u.isError && !u.data) return <Screen><ErrorState error={u.error} onRetry={() => u.refetch()} /></Screen>;
   const p = u.data!;
   if (p.isMe) return <Redirect href="/perfil" />;
   const first = p.name.split(' ')[0];
@@ -105,7 +105,7 @@ export default function PerfilUsuario() {
 function Atividades({ id }: { id: number }) {
   const q = useUserPosts(id);
   if (q.isLoading) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const posts = q.data ?? [];
   return posts.length ? <>{posts.map((p) => <PostCard key={p.id} post={p} hideAuthor />)}</> : <EmptyHero icon="run" title="NENHUMA ATIVIDADE" sub="As atividades publicadas aparecem aqui." />;
 }
@@ -115,7 +115,7 @@ function Galeria({ id }: { id: number }) {
   const q = useUserMedia(id);
   const [f, setF] = useState<'all' | 'image' | 'video'>('all');
   if (q.isLoading) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const items = (q.data ?? []).filter((m) => f === 'all' || (f === 'video' ? m.type === 'video' : m.type !== 'video'));
   return (
     <>
@@ -143,7 +143,7 @@ function Mais({ p }: { p: PublicProfile }) {
   const t = useTheme();
   const s = useUserSummary(p.id);
   if (s.isLoading) return <Loading />;
-  if (s.isError) return <ErrorState error={s.error} onRetry={() => s.refetch()} />;
+  if (s.isError && !s.data) return <ErrorState error={s.error} onRetry={() => s.refetch()} />;
   const d = s.data!;
   return (
     <>

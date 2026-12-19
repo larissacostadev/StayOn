@@ -36,7 +36,7 @@ export default function Cliente() {
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
       <TopBar title={d?.client.name.split(' ')[0] ?? 'Cliente'} right={d ? <IconButton name="comment" label={`Mensagem para ${d.client.name}`} onPress={() => msg(d.client.id)} /> : undefined} />
-      {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : d ? (
+      {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : d ? (
         <>
           <Pressable onPress={() => router.push(`/usuario/${d.client.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Avatar initials={d.client.initials} url={d.client.avatarUrl} tone={d.client.avatarTone} size={60} />

@@ -38,7 +38,7 @@ export default function PlanoScreen() {
 // ================================================================== TREINOS
 function Treinos({ q }: { q: ReturnType<typeof usePlan> }) {
   if (q.isLoading) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const plan = q.data!;
   if (!plan.workouts.length) return <PlanoVazio />;
   const letters = plan.workouts.map((w) => w.letter).filter(Boolean).join('');
@@ -210,7 +210,7 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
   const [menu, setMenu] = useState<Meal | null>(null);
   const [editing, setEditing] = useState<Partial<Meal> | null>(null);
   if (q.isLoading) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const d = q.data!;
   if (!d.target && !d.meals.length) return <DietaVazia d={d} onAdd={() => setEditing({})} editing={editing} close={() => setEditing(null)} />;
   const tgt = d.target ?? { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, waterMl: 2500 };

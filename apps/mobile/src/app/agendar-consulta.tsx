@@ -49,7 +49,7 @@ export default function AgendarConsulta() {
   };
 
   if (!clientId && pros.isLoading) return <Screen><TopBar title="AGENDAR CONSULTA" /><Loading /></Screen>;
-  if (!clientId && pros.isError) return <Screen><TopBar title="AGENDAR CONSULTA" /><ErrorState error={pros.error} onRetry={() => pros.refetch()} /></Screen>;
+  if (!clientId && (pros.isError && !pros.data)) return <Screen><TopBar title="AGENDAR CONSULTA" /><ErrorState error={pros.error} onRetry={() => pros.refetch()} /></Screen>;
   if (!clientId && !pros.data?.length) return <Screen><TopBar title="AGENDAR CONSULTA" /><Note icon="users">Você ainda não tem um profissional no StayOn. Quando alguém acompanhar seu treino ou dieta, dá para marcar consultas por aqui.</Note></Screen>;
 
   return (

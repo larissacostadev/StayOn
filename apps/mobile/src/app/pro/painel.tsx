@@ -65,7 +65,7 @@ export default function Painel() {
           <Row gap={6} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.surface2 }}><Icon name="shield" size={14} color={t.text} /><T style={{ fontSize: 12, fontFamily: fonts.bold }}>PRO</T></Row>
           <IconButton name="bell" label="Notificações" onPress={() => toast('Nenhuma notificação nova.')} />
         </Row>
-        {q.isLoading ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : d ? (
+        {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : d ? (
           <>
             <Hero gap={16}>
               <T v="label" color={brand.heroAccent}>SUA TURMA HOJE</T>
