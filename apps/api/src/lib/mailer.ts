@@ -20,7 +20,8 @@ export async function sendMail(mail: Mail): Promise<void> {
       body: JSON.stringify({ sender: { name, email }, to: [{ email: mail.to }], subject: mail.subject, textContent: mail.text }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) throw new Error(`Envio de e-mail falhou (Brevo ${res.status}).`);
+    // Brevo's reason (no secrets in it), e.g. sender not confirmed or IP not authorised.
+    if (!res.ok) throw new Error(`Envio de e-mail falhou (Brevo ${res.status}): ${(await res.text().catch(() => '')).slice(0, 300)}`);
     return;
   }
   if (config.MAIL_PROVIDER === 'resend') {
