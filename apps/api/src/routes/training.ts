@@ -103,10 +103,14 @@ training.get('/exercises/:id/last', async (req, res) => {
 });
 
 // ============================================================ workouts (program)
+/** Planned reps and load of each set, one entry per set. */
+const setPlanSchema = z.array(z.object({ reps: z.string().trim().min(1).max(12), loadKg: z.number().min(0).max(500).nullable() })).max(12, 'No máximo 12 séries').nullable().optional();
+type SetPlan = { reps: string; loadKg: number | null }[];
 async function workoutDto(w: R, me: number, withItems = true) {
   const items = withItems ? (await db.prepare(`SELECT we.*, e.name, e.muscle_group, e.equipment, e.media_url, e.media_url_2, e.instructions FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = ? ORDER BY we.position`).all(w.id) as R[]).map((i) => ({
     id: i.id, exerciseId: i.exercise_id, name: i.name, muscleGroup: i.muscle_group, equipment: i.equipment, mediaUrl: i.media_url, mediaFrames: [i.media_url, i.media_url_2].filter(Boolean), instructions: i.instructions,
     position: i.position, sets: i.sets, reps: i.reps, restSeconds: i.rest_seconds, targetLoadKg: i.target_load_kg, notes: i.notes,
+    setPlan: parseJson<SetPlan | null>(i.set_plan, null),
   })) : undefined;
   const lastDone = await db.prepare(`SELECT MAX(substr(started_at, 1, 10)) AS d FROM activities WHERE user_id = ? AND workout_id = ?`).get(me, w.id) as R;
   const doneToday = await db.prepare(`SELECT COUNT(DISTINCT workout_exercise_id) AS n FROM set_logs WHERE user_id = ? AND session_date = ? AND workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ?)`).get(me, today(), w.id) as R;
@@ -164,7 +168,7 @@ const workoutSchema = z.object({
   estMinutes: z.number().int().min(5).max(300).optional().nullable(),
   notes: z.string().max(500).optional(),
   clientId: z.number().int().optional(),
-  items: z.array(z.object({ exerciseId: z.number().int(), sets: z.number().int().min(1).max(12), reps: z.string().max(12), restSeconds: z.number().int().min(15).max(300), targetLoadKg: z.number().min(0).max(500).nullable().optional() })).optional(),
+  items: z.array(z.object({ exerciseId: z.number().int(), sets: z.number().int().min(1).max(12).default(3), reps: z.string().max(12).default('10'), restSeconds: z.number().int().min(15).max(300).default(60), targetLoadKg: z.number().min(0).max(500).nullable().optional(), setPlan: setPlanSchema })).optional(),
 });
 
 training.post('/workouts', async (req, res) => {
@@ -201,12 +205,21 @@ training.delete('/workouts/:id', async (req, res) => {
   res.status(204).end();
 });
 
-const itemSchema = z.object({ exerciseId: z.number().int(), sets: z.number().int().min(1).max(12).default(3), reps: z.string().max(12).default('10'), restSeconds: z.number().int().min(15, 'Descanso mínimo de 15 s').max(300, 'Descanso máximo de 5 min').default(60), targetLoadKg: z.number().min(0).max(500).nullable().optional(), notes: z.string().max(200).optional() });
+const itemSchema = z.object({ exerciseId: z.number().int(), sets: z.number().int().min(1).max(12).default(3), reps: z.string().max(12).default('10'), restSeconds: z.number().int().min(15, 'Descanso mínimo de 15 s').max(300, 'Descanso máximo de 5 min').default(60), targetLoadKg: z.number().min(0).max(500).nullable().optional(), notes: z.string().max(200).optional(), setPlan: setPlanSchema });
 
-async function insertItem(workoutId: number, it: z.infer<typeof itemSchema> | R, position: number) {
+/** With a plan set by set, the summary columns (sets, reps, load) follow it. */
+function planned<T extends { sets?: number; reps?: string; targetLoadKg?: number | null; setPlan?: SetPlan | null }>(it: T): T {
+  const p = it.setPlan;
+  if (!p?.length) return it;
+  const reps = p.every((x) => x.reps === p[0]!.reps) ? p[0]!.reps : p.map((x) => x.reps).join('-').slice(0, 32);
+  return { ...it, sets: p.length, reps, targetLoadKg: p.find((x) => x.loadKg != null)?.loadKg ?? null };
+}
+
+async function insertItem(workoutId: number, raw: z.infer<typeof itemSchema> | R, position: number) {
+  const it = planned(raw as z.infer<typeof itemSchema>);
   if (!await db.prepare('SELECT 1 FROM exercises WHERE id = ?').get(it.exerciseId)) throw notFound('Exercício');
-  return Number((await db.prepare('INSERT INTO workout_exercises (workout_id, exercise_id, position, sets, reps, rest_seconds, target_load_kg, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(workoutId, it.exerciseId, position, it.sets ?? 3, it.reps ?? '10', it.restSeconds ?? 60, it.targetLoadKg ?? null, it.notes ?? '')).lastInsertRowid);
+  return Number((await db.prepare('INSERT INTO workout_exercises (workout_id, exercise_id, position, sets, reps, rest_seconds, target_load_kg, notes, set_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(workoutId, it.exerciseId, position, it.sets ?? 3, it.reps ?? '10', it.restSeconds ?? 60, it.targetLoadKg ?? null, it.notes ?? '', it.setPlan?.length ? JSON.stringify(it.setPlan) : null)).lastInsertRowid);
 }
 
 training.post('/workouts/:id/items', async (req, res) => {
@@ -221,9 +234,11 @@ training.post('/workouts/:id/items', async (req, res) => {
 training.patch('/workout-items/:id', async (req, res) => {
   const id = idParam(req);
   const it = await ownItem(id, req.userId);
-  const b = parse(itemSchema.partial().omit({ exerciseId: true }), req.body);
-  await db.prepare('UPDATE workout_exercises SET sets = ?, reps = ?, rest_seconds = ?, target_load_kg = ?, notes = ? WHERE id = ?')
-    .run(b.sets ?? it.sets, b.reps ?? it.reps, b.restSeconds ?? it.rest_seconds, b.targetLoadKg === undefined ? it.target_load_kg : b.targetLoadKg, b.notes ?? it.notes, id);
+  const b = planned(parse(itemSchema.partial().omit({ exerciseId: true }), req.body));
+  // setPlan: undefined keeps it, null or [] clears it.
+  const plan = b.setPlan === undefined ? it.set_plan : b.setPlan?.length ? JSON.stringify(b.setPlan) : null;
+  await db.prepare('UPDATE workout_exercises SET sets = ?, reps = ?, rest_seconds = ?, target_load_kg = ?, notes = ?, set_plan = ? WHERE id = ?')
+    .run(b.sets ?? it.sets, b.reps ?? it.reps, b.restSeconds ?? it.rest_seconds, b.targetLoadKg === undefined ? it.target_load_kg : b.targetLoadKg, b.notes ?? it.notes, plan, id);
   res.json(await workoutDto(await db.prepare('SELECT * FROM workouts WHERE id = ?').get(it.workout_id) as R, req.userId));
 });
 

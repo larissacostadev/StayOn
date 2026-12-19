@@ -17,7 +17,11 @@ import { T } from './Text';
  * Exercise library: search, filter by group, pick; create / edit / delete your own exercises.
  * With onPickMany, several exercises are ticked and added together.
  */
-export function ExerciseLibrary({ visible, onClose, onPick, onPickMany }: { visible: boolean; onClose: () => void; onPick: (e: Exercise) => void; onPickMany?: (list: Exercise[]) => void }) {
+export function ExerciseLibrary({ visible, onClose, onPick, onPickMany, inline, added }: {
+  visible: boolean; onClose: () => void; onPick: (e: Exercise) => void; onPickMany?: (list: Exercise[]) => void;
+  /** Shown in the page, open from the start: each tap adds (or, with `added`, removes) at once. */
+  inline?: boolean; added?: (e: Exercise) => boolean;
+}) {
   const t = useTheme();
   const toast = useToast();
   const [q, setQ] = useState('');
@@ -27,11 +31,16 @@ export function ExerciseLibrary({ visible, onClose, onPick, onPickMany }: { visi
   const del = useDeleteExercise();
   const [form, setForm] = useState<Partial<Exercise> | null>(null);
   const [picked, setPicked] = useState<Exercise[]>([]);
+  // A new search or group starts again from the first rows.
+  const [limit, setLimit] = useState(30);
+  const [shownFor, setShownFor] = useState(`${q}|${group}`);
+  if (shownFor !== `${q}|${group}`) { setShownFor(`${q}|${group}`); setLimit(30); }
   // The choice starts empty each time the sheet opens.
   const [wasVisible, setWasVisible] = useState(visible);
   if (wasVisible !== visible) { setWasVisible(visible); if (!visible) setPicked([]); }
-  const isPicked = (e: Exercise) => picked.some((x) => x.id === e.id);
-  const tap = (e: Exercise) => (onPickMany ? setPicked((l) => (l.some((x) => x.id === e.id) ? l.filter((x) => x.id !== e.id) : [...l, e])) : onPick(e));
+  const multi = !inline && !!onPickMany;
+  const isPicked = (e: Exercise) => (inline ? !!added?.(e) : picked.some((x) => x.id === e.id));
+  const tap = (e: Exercise) => (inline ? onPick(e) : onPickMany ? setPicked((l) => (l.some((x) => x.id === e.id) ? l.filter((x) => x.id !== e.id) : [...l, e])) : onPick(e));
 
   const remove = (e: Exercise, force = false) => del.mutate({ id: e.id, force }, {
     onSuccess: () => toast('Exercício excluído.'),
@@ -43,8 +52,9 @@ export function ExerciseLibrary({ visible, onClose, onPick, onPickMany }: { visi
   });
   const confirmRemove = (e: Exercise) => Alert.alert('Excluir exercício?', `"${e.name}" sai da sua biblioteca.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => remove(e) }]);
 
-  return (
-    <Sheet visible={visible} onClose={onClose} title="BIBLIOTECA">
+  const rows = inline ? list.data?.slice(0, limit) : list.data;
+  const body = (
+    <>
       {form ? <ExerciseForm initial={form} groups={groups.data ?? []} onDone={(e) => { setForm(null); if (e && !form.id) onPick(e); }} /> : (
         <View style={{ gap: 12 }}>
           <Field placeholder="Buscar exercício" value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel="Buscar exercício" right={<View style={{ padding: 10 }}><Icon name="search" size={20} color={t.muted} /></View>} />
@@ -52,10 +62,10 @@ export function ExerciseLibrary({ visible, onClose, onPick, onPickMany }: { visi
             <Chip label="Todos" on={!group} onPress={() => setGroup(undefined)} />
             {(groups.data ?? []).map((g) => <Chip key={g} label={g} on={group === g} onPress={() => setGroup(g)} />)}
           </ScrollView>
-          <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
-            {list.isLoading ? <Loading /> : list.data?.length ? list.data.map((e) => (
-              <Pressable key={e.id} accessibilityRole={onPickMany ? 'checkbox' : 'button'} accessibilityState={onPickMany ? { checked: isPicked(e) } : undefined}
-                accessibilityLabel={onPickMany ? (isPicked(e) ? `Desmarcar ${e.name}` : `Marcar ${e.name}`) : `Adicionar ${e.name}`} onPress={() => tap(e)}
+          <ScrollView style={inline ? undefined : { maxHeight: 380 }} scrollEnabled={!inline} keyboardShouldPersistTaps="handled">
+            {list.isLoading ? <Loading /> : rows?.length ? rows.map((e) => (
+              <Pressable key={e.id} accessibilityRole={multi || inline ? 'checkbox' : 'button'} accessibilityState={multi || inline ? { checked: isPicked(e) } : undefined}
+                accessibilityLabel={isPicked(e) ? (inline ? `Tirar ${e.name} do treino` : `Desmarcar ${e.name}`) : multi ? `Marcar ${e.name}` : `Adicionar ${e.name}`} onPress={() => tap(e)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.divider }}>
                 <ExerciseThumb url={e.mediaUrl} frames={e.mediaFrames} size={48} name={e.name} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -67,20 +77,25 @@ export function ExerciseLibrary({ visible, onClose, onPick, onPickMany }: { visi
                     <Pressable accessibilityRole="button" accessibilityLabel={`Editar ${e.name}`} hitSlop={6} onPress={() => setForm(e)} style={{ padding: 6 }}><Icon name="edit" size={20} color={t.text} /></Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Excluir ${e.name}`} hitSlop={6} onPress={() => confirmRemove(e)} style={{ padding: 6 }}><Icon name="trash" size={20} color={t.brasaText} /></Pressable>
                   </>
-                ) : onPickMany && isPicked(e) ? (
+                ) : (multi || inline) && isPicked(e) ? (
                   <GradientBox style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={15} strokeWidth={3} /></GradientBox>
                 ) : <Icon name="plus" size={22} color={t.text} />}
               </Pressable>
             )) : <T v="bodyS" tone="muted" style={{ paddingVertical: 20 }} center>Nenhum exercício encontrado. Crie o seu abaixo.</T>}
           </ScrollView>
-          {onPickMany && picked.length ? (
+          {inline && list.data && list.data.length > limit ? (
+            <Button title={`Mostrar mais (${list.data.length - limit})`} kind="ghost" full onPress={() => setLimit((n) => n + 40)} />
+          ) : null}
+          {multi && picked.length ? (
             <Button title={picked.length === 1 ? 'Adicionar 1 exercício' : `Adicionar ${picked.length} exercícios`} icon="check" full onPress={() => { onPickMany(picked); setPicked([]); }} />
           ) : null}
           <Button title="Criar meu exercício" kind="outline" icon="plus" full onPress={() => setForm({ name: q.trim() })} />
         </View>
       )}
-    </Sheet>
+    </>
   );
+  if (inline) return <View style={{ gap: 12 }}>{body}</View>;
+  return <Sheet visible={visible} onClose={onClose} title="BIBLIOTECA">{body}</Sheet>;
 }
 
 function ExerciseForm({ initial, groups, onDone }: { initial: Partial<Exercise>; groups: string[]; onDone: (e?: Exercise) => void }) {

@@ -19,6 +19,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'how' | 'muscles' | 'history';
 const repsNum = (r: string) => (/^\d+$/.test(r.trim()) ? Number(r) : null);
+/** Planned reps and load of set n: from the per-set plan when there is one, else the item's single values. */
+const planOf = (it: WorkoutItem, n: number) => {
+  const p = it.setPlan?.[n - 1] ?? it.setPlan?.[it.setPlan.length - 1];
+  return p ? { reps: p.reps, loadKg: p.loadKg } : { reps: it.reps, loadKg: it.targetLoadKg };
+};
 const kgStr = (v: number | null | undefined) => (v == null ? '' : num(v, v % 1 ? 1 : 0));
 const kgNum = (s: string) => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : null; };
 
@@ -49,7 +54,7 @@ export default function ExercicioScreen() {
       for (let n = 1; n <= total; n++) {
         if (next[n] !== undefined) continue;
         const l = logs.find((x) => x.setNumber === n);
-        next[n] = kgStr(l?.loadKg ?? it.targetLoadKg ?? last.data?.sets.find((x) => x.setNumber === n)?.loadKg ?? null);
+        next[n] = kgStr(l?.loadKg ?? planOf(it, n).loadKg ?? last.data?.sets.find((x) => x.setNumber === n)?.loadKg ?? null);
       }
       return next;
     });
@@ -61,7 +66,7 @@ export default function ExercicioScreen() {
   const isDone = (n: number) => logs.some((l) => l.setNumber === n && l.done);
   const nowSet = Array.from({ length: total }, (_, i) => i + 1).find((n) => !isDone(n));
   const next = items[idx + 1];
-  const setLog = (n: number, done: boolean) => log.mutateAsync({ workoutItemId: it.id, setNumber: n, reps: repsNum(it.reps), loadKg: kgNum(loads[n] ?? ''), done });
+  const setLog = (n: number, done: boolean) => log.mutateAsync({ workoutItemId: it.id, setNumber: n, reps: repsNum(planOf(it, n).reps), loadKg: kgNum(loads[n] ?? ''), done });
   const toggle = (n: number) => setLog(n, !isDone(n)).catch((e: Error) => toast(e.message, 'error'));
 
   const goExercise = (target: WorkoutItem) => router.replace({ pathname: '/exercicio/[itemId]', params: { itemId: String(target.id), workoutId: String(workoutId) } });
@@ -72,7 +77,7 @@ export default function ExercicioScreen() {
     const remaining = nowSet < total;
     if (!remaining && !next) { toast('Último exercício feito. Finalize o treino.'); return router.back(); }
     const nextLabel = remaining ? `${it.name} · série ${nowSet + 1}` : `${next!.name} · série 1`;
-    const nextDetail = remaining ? `${it.reps} reps${loads[nowSet + 1] ? ` · ${loads[nowSet + 1]} kg` : ''}` : `${next!.reps} reps${next!.targetLoadKg ? ` · ${kgStr(next!.targetLoadKg)} kg` : ''}`;
+    const nextDetail = remaining ? `${planOf(it, nowSet + 1).reps} reps${loads[nowSet + 1] ? ` · ${loads[nowSet + 1]} kg` : ''}` : `${planOf(next!, 1).reps} reps${planOf(next!, 1).loadKg ? ` · ${kgStr(planOf(next!, 1).loadKg)} kg` : ''}`;
     if (!remaining) goExercise(next!);
     router.push({ pathname: '/descanso', params: { seconds: String(it.restSeconds), label: `SÉRIE ${nowSet} DE ${total}`, next: nextLabel, detail: nextDetail, mediaUrl: (remaining ? it.mediaUrl : next!.mediaUrl) ?? '', coach: w.data?.author && !w.data.byMe ? firstName(w.data.author.name) : '' } });
   };
@@ -138,7 +143,7 @@ export default function ExercicioScreen() {
             <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 16, backgroundColor: n === nowSet ? t.surfaceSunk : 'transparent' }}>
               <T style={{ width: 26, fontFamily: fonts.display, fontSize: 20 }} tone="muted">{n}</T>
               <View style={{ flex: 1, gap: 1 }}>
-                <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>{it.reps} reps</T>
+                <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>{planOf(it, n).reps} reps</T>
                 <T style={{ fontSize: 12 }} tone="muted">{prev ? `Última vez: ${prev.loadKg != null ? `${kgStr(prev.loadKg)} kg × ` : ''}${prev.reps ?? '—'}` : 'Sem registro anterior'}</T>
               </View>
               <Row gap={4}>

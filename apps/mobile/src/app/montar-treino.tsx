@@ -1,27 +1,44 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { api } from '@/api/client';
 import { qk, useDeleteWorkout, useSaveWorkout, useWorkout } from '@/api/hooks';
-import type { Exercise, Workout } from '@/api/types';
+import type { Exercise, SetPlan, Workout } from '@/api/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, IconButton } from '@/components/Button';
 import { Chip, Field, Stepper } from '@/components/Controls';
-import { ErrorState, Loading, Sheet, SheetOption, useToast } from '@/components/Feedback';
+import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { ExerciseLibrary } from '@/components/ExerciseLibrary';
 import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Icon } from '@/components/Icon';
 import { Note, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
-import { num } from '@/lib/format';
 import { restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Draft = { key: string; itemId?: number; exerciseId: number; name: string; mediaUrl: string | null; mediaFrames?: string[]; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null };
+/** One row per set: what the person types, kept as text until saving. */
+type SetRow = { reps: string; kg: string };
+type Draft = { key: string; itemId?: number; exerciseId: number; name: string; mediaUrl: string | null; mediaFrames?: string[]; rows: SetRow[]; restSeconds: number };
+const MAX_SETS = 12;
+const kgText = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
+const kgValue = (s: string) => { const n = Number(s.replace(',', '.').trim()); return s.trim() && Number.isFinite(n) && n >= 0 ? Math.min(500, Math.round(n * 10) / 10) : null; };
+const toPlan = (rows: SetRow[]): SetPlan => rows.map((r) => ({ reps: r.reps.trim() || '10', loadKg: kgValue(r.kg) }));
+/** Older items have only sets × reps (e.g. "12-10-8") and one load: they become one row per set. */
+const rowsOf = (i: { sets: number; reps: string; targetLoadKg: number | null; setPlan?: SetPlan | null }): SetRow[] => {
+  if (i.setPlan?.length) return i.setPlan.map((p) => ({ reps: p.reps, kg: kgText(p.loadKg) }));
+  const parts = i.reps.split('-').map((x) => x.trim()).filter(Boolean);
+  const n = Math.max(1, i.sets);
+  return Array.from({ length: n }, (_, k) => ({ reps: parts.length === n ? parts[k] : i.reps, kg: kgText(i.targetLoadKg) }));
+};
+const summary = (rows: SetRow[]) => {
+  const reps = rows.map((r) => r.reps.trim() || '10');
+  return `${rows.length} ${rows.length === 1 ? 'série' : 'séries'} · ${new Set(reps).size === 1 ? reps[0] : reps.join('-')} reps`;
+};
 const MODALITIES = [{ label: 'Musculação', icon: 'dumbbell' }, { label: 'Funcional', icon: 'kettle' }, { label: 'Corrida', icon: 'run' }] as const;
 let seq = 0;
-const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, mediaFrames: i.mediaFrames, sets: i.sets, reps: i.reps, restSeconds: i.restSeconds, targetLoadKg: i.targetLoadKg }));
+const cell = { flex: 1, minWidth: 0, width: 0, height: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, fontFamily: fonts.semibold, fontSize: 16, textAlign: 'center' as const };
+const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, mediaFrames: i.mediaFrames, rows: rowsOf(i), restSeconds: i.restSeconds }));
 
 export default function MontarTreino() {
   const p = useLocalSearchParams<{ id?: string; clientId?: string }>();
@@ -45,24 +62,24 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
   const [letter, setLetter] = useState(workout?.letter ?? '');
   const [weekday, setWeekday] = useState<number | null>(workout?.weekday ?? null);
   const [items, setItems] = useState<Draft[]>(workout ? fromWorkout(workout) : []);
-  const [open, setOpen] = useState<string | null>(null);
-  const [lib, setLib] = useState(false);
-  const [menu, setMenu] = useState<Draft | null>(null);
+  const [open, setOpen] = useState<string | null>(() => (workout?.items?.length ? `i${workout.items[0].id}` : null));
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { if (items.length && !open) setOpen(items[0].key); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const patch = (key: string, p: Partial<Draft>) => setItems((l) => l.map((d) => (d.key === key ? { ...d, ...p } : d)));
-  const draftOf = (e: Exercise): Draft => ({ key: `n${++seq}`, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, mediaFrames: e.mediaFrames, sets: 3, reps: '10', restSeconds: 60, targetLoadKg: null });
-  /** Adds the exercises ticked in the library, in the order they were ticked. */
-  const addMany = (list: Exercise[]) => {
-    if (!list.length) return;
-    const drafts = list.map(draftOf);
-    setItems((l) => [...l, ...drafts]);
-    setOpen(drafts[0].key); setLib(false); setErr(null);
-    toast(list.length === 1 ? `${list[0].name} adicionado.` : `${list.length} exercícios adicionados.`);
+  const draftOf = (e: Exercise): Draft => ({ key: `n${++seq}`, exerciseId: e.id, name: e.name, mediaUrl: e.mediaUrl, mediaFrames: e.mediaFrames, rows: Array.from({ length: 3 }, () => ({ reps: '10', kg: '' })), restSeconds: 60 });
+  const has = (e: Exercise) => items.some((d) => d.exerciseId === e.id);
+  /** A tap in the list adds the exercise at the end, or takes it out if it is already in the workout. */
+  const toggle = (e: Exercise) => {
+    if (has(e)) { setItems((l) => l.filter((d) => d.exerciseId !== e.id)); toast(`${e.name} saiu do treino.`); return; }
+    const d = draftOf(e);
+    setItems((l) => [...l, d]);
+    setOpen(d.key); setErr(null);
+    toast(`${e.name} adicionado.`);
   };
-  const add = (e: Exercise) => addMany([e]);
+  const setRow = (key: string, n: number, p: Partial<SetRow>) => setItems((l) => l.map((d) => (d.key === key ? { ...d, rows: d.rows.map((r, k) => (k === n ? { ...r, ...p } : r)) } : d)));
+  const addRow = (d: Draft) => { if (d.rows.length < MAX_SETS) patch(d.key, { rows: [...d.rows, { ...d.rows[d.rows.length - 1] ?? { reps: '10', kg: '' } }] }); };
+  const delRow = (d: Draft, n: number) => { if (d.rows.length > 1) patch(d.key, { rows: d.rows.filter((_, k) => k !== n) }); };
   const move = (key: string, dir: -1 | 1) => setItems((l) => {
     const i = l.findIndex((d) => d.key === key); const j = i + dir;
     if (j < 0 || j >= l.length) return l;
@@ -76,7 +93,7 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
     if (!items.length) return fail('Adicione pelo menos um exercício.');
     setErr(null); setSaving(true);
     try {
-      const body = (d: Draft) => ({ sets: d.sets, reps: d.reps, restSeconds: d.restSeconds, targetLoadKg: d.targetLoadKg });
+      const body = (d: Draft) => ({ restSeconds: d.restSeconds, setPlan: toPlan(d.rows) });
       if (!workout) {
         const created = await saveW.mutateAsync({ name: name.trim(), modality, clientId: clientId || undefined, letter: letter || null, weekday, items: items.map((d) => ({ exerciseId: d.exerciseId, ...body(d) })) });
         if (clientId) {
@@ -96,7 +113,7 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
       for (const d of items) {
         if (d.itemId) {
           const b = before.find((x) => x.itemId === d.itemId)!;
-          if (b.sets !== d.sets || b.reps !== d.reps || b.restSeconds !== d.restSeconds || b.targetLoadKg !== d.targetLoadKg) await api(`/workout-items/${d.itemId}`, { method: 'PATCH', json: body(d) });
+          if (b.restSeconds !== d.restSeconds || JSON.stringify(toPlan(b.rows)) !== JSON.stringify(toPlan(d.rows))) await api(`/workout-items/${d.itemId}`, { method: 'PATCH', json: body(d) });
           ids.push(d.itemId);
         } else {
           const w2 = await api<Workout>(`/workouts/${workout.id}/items`, { method: 'POST', json: { exerciseId: d.exerciseId, ...body(d) } });
@@ -138,48 +155,84 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
           </View>
         </>
       ) : null}
+      {items.length ? <T v="label" tone="muted" style={{ fontSize: 11 }}>EXERCÍCIOS DO TREINO · {items.length}</T> : null}
       {items.map((d, i) => {
         const isOpen = open === d.key;
+        const arrow = (dir: -1 | 1) => {
+          const off = dir < 0 ? i === 0 : i === items.length - 1;
+          return (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${dir < 0 ? 'Subir' : 'Descer'} ${d.name}`} disabled={off} hitSlop={4} onPress={() => move(d.key, dir)}
+              style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface2, opacity: off ? 0.35 : 1 }}>
+              <Icon name={dir < 0 ? 'chev-u' : 'chev-d'} size={18} color={t.text} />
+            </Pressable>
+          );
+        };
         return (
           <View key={d.key} style={{ gap: 14, padding: isOpen ? 14 : 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: isOpen ? 2 : 1, borderColor: isOpen ? brand.ouroDeep : t.border }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }} onPress={() => setOpen(isOpen ? null : d.key)} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <ExerciseThumb url={d.mediaUrl} frames={d.mediaFrames} size={52} name={d.name} />
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i + 1}. {d.name}</T>
-                  <T v="caption" tone="muted">{d.sets} séries · {d.reps} reps · descanso {restLabel(d.restSeconds)}</T>
+                  <T style={{ fontFamily: fonts.bold, fontSize: 15 }} numberOfLines={2}>{i + 1}. {d.name}</T>
+                  <T v="caption" tone="muted">{summary(d.rows)} · descanso {restLabel(d.restSeconds)}</T>
                 </View>
               </Pressable>
-              <IconButton name="more" label={`Opções de ${d.name}`} bordered={false} bg="transparent" color={t.muted} onPress={() => setMenu(d)} />
+              {arrow(-1)}
+              {arrow(1)}
             </View>
             {isOpen ? (
               <>
+                <View style={{ gap: 8 }}>
+                  <Row gap={8}>
+                    <T v="label" tone="muted" style={{ fontSize: 11, width: 46 }}>SÉRIE</T>
+                    <T v="label" tone="muted" style={{ fontSize: 11, flex: 1 }}>CARGA (KG)</T>
+                    <T v="label" tone="muted" style={{ fontSize: 11, flex: 1 }}>REPETIÇÕES</T>
+                    <View style={{ width: 34 }} />
+                  </Row>
+                  {d.rows.map((r, n) => (
+                    <Row key={n} gap={8}>
+                      <View style={{ width: 46, height: 44, borderRadius: 14, backgroundColor: t.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                        <T style={{ fontFamily: fonts.display, fontSize: 18 }}>{n + 1}</T>
+                      </View>
+                      <TextInput value={r.kg} onChangeText={(v) => setRow(d.key, n, { kg: v.replace(/[^\d,.]/g, '').slice(0, 5) })} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={t.faint}
+                        accessibilityLabel={`Carga da série ${n + 1} em quilos`} style={[cell, { borderColor: t.borderStrong, color: t.text, backgroundColor: t.bg }]} />
+                      <TextInput value={r.reps} onChangeText={(v) => setRow(d.key, n, { reps: v.replace(/[^\d-]/g, '').slice(0, 7) })} keyboardType="numbers-and-punctuation" placeholder="10" placeholderTextColor={t.faint}
+                        accessibilityLabel={`Repetições da série ${n + 1}`} style={[cell, { borderColor: t.borderStrong, color: t.text, backgroundColor: t.bg }]} />
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Tirar a série ${n + 1}`} disabled={d.rows.length < 2} hitSlop={4} onPress={() => delRow(d, n)}
+                        style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', opacity: d.rows.length < 2 ? 0.3 : 1 }}>
+                        <Icon name="x" size={18} color={t.muted} />
+                      </Pressable>
+                    </Row>
+                  ))}
+                  {d.rows.length < MAX_SETS ? (
+                    <Pressable accessibilityRole="button" onPress={() => addRow(d)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: t.borderStrong }}>
+                      <Icon name="plus" size={18} color={t.text} />
+                      <T style={{ fontFamily: fonts.semibold, fontSize: 14 }}>Adicionar série</T>
+                    </Pressable>
+                  ) : null}
+                </View>
                 <Row gap={10}>
-                  <Stepper label="SÉRIES" value={String(d.sets)} onMinus={() => patch(d.key, { sets: Math.max(1, d.sets - 1) })} onPlus={() => patch(d.key, { sets: Math.min(12, d.sets + 1) })} />
-                  <Stepper label="REPS" value={d.reps} onMinus={() => { const n = parseInt(d.reps, 10); if (n > 1) patch(d.key, { reps: String(n - 1) }); }} onPlus={() => { const n = parseInt(d.reps, 10) || 0; patch(d.key, { reps: String(Math.min(100, n + 1)) }); }} />
+                  <Stepper label="DESCANSO ENTRE SÉRIES" value={restLabel(d.restSeconds)} onMinus={() => patch(d.key, { restSeconds: Math.max(15, d.restSeconds - 15) })} onPlus={() => patch(d.key, { restSeconds: Math.min(300, d.restSeconds + 15) })} />
                 </Row>
-                <Row gap={10}>
-                  <Stepper label="DESCANSO" value={restLabel(d.restSeconds)} onMinus={() => patch(d.key, { restSeconds: Math.max(15, d.restSeconds - 15) })} onPlus={() => patch(d.key, { restSeconds: Math.min(300, d.restSeconds + 15) })} />
-                  <Stepper label="CARGA" value={d.targetLoadKg ? `${num(d.targetLoadKg, d.targetLoadKg % 1 ? 1 : 0)} kg` : '—'} onMinus={() => patch(d.key, { targetLoadKg: d.targetLoadKg && d.targetLoadKg > 2.5 ? d.targetLoadKg - 2.5 : null })} onPlus={() => patch(d.key, { targetLoadKg: Math.min(500, (d.targetLoadKg ?? 0) + 2.5) })} />
+                <Row gap={8}>
+                  <T style={{ fontSize: 12, flex: 1 }} tone="muted">Carga opcional · reps como 10 ou 8-12</T>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Remover ${d.name} do treino`} hitSlop={6} onPress={() => setItems((l) => l.filter((x) => x.key !== d.key))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4 }}>
+                    <Icon name="trash" size={16} color={t.brasaText} />
+                    <T style={{ fontSize: 13, fontFamily: fonts.semibold, color: t.brasaText }}>Remover</T>
+                  </Pressable>
                 </Row>
-                <T style={{ fontSize: 12 }} tone="muted">Descanso de 15 s a 5 min · carga opcional</T>
               </>
             ) : null}
           </View>
         );
       })}
-      <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: 20, borderWidth: 1.5, borderColor: t.borderStrong }}>
-        <Icon name="search" size={20} color={t.text} />
-        <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>Adicionar exercícios da biblioteca</T>
-      </Pressable>
       {err ? <T v="bodyS" tone="brasa">{err}</T> : null}
+      <View style={{ gap: 4, marginTop: 6 }}>
+        <T style={{ fontFamily: fonts.bold, fontSize: 17 }}>Escolha os exercícios</T>
+        <T v="caption" tone="muted">Toque para pôr no treino. Toque de novo para tirar.</T>
+      </View>
+      <ExerciseLibrary inline visible onClose={() => {}} onPick={toggle} added={has} />
       <Note icon="users">{clientId ? 'Não achou um exercício na lista? Toque em “Criar meu exercício” e cadastre o seu.' : 'Treinos que você monta ficam marcados como “por você”. Se contratar um personal, ele pode revisar.'}</Note>
-      <ExerciseLibrary visible={lib} onClose={() => setLib(false)} onPick={add} onPickMany={addMany} />
-      <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>
-        <SheetOption icon="chev-d" title="Mover para cima" onPress={() => { move(menu!.key, -1); setMenu(null); }} />
-        <SheetOption icon="chev-d" title="Mover para baixo" onPress={() => { move(menu!.key, 1); setMenu(null); }} />
-        <SheetOption icon="trash" title="Remover do treino" danger onPress={() => { setItems((l) => l.filter((x) => x.key !== menu!.key)); setMenu(null); }} />
-      </Sheet>
     </Screen>
   );
 }

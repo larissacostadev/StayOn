@@ -5,6 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
+  SetPlan,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -255,8 +256,8 @@ export function useWorkoutItems(workoutId: number) {
   const qc = useQueryClient();
   const set = (w: Workout) => { qc.setQueryData(qk.workout(workoutId), w); qc.invalidateQueries({ queryKey: qk.plan }); };
   return {
-    add: useMutation({ mutationFn: (b: { exerciseId: number; sets?: number; reps?: string; restSeconds?: number; targetLoadKg?: number | null }) => api<Workout>(`/workouts/${workoutId}/items`, { method: 'POST', json: b }), onSuccess: set }),
-    update: useMutation({ mutationFn: (b: { id: number; sets?: number; reps?: string; restSeconds?: number; targetLoadKg?: number | null }) => api<Workout>(`/workout-items/${b.id}`, { method: 'PATCH', json: b }), onSuccess: set }),
+    add: useMutation({ mutationFn: (b: { exerciseId: number; sets?: number; reps?: string; restSeconds?: number; targetLoadKg?: number | null; setPlan?: SetPlan | null }) => api<Workout>(`/workouts/${workoutId}/items`, { method: 'POST', json: b }), onSuccess: set }),
+    update: useMutation({ mutationFn: (b: { id: number; sets?: number; reps?: string; restSeconds?: number; targetLoadKg?: number | null; setPlan?: SetPlan | null }) => api<Workout>(`/workout-items/${b.id}`, { method: 'PATCH', json: b }), onSuccess: set }),
     remove: useMutation({ mutationFn: (id: number) => api<Workout>(`/workout-items/${id}`, { method: 'DELETE' }), onSuccess: set }),
     reorder: useMutation({ mutationFn: (itemIds: number[]) => api<Workout>(`/workouts/${workoutId}/reorder`, { method: 'POST', json: { itemIds } }), onSuccess: set }),
   };

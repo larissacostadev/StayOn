@@ -35,7 +35,8 @@ export type Comment = { id: number; postId: number; body: string; createdAt: str
 
 export type Exercise = { id: number; name: string; muscleGroup: string; category: string; equipment: string; description: string; instructions: string; mediaUrl: string | null; mediaFrames?: string[]; difficulty: string; mine: boolean; isLibrary: boolean };
 
-export type WorkoutItem = { id: number; exerciseId: number; name: string; muscleGroup: string; equipment: string; mediaUrl: string | null; mediaFrames?: string[]; instructions: string; position: number; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null; notes: string };
+export type WorkoutItem = { id: number; exerciseId: number; name: string; muscleGroup: string; equipment: string; mediaUrl: string | null; mediaFrames?: string[]; instructions: string; position: number; sets: number; reps: string; restSeconds: number; targetLoadKg: number | null; notes: string; setPlan?: SetPlan | null };
+export type SetPlan = { reps: string; loadKg: number | null }[];
 
 export type Workout = {
   id: number; letter: string | null; name: string; modality: string; weekday: number | null; estMinutes: number | null; notes: string; position: number; author: UserCard | null; byMe: boolean;

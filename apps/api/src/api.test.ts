@@ -136,7 +136,7 @@ test('publicações: criar com foto, editar, curtir, comentar, editar e apagar c
 test('exercícios e treinos: CRUD, séries e conclusão', async () => {
   const lib = await api('/exercises?q=remada');
   assert.ok(lib.data.length >= 2);
-  const ex = await api('/exercises', { method: 'POST', json: { name: 'Agachamento búlgaro', muscleGroup: 'Pernas', category: 'Musculação', equipment: 'Halteres e banco' } });
+  const ex = await api('/exercises', { method: 'POST', json: { name: 'Agachamento búlgaro com pausa', muscleGroup: 'Quadríceps', category: 'Musculação', equipment: 'Halteres e banco' } });
   assert.equal(ex.status, 201);
   const exEd = await api(`/exercises/${ex.data.id}`, { method: 'PATCH', json: { difficulty: 'Intermediário' } });
   assert.equal(exEd.data.difficulty, 'Intermediário');
@@ -295,6 +295,25 @@ test('dieta: receitas, opções da refeição e conclusão com a opção escolhi
   const dinner = other.data.meals.find((m: any) => m.name === 'Jantar');
   const bad = await api(`/meals/${dinner.id}/done`, { method: 'PUT', json: { done: true, optionId: shake.id } });
   assert.equal(bad.status, 400);
+});
+
+test('treino: carga e repetições série por série', async () => {
+  const lib = await api('/exercises?q=supino');
+  const w = await api('/workouts', { method: 'POST', json: { name: 'Peito pirâmide', items: [{ exerciseId: lib.data[0].id, restSeconds: 90,
+    setPlan: [{ reps: '12', loadKg: 20 }, { reps: '10', loadKg: 22.5 }, { reps: '8', loadKg: 25 }, { reps: '6', loadKg: 27.5 }] }] } });
+  assert.equal(w.status, 201);
+  const it = w.data.items[0];
+  assert.equal(it.sets, 4);
+  assert.equal(it.reps, '12-10-8-6');
+  assert.equal(it.targetLoadKg, 20);
+  assert.deepEqual(it.setPlan.map((x: { loadKg: number }) => x.loadKg), [20, 22.5, 25, 27.5]);
+  // A fifth row, then back to the simple form
+  const five = await api(`/workout-items/${it.id}`, { method: 'PATCH', json: { setPlan: [...it.setPlan, { reps: '6', loadKg: 27.5 }] } });
+  assert.equal(five.data.items[0].sets, 5);
+  const plain = await api(`/workout-items/${it.id}`, { method: 'PATCH', json: { setPlan: null, sets: 3, reps: '10' } });
+  assert.equal(plain.data.items[0].setPlan, null);
+  assert.equal(plain.data.items[0].sets, 3);
+  assert.equal((await api(`/workout-items/${it.id}`, { method: 'PATCH', json: { setPlan: Array(13).fill({ reps: '5', loadKg: null }) } })).status, 400);
 });
 
 test('treino: fotos da biblioteca e dias da semana para a sequência', async () => {
