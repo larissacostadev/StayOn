@@ -1,6 +1,6 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { Orb } from '@/components/Orb';
@@ -144,7 +144,16 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
           {phase === 'error' ? (
             <T center style={{ fontSize: 15, lineHeight: 22, color: brand.heroAccent, maxWidth: 300 }}>{error}</T>
           ) : (
-            <T center style={{ fontSize: 13, lineHeight: 19, color: brand.heroFaint, maxWidth: 280 }}>{HINT[phase]}</T>
+            <View style={{ alignItems: 'center', gap: 10 }}>
+              <T center style={{ fontSize: 13, lineHeight: 19, color: brand.heroFaint, maxWidth: 280 }}>{HINT[phase]}</T>
+              {/* The browser can't tell if the iPhone is on silent: the tip shows while On talks. */}
+              {phase === 'speaking' && Platform.OS === 'web' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)', maxWidth: 300 }}>
+                  <Icon name="bell" size={16} color={brand.heroAccent} />
+                  <T style={{ flex: 1, fontSize: 12, lineHeight: 17, color: brand.heroMuted }}>Sem som? Tire o iPhone do modo silencioso e aumente o volume.</T>
+                </View>
+              ) : null}
+            </View>
           )}
         </View>
 
