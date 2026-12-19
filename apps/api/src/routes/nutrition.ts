@@ -7,7 +7,7 @@ import { addDays, today, weekStart } from '../lib/util.js';
 import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
 import { requireHealthConsent } from '../services/consent.js';
 import { userCard } from '../services/stats.js';
-import { shoppingList } from '../services/shopping.js';
+import { CUSTOM_GROUP, norm, SHOP_DAYS, shoppingList, type ShopKind } from '../services/shopping.js';
 
 export const nutrition = Router();
 type R = Record<string, any>;
@@ -106,25 +106,82 @@ nutrition.get('/meals/:id/options', async (req, res) => {
 });
 
 /**
- * Shopping list for `days` days: one option per meal (?pick=mealId:optionId,… ; else the one picked most
- * in the last 30 days; else the nutritionist's default), its ingredients summed and grouped by section.
+ * Shopping lists, week (fresh food) and month (what keeps): every food of every option of the plan, with
+ * what the person ticked, their own items, and the saved shopping. `resetDue`: the list is older than its
+ * period, so the screen offers to start a new one.
  */
+const kindParam = (v: unknown): ShopKind => (v === 'month' ? 'month' : 'week');
+async function shoppingState(userId: number, kind: ShopKind) {
+  const r = await db.prepare('SELECT * FROM shopping_lists WHERE user_id = ? AND kind = ?').get(userId, kind) as R | undefined;
+  return { checked: parseJson<string[]>(r?.checked, []), custom: parseJson<string[]>(r?.custom, []), startedAt: (r?.started_at as string) ?? null, savedAt: (r?.saved_at as string | null) ?? null };
+}
+async function saveShopping(userId: number, kind: ShopKind, st: { checked: string[]; custom: string[]; startedAt: string | null; savedAt: string | null }) {
+  await db.prepare(`INSERT INTO shopping_lists (user_id, kind, checked, custom, started_at, saved_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE checked = VALUES(checked), custom = VALUES(custom), started_at = VALUES(started_at), saved_at = VALUES(saved_at)`)
+    .run(userId, kind, JSON.stringify(st.checked), JSON.stringify(st.custom), st.startedAt ?? new Date().toISOString(), st.savedAt);
+}
+const customKey = (name: string) => `c:${norm(name)}`;
+
 nutrition.get('/nutrition/shopping', async (req, res) => {
-  const days = [3, 7, 14].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
-  const picks = new Map(String(req.query.pick ?? '').split(',').map((x) => x.split(':').map(Number)).filter(([a, b]) => a > 0 && b > 0) as [number, number][]);
+  const kind = kindParam(req.query.kind);
   const meals = await db.prepare('SELECT * FROM meals WHERE user_id = ? ORDER BY time, position').all(req.userId) as R[];
-  const out = [];
-  const entries = [];
-  for (const m of meals) {
-    const options = await optionsOf(m);
-    const used = await db.prepare(`SELECT option_id AS id, COUNT(*) AS n FROM meal_logs WHERE meal_id = ? AND option_id IS NOT NULL AND date >= ? GROUP BY option_id ORDER BY n DESC LIMIT 1`).get(m.id, addDays(today(), -30)) as R | undefined;
-    const chosen = options.find((o) => o.id != null && o.id === picks.get(m.id)) ?? options.find((o) => o.id != null && o.id === used?.id) ?? options.find((o) => o.isDefault) ?? options[0];
-    if (!chosen) continue;
-    out.push({ id: m.id, time: m.time, name: m.name, optionId: chosen.id, options: options.filter((o) => o.id != null).map((o) => ({ id: o.id, title: o.title })) });
-    entries.push({ meal: m.name, ingredients: chosen.ingredients });
-  }
-  const groups = shoppingList(entries, days);
-  res.json({ days, meals: out, groups, count: groups.reduce((n, g) => n + g.items.length, 0) });
+  const shopMeals = await Promise.all(meals.map(async (m) => ({ name: m.name as string, note: m.note as string | null, options: await optionsOf(m) })));
+  const groups = shoppingList(shopMeals, kind);
+  const st = await shoppingState(req.userId, kind);
+  if (st.custom.length) groups.push({ name: CUSTOM_GROUP, hint: null, items: st.custom.map((name) => ({ key: customKey(name), name, amount: '', detail: null, must: false, meals: [], custom: true })) });
+  const keys = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
+  const checked = st.checked.filter((k) => keys.has(k));
+  const started = st.startedAt ? Date.parse(st.startedAt) : null;
+  res.json({
+    kind, days: SHOP_DAYS[kind], hasPlan: meals.length > 0, groups, checked, count: keys.size,
+    startedAt: st.startedAt, savedAt: st.savedAt,
+    resetDue: started != null && Date.now() - started > SHOP_DAYS[kind] * 86400000,
+  });
+});
+
+nutrition.put('/nutrition/shopping/:kind/check', async (req, res) => {
+  const kind = kindParam(req.params.kind);
+  const b = parse(z.object({ key: z.string().min(1).max(120), on: z.boolean() }), req.body);
+  const st = await shoppingState(req.userId, kind);
+  const set = new Set(st.checked);
+  if (b.on) set.add(b.key); else set.delete(b.key);
+  await saveShopping(req.userId, kind, { ...st, checked: [...set].slice(0, 500) });
+  res.json({ checked: [...set] });
+});
+
+nutrition.post('/nutrition/shopping/:kind/custom', async (req, res) => {
+  const kind = kindParam(req.params.kind);
+  const b = parse(z.object({ name: z.string().trim().min(1).max(60) }), req.body);
+  const st = await shoppingState(req.userId, kind);
+  if (st.custom.length >= 100) throw new HttpError(400, 'Sua lista já tem 100 itens seus.');
+  if (!st.custom.some((n) => customKey(n) === customKey(b.name))) st.custom.push(b.name);
+  await saveShopping(req.userId, kind, st);
+  res.status(201).json({ key: customKey(b.name) });
+});
+
+nutrition.delete('/nutrition/shopping/:kind/custom/:key', async (req, res) => {
+  const kind = kindParam(req.params.kind);
+  const key = String(req.params.key);
+  const st = await shoppingState(req.userId, kind);
+  await saveShopping(req.userId, kind, { ...st, custom: st.custom.filter((n) => customKey(n) !== key), checked: st.checked.filter((k) => k !== key) });
+  res.status(204).end();
+});
+
+/** "Salvar compra": keeps what was ticked as the shopping done today. */
+nutrition.post('/nutrition/shopping/:kind/save', async (req, res) => {
+  const kind = kindParam(req.params.kind);
+  const st = await shoppingState(req.userId, kind);
+  const savedAt = new Date().toISOString();
+  await saveShopping(req.userId, kind, { ...st, savedAt });
+  res.json({ savedAt, checked: st.checked.length });
+});
+
+/** "Nova lista": nothing ticked, a new period starts; the person's own items stay. */
+nutrition.post('/nutrition/shopping/:kind/reset', async (req, res) => {
+  const kind = kindParam(req.params.kind);
+  const st = await shoppingState(req.userId, kind);
+  await saveShopping(req.userId, kind, { ...st, checked: [], startedAt: new Date().toISOString(), savedAt: null });
+  res.json({ ok: true });
 });
 
 nutrition.get('/nutrition/day', async (req, res) => {

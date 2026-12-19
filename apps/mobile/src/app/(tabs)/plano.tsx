@@ -261,7 +261,7 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
           );
         })}
       </View>
-      {d.meals.length ? <OptionRow icon="food" title="Lista de compras" sub="O que comprar para seguir o plano" onPress={() => router.push('/lista-compras')} /> : null}
+      <OptionRow icon="food" title="Lista de compras" sub="Da semana e do mês, com o que a nutri passou" onPress={() => router.push('/lista-compras')} />
       <RecipesStrip kcalLeft={tgt.kcal - eaten.kcal} proteinLeft={tgt.proteinG - eaten.p} />
       <WaterCard d={d} />
       <Sheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.name}>

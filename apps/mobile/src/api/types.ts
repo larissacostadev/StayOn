@@ -51,10 +51,12 @@ export type PlanWeek = { start: string; days: { date: string; weekday: number; i
 export type SetLog = { workoutItemId: number; setNumber: number; reps: number | null; loadKg: number | null; done: number };
 /** One exercise in the Força overview: weekly best load over the last months. */
 export type StrengthRow = { exerciseId: number; name: string; muscleGroup: string; mediaUrl: string | null; sessions: number; points: { date: string; maxLoad: number }[]; firstKg: number; lastKg: number; recordKg: number; lastDate: string; prevBestKg: number | null; newRecord: boolean };
+export type ShopKind = 'week' | 'month';
+export type ShopItem = { key: string; name: string; amount: string; detail: string | null; must: boolean; meals: string[]; custom?: boolean };
 export type ShoppingList = {
-  days: number; count: number;
-  meals: { id: number; time: string; name: string; optionId: number | null; options: { id: number; title: string }[] }[];
-  groups: { name: string; items: { key: string; name: string; amount: string; detail: string | null; meals: string[] }[] }[];
+  kind: ShopKind; days: number; hasPlan: boolean; count: number; checked: string[];
+  groups: { name: string; hint: string | null; items: ShopItem[] }[];
+  startedAt: string | null; savedAt: string | null; resetDue: boolean;
 };
 export type ReminderSettings = { water: boolean; waterEvery: number; waterFrom: string; waterTo: string; meals: boolean; mealLead: number; fasting: boolean; devices: number; publicKey: string };
 export type Fast = { id: number; hours: number; startedAt: string; plannedEnd: string; endedAt: string | null; status: 'active' | 'scheduled' | 'done'; fastedMin: number; completed: boolean };

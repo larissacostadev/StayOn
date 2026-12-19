@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  Fast, Fasting, ReminderSettings, SetPlan, ShoppingList, StrengthRow,
+  Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -375,10 +375,24 @@ export function useFavoriteRecipe(id: number) {
   return useMutation({ mutationFn: (on: boolean) => api<{ favorite: boolean }>(`/recipes/${id}/favorite`, { method: 'PUT', json: { on } }), onSuccess: () => inv(['recipes'], ['recipe', id]) });
 }
 export const useRecipe = (id: number) => useQuery({ queryKey: ['recipe', id], queryFn: () => api<Recipe>(`/recipes/${id}`), enabled: id > 0 });
-export const useShopping = (days: number, pick: Record<number, number>) => {
-  const p = Object.entries(pick).map(([m, o]) => `${m}:${o}`).join(',');
-  return useQuery({ queryKey: ['shopping', days, p], queryFn: () => api<ShoppingList>('/nutrition/shopping', { query: { days: String(days), pick: p || undefined } }), placeholderData: (prev) => prev });
-};
+export const useShopping = (kind: ShopKind) => useQuery({ queryKey: ['shopping', kind], queryFn: () => api<ShoppingList>('/nutrition/shopping', { query: { kind } }) });
+/** Ticks show at once (the market has bad signal); the server copy follows. */
+export function useShoppingActions(kind: ShopKind) {
+  const qc = useQueryClient();
+  const key = ['shopping', kind];
+  const done = () => qc.invalidateQueries({ queryKey: key });
+  return {
+    check: useMutation({
+      mutationFn: (b: { key: string; on: boolean }) => api<{ checked: string[] }>(`/nutrition/shopping/${kind}/check`, { method: 'PUT', json: b }),
+      onMutate: (b) => qc.setQueryData<ShoppingList>(key, (l) => l && { ...l, checked: b.on ? [...new Set([...l.checked, b.key])] : l.checked.filter((k) => k !== b.key) }),
+      onError: done,
+    }),
+    add: useMutation({ mutationFn: (name: string) => api<{ key: string }>(`/nutrition/shopping/${kind}/custom`, { method: 'POST', json: { name } }), onSuccess: done }),
+    remove: useMutation({ mutationFn: (k: string) => api<void>(`/nutrition/shopping/${kind}/custom/${encodeURIComponent(k)}`, { method: 'DELETE' }), onSuccess: done }),
+    save: useMutation({ mutationFn: () => api<{ savedAt: string; checked: number }>(`/nutrition/shopping/${kind}/save`, { method: 'POST' }), onSuccess: done }),
+    reset: useMutation({ mutationFn: () => api<{ ok: true }>(`/nutrition/shopping/${kind}/reset`, { method: 'POST' }), onSuccess: done }),
+  };
+}
 export const useFasting = () => useQuery({ queryKey: ['fasting'], queryFn: () => api<Fasting>('/fasting') });
 export function useFastActions() {
   const qc = useQueryClient();

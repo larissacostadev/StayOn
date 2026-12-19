@@ -772,32 +772,55 @@ test('saúde: conectar, sincronizar sem duplicar, validar, resumo e desconectar'
   assert.deepEqual((await api('/health/summary')).data.days, []);
 });
 
-test('lista de compras: soma os ingredientes pelos dias, agrupa por seção e respeita a opção escolhida', async () => {
-  const { shoppingList, sectionOf } = await import('./services/shopping.js');
-  const g = shoppingList([
-    { meal: 'Café', ingredients: [{ name: 'Banana', measure: '1 unidade média', grams: '70 g' }, { name: 'Ovo de galinha', measure: '2 unidades', grams: '100 g' }, { name: 'Sal', measure: 'a gosto', grams: '' }] },
-    { meal: 'Lanche', ingredients: [{ name: 'banana', measure: '1 unidade', grams: '70 g' }, { name: 'Leite', measure: '1 copo', grams: '200 ml' }] },
-  ], 7);
-  const item = (n: string) => g.flatMap((x) => x.items).find((i) => i.name.toLowerCase() === n)!;
-  assert.equal(item('banana').amount, '980 g');
-  assert.equal(item('banana').detail, '≈ 14 unidades');
-  assert.deepEqual(item('banana').meals, ['Café', 'Lanche']);
-  assert.equal(item('leite').amount, '1,4 L');
-  assert.equal(item('sal').amount, 'a gosto');
-  assert.equal(sectionOf('Macarrão integral'), 'Grãos, pães e massas');
-  assert.equal(sectionOf('Maçã'), 'Frutas');
+test('lista de compras: semana e mês, trocas da nutri, indispensáveis, marcar, itens seus, salvar e reiniciar', async () => {
+  const { shoppingList, parseAlt, vegetablesOf, shopName } = await import('./services/shopping.js');
+  assert.deepEqual(parseAlt('ou minas · cottage · ricota (30 g)', { g: 30 }).map((a) => [a.name, a.portion.g]), [['minas', 30], ['cottage', 30], ['ricota', 30]]);
+  assert.deepEqual(parseAlt('ou mamão 150 g · maçã 1 un', {}).map((a) => a.portion), [{ g: 150 }, { un: 1 }]);
+  assert.deepEqual(vegetablesOf('LISTA\nVegetais A: acelga, tomate.\nVegetais B: cenoura.'), ['Acelga', 'Tomate', 'Cenoura']);
+  assert.equal(shopName('Filé de peixe grelhado ou assado'), 'Filé de peixe');
+  const meals = [
+    { name: 'Café', options: [{ ingredients: [{ name: 'Banana', measure: '1 unidade média', grams: '70 g', alt: 'ou maçã 1 un' }, { name: 'Ovo de galinha', measure: '2 unidades', grams: '100 g' }] }] },
+    { name: 'Almoço', note: 'Vegetais A: alface, pepino.', options: [
+      { ingredients: [{ name: 'Arroz branco cozido', measure: '3 colheres', grams: '70 g', alt: 'ou batata-doce 110 g' }, { name: 'Filé de frango grelhado', measure: '1 filé', grams: '100 g', alt: 'ou patinho cozido 100 g' }, { name: 'Salada livre', measure: 'à vontade', grams: '—' }] },
+      { ingredients: [{ name: 'Filé de frango grelhado', measure: '1 filé', grams: '120 g' }] }] },
+  ];
+  const item = (g: { items: { name: string }[] }[], n: string) => g.flatMap((x) => x.items).find((i) => i.name === n) as { amount: string; must: boolean; detail: string | null } | undefined;
+  const week = shoppingList(meals, 'week');
+  assert.equal(item(week, 'Banana')!.amount, '≈ 490 g por semana');
+  assert.equal(item(week, 'Maçã')!.amount, '≈ 7 unidades por semana');
+  assert.equal(item(week, 'Ovos')!.amount, '≈ 14 unidades por semana');
+  assert.ok(item(week, 'Pepino'), 'vegetais da nota da nutri');
+  assert.equal(item(week, 'Salada livre'), undefined);
+  assert.equal(item(week, 'Arroz'), undefined, 'arroz fica na lista do mês');
+  const month = shoppingList(meals, 'month');
+  assert.deepEqual(month[0].items.map((i) => [i.name, i.must]), [['Arroz', true], ['Feijão', true], ['Macarrão', true]]);
+  assert.equal(item(month, 'Arroz')!.amount, '≈ 840 g por mês', 'peso cru');
+  assert.equal(item(month, 'Peito de frango')!.amount, '≈ 3,6 kg por mês', 'a maior porção da refeição');
+  assert.ok(item(month, 'Patinho (bife ou moído)'));
+  assert.ok(item(month, 'Batata-doce'));
 
-  const week = await api('/nutrition/shopping?days=7');
-  assert.equal(week.status, 200);
-  assert.ok(week.data.count > 0);
-  const three = await api('/nutrition/shopping?days=3');
-  assert.equal(three.data.days, 3);
-  const withOptions = week.data.meals.find((m: { options: unknown[] }) => m.options.length > 1);
-  if (withOptions) {
-    const other = withOptions.options.find((o: { id: number }) => o.id !== withOptions.optionId);
-    const picked = await api(`/nutrition/shopping?days=7&pick=${withOptions.id}:${other.id}`);
-    assert.equal(picked.data.meals.find((m: { id: number }) => m.id === withOptions.id).optionId, other.id);
-  }
+  const m = await api('/nutrition/shopping?kind=month');
+  assert.equal(m.status, 200);
+  assert.equal(m.data.kind, 'month');
+  assert.ok(m.data.groups[0].items.every((i: { must: boolean }) => i.must));
+  const key = m.data.groups[0].items[0].key;
+  await api('/nutrition/shopping/month/reset', { method: 'POST' });
+  assert.equal((await api('/nutrition/shopping/month/check', { method: 'PUT', json: { key, on: true } })).status, 200);
+  const add = await api('/nutrition/shopping/month/custom', { method: 'POST', json: { name: 'Papel toalha' } });
+  assert.equal(add.status, 201);
+  const m2 = await api('/nutrition/shopping?kind=month');
+  assert.deepEqual(m2.data.checked, [key]);
+  assert.equal(m2.data.groups.at(-1).items[0].name, 'Papel toalha');
+  assert.equal((await api('/nutrition/shopping?kind=week')).data.checked.length, 0, 'semana e mês separadas');
+  const saved = await api('/nutrition/shopping/month/save', { method: 'POST' });
+  assert.equal(saved.data.checked, 1);
+  assert.ok((await api('/nutrition/shopping?kind=month')).data.savedAt);
+  await api('/nutrition/shopping/month/reset', { method: 'POST' });
+  const m3 = await api('/nutrition/shopping?kind=month');
+  assert.equal(m3.data.checked.length, 0);
+  assert.equal(m3.data.savedAt, null);
+  assert.equal(m3.data.groups.at(-1).items[0].name, 'Papel toalha', 'itens seus continuam');
+  assert.equal((await api(`/nutrition/shopping/month/custom/${encodeURIComponent(add.data.key)}`, { method: 'DELETE' })).status, 204);
 });
 
 test('lembretes: aparelho, ajustes, refeição na hora (uma vez só), água e aparelho que sumiu', async () => {
