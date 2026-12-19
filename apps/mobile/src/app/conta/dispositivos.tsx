@@ -11,6 +11,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /** Running inside Expo Go: Apple Saúde and Health Connect can't be read there (they need the installed app). */
 const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const onWeb = Platform.OS === 'web';
+/** Why health data can't be read here, or null when it can. */
+const BLOCKED = onWeb ? 'Não dá para ler pelo app da Tela de Início nem pelo navegador.' : inExpoGo ? 'Não dá para ler no Expo Go: precisa da versão instalada do StayOn.' : null;
 const HUB = Platform.OS === 'android' ? 'Health Connect' : 'Apple Saúde';
 /** The server keeps UTC ("YYYY-MM-DD HH:MM:SS"): show it in the phone's time. */
 const syncedAt = (utc: string) => {
@@ -79,12 +82,12 @@ export default function Dispositivos() {
                 <IconTile name="heart" size={38} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{HUB}</T>
-                  <T v="caption" tone="muted">{inExpoGo ? 'Não dá para ler no Expo Go: precisa da versão instalada do StayOn.' : 'Ainda não conectado.'}</T>
+                  <T v="caption" tone="muted">{BLOCKED ?? 'Ainda não conectado.'}</T>
                 </View>
               </Row>
             )}
           </Group>
-          {inExpoGo ? <Note icon="shield">A Apple e o Google só deixam ler os dados de saúde em apps instalados. Assim que o StayOn tiver a versão instalada, este botão conecta em um toque. Nada aqui é simulado.</Note> : null}
+          {BLOCKED ? <Note icon="shield">{onWeb ? 'Ainda não disponível. A Apple e o Google só deixam ler relógio, pulseira e balança em apps baixados da loja. Quando o StayOn estiver na App Store, a conexão é feita por aqui. Nada aqui é simulado.' : <>A Apple e o Google só deixam ler os dados de saúde em apps instalados. Assim que o StayOn tiver a versão instalada, este botão conecta em um toque. Nada aqui é simulado.</>}</Note> : null}
           <Summary />
         </>
       )}
