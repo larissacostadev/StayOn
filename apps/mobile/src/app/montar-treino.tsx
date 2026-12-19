@@ -15,6 +15,7 @@ import { Note, Row, Screen, TopBar } from '@/components/Layout';
 import { T } from '@/components/Text';
 import { restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
+import { MODALITIES } from '@/lib/modalities';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** One row per set: what the person types, kept as text until saving. */
@@ -35,7 +36,6 @@ const summary = (rows: SetRow[]) => {
   const reps = rows.map((r) => r.reps.trim() || '10');
   return `${rows.length} ${rows.length === 1 ? 'série' : 'séries'} · ${new Set(reps).size === 1 ? reps[0] : reps.join('-')} reps`;
 };
-const MODALITIES = [{ label: 'Musculação', icon: 'dumbbell' }, { label: 'Funcional', icon: 'kettle' }, { label: 'Corrida', icon: 'run' }] as const;
 let seq = 0;
 const cell = { flex: 1, minWidth: 0, width: 0, height: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, fontFamily: fonts.semibold, fontSize: 16, textAlign: 'center' as const };
 /** A copy has the same exercises and sets, as new items of a new workout. */

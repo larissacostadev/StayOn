@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Pressable, View } from 'react-native';
 import { useCreateActivity, usePlan, useSession, useWorkout } from '@/api/hooks';
 import type { WorkoutItem } from '@/api/types';
+import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
 import { CoachNote, WEEKDAYS, firstName } from '@/components/Common';
 import { EmptyHero, ErrorState, Loading, useToast } from '@/components/Feedback';
@@ -13,6 +14,7 @@ import { num } from '@/lib/format';
 import { gymSession } from '@/lib/session';
 import { itemDone, restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
+import { modalityOf } from '@/lib/modalities';
 import { useTheme } from '@/theme/ThemeProvider';
 
 
@@ -37,7 +39,7 @@ export default function TreinoScreen() {
   const open = (it: WorkoutItem) => { gymSession.start(id); router.push({ pathname: '/exercicio/[itemId]', params: { itemId: String(it.id), workoutId: String(id) } }); };
   const finish = () => {
     const dur = gymSession.elapsedS(id) ?? (wk.estMinutes ?? 45) * 60;
-    create.mutate({ type: wk.modality === 'Funcional' ? 'functional' : 'gym', title: wk.letter ? `Treino ${wk.letter} · ${wk.name}` : wk.name, durationS: Math.max(60, dur), workoutId: id }, {
+    create.mutate({ type: modalityOf(wk.modality).type, title: wk.letter ? `Treino ${wk.letter} · ${wk.name}` : wk.name, durationS: Math.max(60, dur), workoutId: id }, {
       onSuccess: (a) => { gymSession.clear(); router.replace({ pathname: '/publicar', params: { activityId: String(a.id) } }); },
       onError: (e) => toast(e.message, 'error'),
     });
@@ -76,7 +78,9 @@ export default function TreinoScreen() {
         <Row gap={14} wrap>
           <Row gap={6}><Icon name="dumbbell" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>{items.length} exercícios</T></Row>
           {wk.estMinutes ? <Row gap={6}><Icon name="clock" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>~{wk.estMinutes} min</T></Row> : null}
-          <Row gap={6}><Icon name="user" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>{wk.byMe || !wk.author ? 'por você' : `por ${wk.author.name}`}</T></Row>
+          {wk.byMe || !wk.author ? <Row gap={6}><Icon name="user" size={16} color={brand.heroMuted} /><T v="caption" color={brand.heroMuted}>por você</T></Row> : (
+            <Row gap={6}><Avatar initials={wk.author.initials} url={wk.author.avatarUrl} tone={wk.author.avatarTone} size={20} /><T v="caption" color={brand.heroMuted}>montado por {wk.author.name}</T></Row>
+          )}
         </Row>
       </Hero>
       {wk.notes ? <CoachNote name={wk.byMe || !wk.author ? 'Nota' : firstName(wk.author.name)} text={wk.notes} /> : null}

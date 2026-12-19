@@ -14,6 +14,7 @@ import { clock, num } from '@/lib/format';
 import { gymSession } from '@/lib/session';
 import { itemDone, restLabel } from '@/lib/workout';
 import { brand, fonts } from '@/theme/tokens';
+import { modalityOf } from '@/lib/modalities';
 import { useTheme } from '@/theme/ThemeProvider';
 import { cancelRestEnd, scheduleRestEnd } from '@/lib/restAlert';
 
@@ -72,7 +73,7 @@ export default function TreinoAndamento() {
 
   const finish = () => {
     const dur = gymSession.elapsedS(id) ?? (wk.estMinutes ?? 45) * 60;
-    create.mutate({ type: wk.modality === 'Funcional' ? 'functional' : 'gym', title: wk.letter ? `Treino ${wk.letter} · ${wk.name}` : wk.name, durationS: Math.max(60, dur), workoutId: id }, {
+    create.mutate({ type: modalityOf(wk.modality).type, title: wk.letter ? `Treino ${wk.letter} · ${wk.name}` : wk.name, durationS: Math.max(60, dur), workoutId: id }, {
       onSuccess: (a) => { gymSession.clear(); router.replace({ pathname: '/treino-concluido/[id]', params: { id: String(a.id) } }); },
       onError: (e) => toast(e.message, 'error'),
     });

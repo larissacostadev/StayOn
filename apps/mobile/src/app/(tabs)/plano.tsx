@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 import { useConsultations, useDeleteMeal, useNutrition, usePlan, useRecipes, useSaveMeal, useWater, useWorkout } from '@/api/hooks';
 import type { NutritionDay, UserCard, Workout } from '@/api/types';
+import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { BookConsultationRow, ConsultationCard } from '@/components/Consult';
 import { AskOnBanner, CoachNote, MessagesButton, OptionRow, ProCard, WEEKDAYS, firstName, useMessageTo } from '@/components/Common';
@@ -74,6 +75,18 @@ function statusOf(w: Workout): string {
   return w.weekday != null ? WEEKDAYS[w.weekday][0].toUpperCase() + WEEKDAYS[w.weekday].slice(1) : 'Ainda não feito';
 }
 
+/** Who built the workout: the personal trainer's face and name, or "Por você". */
+function AuthorLine({ w, full }: { w: Workout; full?: boolean }) {
+  const t = useTheme();
+  if (w.author && !w.byMe) return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel={`Montado por ${w.author.name}`}>
+      <Avatar initials={w.author.initials} url={w.author.avatarUrl} tone={w.author.avatarTone} size={20} />
+      <T v="caption" tone="text2" numberOfLines={1} style={{ flex: 1, fontFamily: fonts.semibold }}>{full ? `${w.author.name}${w.author.proTitle ? ` · ${w.author.proTitle}` : ''}` : `Por ${firstName(w.author.name)}`}</T>
+    </View>
+  );
+  return <Row gap={6}><Icon name="user" size={15} color={t.text2} /><T v="caption" tone="text2">Por você</T></Row>;
+}
+
 /** Training split as cards (A, B, C…). Tapping a card opens the sheet with the exercises and the actions. */
 function WorkoutGrid({ workouts }: { workouts: Workout[] }) {
   const t = useTheme();
@@ -94,6 +107,7 @@ function WorkoutGrid({ workouts }: { workouts: Workout[] }) {
                 <T style={{ fontFamily: fonts.display, fontSize: 21, lineHeight: 22 }} numberOfLines={2}>{w.name}</T>
                 {w.setCount ? <Row gap={6}><Icon name="target" size={15} color={t.text2} /><T v="caption" tone="text2">{w.setCount} séries</T></Row> : null}
                 <Row gap={6}><Icon name="dumbbell" size={15} color={t.text2} /><T v="caption" tone="text2">{w.exerciseCount} exercícios</T></Row>
+                <AuthorLine w={w} />
                 <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={w.weekday != null ? `Dia do treino: ${WEEKDAYS[w.weekday]}` : 'Sem dia fixo'}>
                   {DAY_LETTERS.map((d, k) => (
                     <View key={k} style={{ width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: w.weekday === k ? t.text : 'transparent', borderWidth: w.weekday === k ? 0 : 1, borderColor: t.border }}>
@@ -126,7 +140,8 @@ function WorkoutSheet({ w, onClose }: { w: Workout; onClose: () => void }) {
         ) : null}
         <View style={{ flex: 1, gap: 2 }}>
           <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{w.name}</T>
-          <T v="caption" tone="muted">{[`${w.exerciseCount} exercícios`, w.setCount ? `${w.setCount} séries` : null, w.estMinutes ? `~${w.estMinutes} min` : null, w.author && !w.byMe ? `por ${w.author.name}` : null].filter(Boolean).join(' · ')}</T>
+          <T v="caption" tone="muted">{[`${w.exerciseCount} exercícios`, w.setCount ? `${w.setCount} séries` : null, w.estMinutes ? `~${w.estMinutes} min` : null].filter(Boolean).join(' · ')}</T>
+          <AuthorLine w={w} full />
         </View>
       </Row>
       {w.notes && w.author && !w.byMe ? <CoachNote name={firstName(w.author.name)} text={w.notes} /> : null}
