@@ -8,11 +8,11 @@ import { pruneSessions } from './services/auth.js';
 const PORT = config.PORT;
 
 // Housekeeping: expired sessions, codes and throttling counters.
-const prune = () => { try { pruneSessions(); pruneEvents(); } catch (e) { console.error(e); } };
-prune();
+const prune = async () => { try { await pruneSessions(); await pruneEvents(); } catch (e) { console.error(e); } };
+await prune();
 setInterval(prune, 3600_000).unref();
 
-const seeded = (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n > 0;
+const seeded = (await db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n > 0;
 if (!seeded) {
   console.warn('⚠️  Banco vazio. Rode "npm run seed" (na pasta apps/api) para criar a usuária demo.');
 }

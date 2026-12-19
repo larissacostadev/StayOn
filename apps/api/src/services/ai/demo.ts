@@ -1,4 +1,5 @@
 import { db } from '../../db/index.js';
+import { today } from '../../lib/util.js';
 import { fmtNum, fmtPace, userFacts } from './context.js';
 import type { AiCard, AiContext, AiProvider, AiReply } from './types.js';
 
@@ -16,7 +17,7 @@ export class DemoProvider implements AiProvider {
 
   async reply(message: string, ctx: AiContext): Promise<AiReply> {
     const q = norm(message);
-    const f = userFacts(ctx.userId);
+    const f = await userFacts(ctx.userId);
     const coach = f.coachName?.split(' ')[0] ?? 'seu profissional';
 
     if (has(q, 'dor', 'doi', 'machuc', 'lesao', 'lesão', 'joelho', 'tornozelo', 'lombar')) {
@@ -61,7 +62,7 @@ export class DemoProvider implements AiProvider {
     }
 
     if (has(q, 'comer', 'refeic', 'dieta', 'antes do treino', 'pre-treino', 'pre treino', 'agua')) {
-      const next = db.prepare(`SELECT m.name, m.time, m.items FROM meals m WHERE m.user_id = ? AND NOT EXISTS (SELECT 1 FROM meal_logs l WHERE l.meal_id = m.id AND l.date = date('now','localtime')) ORDER BY m.time LIMIT 1`).get(ctx.userId) as R | undefined;
+      const next = await db.prepare(`SELECT m.name, m.time, m.items FROM meals m WHERE m.user_id = ? AND NOT EXISTS (SELECT 1 FROM meal_logs l WHERE l.meal_id = m.id AND l.date = ?) ORDER BY m.time LIMIT 1`).get(ctx.userId, today()) as R | undefined;
       return { provider: this.name, content: next ? `Pelo seu plano alimentar, a próxima refeição é ${next.name.toLowerCase()} às ${next.time}: ${next.items}. Eu não monto nem troco dieta; para mudanças, fale com o seu nutricionista.` : 'Você já marcou todas as refeições de hoje. Para mudanças no plano, fale com o seu nutricionista.', cards: [{ type: 'link', label: 'Abrir meu plano alimentar', route: '/plano?tab=dieta' }] };
     }
 

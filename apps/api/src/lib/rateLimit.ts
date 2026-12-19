@@ -29,20 +29,20 @@ export const clientIp = (req: Request) => req.ip ?? req.socket.remoteAddress ?? 
 // ------------------------------------------------ persistent counters (survive restarts), per e-mail
 
 /** Records one event (failed login, code request) for a key. */
-export function countEvent(key: string) {
-  db.prepare('INSERT INTO auth_events (key, at) VALUES (?, ?)').run(key, Date.now());
+export async function countEvent(key: string) {
+  await db.prepare('INSERT INTO auth_events (`key`, at) VALUES (?, ?)').run(key, Date.now());
 }
 
 /** How many events this key had in the last `windowMs`. */
-export function eventsSince(key: string, windowMs: number): number {
-  return (db.prepare('SELECT COUNT(*) AS n FROM auth_events WHERE key = ? AND at > ?').get(key, Date.now() - windowMs) as { n: number }).n;
+export async function eventsSince(key: string, windowMs: number): Promise<number> {
+  return (await db.prepare('SELECT COUNT(*) AS n FROM auth_events WHERE `key` = ? AND at > ?').get(key, Date.now() - windowMs) as { n: number }).n;
 }
 
-export function clearEvents(key: string) {
-  db.prepare('DELETE FROM auth_events WHERE key = ?').run(key);
+export async function clearEvents(key: string) {
+  await db.prepare('DELETE FROM auth_events WHERE `key` = ?').run(key);
 }
 
 /** Old counters are useless after a day. */
-export function pruneEvents() {
-  db.prepare('DELETE FROM auth_events WHERE at < ?').run(Date.now() - 24 * 3600_000);
+export async function pruneEvents() {
+  await db.prepare('DELETE FROM auth_events WHERE at < ?').run(Date.now() - 24 * 3600_000);
 }

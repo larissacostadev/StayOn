@@ -1,10 +1,10 @@
 # StayOn — MVP
 
-App de treino híbrido (musculação, corrida e outras modalidades), dieta, comunidade, profissional e assistente. Este repositório tem o **app mobile** (React Native + Expo + TypeScript + Expo Router) e a **API** (Node + Express + SQLite), construídos a partir do design “StayOn — Marca e Produto”.
+App de treino híbrido (musculação, corrida e outras modalidades), dieta, comunidade, profissional e assistente. Este repositório tem o **app mobile** (React Native + Expo + TypeScript + Expo Router) e a **API** (Node + Express + MySQL/TiDB), construídos a partir do design “StayOn — Marca e Produto”.
 
 ```
 apps/
-  api/      API REST (Express 5, better-sqlite3, zod, multer) — banco SQLite local
+  api/      API REST (Express 5, mysql2, zod, multer) — banco MySQL (TiDB Cloud grátis)
   mobile/   App Expo (SDK 58, Expo Router, TanStack Query) — roda no Expo Go
 ```
 
@@ -13,6 +13,8 @@ apps/
 ## Como rodar no seu Mac e abrir no iPhone
 
 **Você precisa de:** Node 22 LTS ([nodejs.org](https://nodejs.org)), o app **Expo Go** no iPhone (App Store) e o iPhone **no mesmo Wi‑Fi** do Mac.
+
+0. Banco de dados (uma vez só): crie o arquivo `apps/api/.env` a partir do `apps/api/.env.example` e preencha `DATABASE_URL`. O jeito mais simples é usar o TiDB Cloud grátis com um banco só para testes (`stayon_dev`), sem instalar nada no Mac: passo a passo em [docs/fase-10-deploy.md](docs/fase-10-deploy.md).
 
 1. Baixe o projeto e instale tudo (uma vez só):
 
@@ -62,7 +64,7 @@ Na primeira abertura o app mostra o onboarding. Para ver o onboarding de novo ou
 
 | Comando (na raiz) | O que faz |
 |---|---|
-| `npm test` | Testes de ponta a ponta da API (banco temporário) |
+| `npm test` | Testes de ponta a ponta da API. Usam um banco só deles, que é **apagado** a cada rodada: `TEST_DATABASE_URL=mysql://…/stayon_test npm test` |
 | `npm run check` | Checagem de tipos da API e do app + lint do app |
 | `npm run db:reset` | Apaga e recria o banco com os dados de demonstração |
 
@@ -121,7 +123,7 @@ A chave fica só no servidor (no seu Mac). **Nunca** coloque a chave no app nem 
 | Fotos das receitas | Bloco colorido com ícone | Fotos próprias |
 | Valores nutricionais | Aproximados pela Tabela TACO, arredondados | Revisão por nutricionista antes do uso real |
 | Fotos da tela de boas-vindas | Espaços com o ícone de cada esporte | Fotos com direito de uso, trocadas em `apps/mobile/src/app/onboarding/index.tsx` |
-| Hospedagem | API e banco no seu Mac | Servidor (Render, Railway, Fly) e banco gerenciado (Postgres) para usar fora de casa |
+| Hospedagem | API no Render e banco no TiDB Cloud, planos grátis ([guia](docs/fase-10-deploy.md)) | Plano pago do Render para a API não dormir |
 
 ## Limitações conhecidas
 
@@ -138,6 +140,6 @@ A chave fica só no servidor (no seu Mac). **Nunca** coloque a chave no app nem 
 
 ## Estrutura do código
 
-**API** (`apps/api/src`): `db/schema.sql` (tabelas), `db/seed.ts` (dados de demonstração), `routes/` (me, users, posts, training, nutrition, progress, messages, ai, pro), `services/` (estatísticas, serialização, IA), `api.test.ts` (8 testes de ponta a ponta).
+**API** (`apps/api/src`): `db/migrations/001_base.sql` (tabelas), `db/seed.ts` (dados de demonstração), `routes/` (me, users, posts, training, nutrition, progress, messages, ai, pro), `services/` (estatísticas, serialização, IA), `api.test.ts` (8 testes de ponta a ponta).
 
 **App** (`apps/mobile/src`): `app/` (rotas do Expo Router: abas, onboarding, pro, conta e telas de fluxo), `components/` (design system em React Native: textos, botões, controles, cards, anel de progresso, gráficos, mapa do percurso, medalhas, folhas inferiores), `theme/` (tokens do visual Pulso, claro e escuro), `api/` (cliente, tipos e hooks), `lib/` (formatação pt-BR, GPS, mídia, sessão de treino).

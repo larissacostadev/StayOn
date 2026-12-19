@@ -6,12 +6,15 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
+import { addDays, today } from './lib/util.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'stayon-test-'));
 process.env.NODE_ENV = 'test';
+process.env.TZ = 'America/Sao_Paulo'; // dates in the tests are the app's local time, like on the phone
 process.env.STAYON_DATA_DIR = dir;
-process.env.STAYON_DB = join(dir, 'test.db');
-process.env.STAYON_UPLOADS = join(dir, 'uploads');
+// Tests use their own MySQL database (wiped and seeded at start). Never point this at the real one.
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'mysql://stayon:stayon@127.0.0.1:3306/stayon_test';
+if (!/test/i.test(new URL(process.env.DATABASE_URL).pathname)) throw new Error('Os testes apagam o banco: use um banco com "test" no nome (ex.: stayon_test).');
 execFileSync(process.execPath, ['--import', 'tsx', 'src/db/seed.ts', '--reset'], { env: process.env, stdio: 'ignore' });
 
 let server: Server;
@@ -30,7 +33,11 @@ before(async () => {
     tokens[who] = r.data.accessToken;
   }
 });
-after(() => server.close());
+after(async () => {
+  server.close();
+  const { pool } = await import('./db/index.js');
+  await pool.end();
+});
 
 /** Calls the API as a demo account (Bia by default). `as: null` sends no session. */
 async function api(path: string, init: RequestInit & { json?: unknown; as?: string | null; token?: string } = {}) {
@@ -351,7 +358,7 @@ test('cadastro, verificação de e-mail e regras de senha', async () => {
   assert.equal((await api('/me', { token: ok.data.accessToken })).data.profile.emailVerified, true);
   // the database keeps only a hash of the password
   const { db } = await import('./db/index.js');
-  const row = db.prepare('SELECT password_hash FROM users WHERE email = ?').get('nova@teste.com') as { password_hash: string };
+  const row = await db.prepare('SELECT password_hash FROM users WHERE email = ?').get('nova@teste.com') as { password_hash: string };
   assert.match(row.password_hash, /^scrypt2\$/);
   assert.ok(!row.password_hash.includes('Treino2027'));
 });
@@ -489,7 +496,7 @@ test('sem consentimento de saúde não grava medidas, água nem anexos do profis
 
   // profissional não grava medida de cliente que revogou
   const { db } = await import('./db/index.js');
-  const camila = (db.prepare(`SELECT id FROM users WHERE email = 'camila@email.com'`).get() as { id: number }).id;
+  const camila = (await db.prepare(`SELECT id FROM users WHERE email = 'camila@email.com'`).get() as { id: number }).id;
   await api('/me/consents/health', { as: 'camila', method: 'PUT', json: { granted: false } });
   assert.equal((await api(`/pro/clients/${camila}/measurements`, { as: 'ana', json: { weightKg: 60 } })).status, 403);
   await api('/me/consents/health', { as: 'camila', method: 'PUT', json: { granted: true } });
@@ -505,30 +512,28 @@ test('exportação traz os dados da conta sem segredos', async () => {
 });
 
 test('excluir conta pede a senha e apaga dados e arquivos', async () => {
-  const { existsSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { UPLOADS_DIR } = await import('./db/paths.js');
+  const { storedFileNames } = await import('./lib/files.js');
   const { db } = await import('./db/index.js');
   const token = await newAccount('apagar@teste.com');
   const fd = new FormData();
   fd.append('photo', new Blob([PNG], { type: 'image/png' }), 'a.png');
   const av = await api('/me/avatar', { token, method: 'POST', body: fd });
   assert.equal(av.status, 200);
-  const file = join(UPLOADS_DIR, String(av.data.avatarUrl).split('?')[0].replace('/uploads/', ''));
-  assert.ok(existsSync(file));
+  const file = String(av.data.avatarUrl).split('?')[0].replace('/uploads/', '');
+  assert.ok((await storedFileNames()).includes(file));
   await api('/measurements', { token, json: { weightKg: 70 } });
-  const id = (db.prepare(`SELECT id FROM users WHERE email = 'apagar@teste.com'`).get() as { id: number }).id;
+  const id = (await db.prepare(`SELECT id FROM users WHERE email = 'apagar@teste.com'`).get() as { id: number }).id;
 
   assert.equal((await api('/me', { token, method: 'DELETE', json: { password: 'errada123' } })).status, 400);
   assert.equal((await api('/me', { token, method: 'DELETE', json: { password: 'Treino2027' } })).status, 200);
-  assert.ok(!existsSync(file));
+  assert.ok(!(await storedFileNames()).includes(file));
   assert.equal((await api('/me', { token })).status, 401);
   for (const t of ['users', 'profiles', 'sessions', 'consents']) {
     const col = t === 'users' ? 'id' : 'user_id';
-    assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${col} = ?`).get(id) as { n: number }).n, 0, t);
+    assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${col} = ?`).get(id) as { n: number }).n, 0, t);
   }
-  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM measurements WHERE user_id = ?').get(id) as { n: number }).n, 0);
-  const log = db.prepare(`SELECT user_id, meta FROM audit_log WHERE event = 'account_deleted' ORDER BY id DESC LIMIT 1`).get() as { user_id: null; meta: string };
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM measurements WHERE user_id = ?').get(id) as { n: number }).n, 0);
+  const log = await db.prepare(`SELECT user_id, meta FROM audit_log WHERE event = 'account_deleted' ORDER BY id DESC LIMIT 1`).get() as { user_id: null; meta: string };
   assert.equal(log.user_id, null);
   assert.ok(!log.meta.includes('apagar'));
   assert.equal((await api('/auth/login', { as: null, json: { email: 'apagar@teste.com', password: 'Treino2027' } })).status, 401);
@@ -572,8 +577,8 @@ test('IA: pede consentimento, usa ferramentas só com os dados da pessoa, respei
     const r = await api('/ai/messages', { as: 'camila', json: { content: 'Quantos treinos eu fiz?' } });
     assert.equal(r.status, 201, JSON.stringify(r.data));
     const { db } = await import('./db/index.js');
-    const camila = (db.prepare(`SELECT id FROM users WHERE email = 'camila@email.com'`).get() as { id: number }).id;
-    const real = (db.prepare(`SELECT COUNT(*) AS n FROM activities WHERE user_id = ? AND started_at >= date('now', 'localtime', '-29 days')`).get(camila) as { n: number }).n;
+    const camila = (await db.prepare(`SELECT id FROM users WHERE email = 'camila@email.com'`).get() as { id: number }).id;
+    const real = (await db.prepare(`SELECT COUNT(*) AS n FROM activities WHERE user_id = ? AND started_at >= ?`).get(camila, addDays(today(), -29)) as { n: number }).n;
     assert.equal(r.data.assistant.content, `Você fez ${real} treinos nos últimos 30 dias.`);
     assert.equal(r.data.assistant.provider, 'openai-compatible');
     assert.equal(r.data.assistant.cards.at(-1).route, '/progresso');
@@ -664,9 +669,8 @@ test('voz: transcreve com consentimento, não guarda o áudio e ignora frases fa
     assert.equal((await api('/ai/transcribe', { as: 'bia', method: 'POST', body: clip() })).data.text, '');
 
     // nothing about the audio was written to uploads
-    const { readdirSync } = await import('node:fs');
-    const { UPLOADS_DIR } = await import('./db/index.js');
-    assert.ok(!readdirSync(UPLOADS_DIR).some((f) => /\.(m4a|webm|wav|ogg|mp3)$/.test(f)));
+    const { storedFileNames } = await import('./lib/files.js');
+    assert.ok(!(await storedFileNames()).some((f) => /\.(m4a|webm|wav|ogg|mp3)$/.test(f)));
   } finally {
     Object.assign(config, saved);
     fake.close();

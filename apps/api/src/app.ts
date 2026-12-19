@@ -2,7 +2,7 @@ import { config } from './lib/config.js';
 import cors from 'cors';
 import express from 'express';
 import { join } from 'node:path';
-import { UPLOADS_DIR } from './db/paths.js';
+import { readStoredFile } from './lib/files.js';
 import { errorHandler, HttpError } from './lib/http.js';
 import { signUploadsInJson, verifySignedFile } from './lib/upload.js';
 import { requireAuth } from './middleware/auth.js';
@@ -40,11 +40,14 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
 
   // Private files: only with a valid, unexpired signature (the API hands out signed links).
-  app.get('/uploads/:name', (req, res, next) => {
+  app.get('/uploads/:name', async (req, res, next) => {
     if (!verifySignedFile(req.params.name, req.query.e, req.query.s)) return next(new HttpError(404, 'Arquivo não encontrado ou link expirado.'));
+    const f = await readStoredFile(req.params.name);
+    if (!f) return next(new HttpError(404, 'Arquivo não encontrado.'));
     res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (req.params.name.endsWith('.pdf')) res.setHeader('Content-Disposition', 'attachment');
-    res.sendFile(req.params.name, { root: UPLOADS_DIR, dotfiles: 'deny' }, (e) => { if (e) next(new HttpError(404, 'Arquivo não encontrado.')); });
+    res.type(f.mime).send(f.data);
   });
   // Bundled public assets (exercise photos from the Free Exercise DB, demo documents).
   app.use('/static', express.static(join(config.apiRoot, 'static'), { maxAge: '30d' }));

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { db } from '../db/index.js';
+import { db, tx } from '../db/index.js';
 import { idParam, notFound, parse } from '../lib/http.js';
 import { addDays, localDateTime, today } from '../lib/util.js';
 import { requireHealthConsent } from '../services/consent.js';
@@ -44,84 +44,84 @@ const syncSchema = z.object({
   })).max(200).default([]),
 });
 
-function ownDevice(userId: number, id: number) {
-  const d = db.prepare('SELECT * FROM devices WHERE id = ? AND user_id = ? AND revoked_at IS NULL').get(id, userId) as R | undefined;
+async function ownDevice(userId: number, id: number) {
+  const d = await db.prepare('SELECT * FROM devices WHERE id = ? AND user_id = ? AND revoked_at IS NULL').get(id, userId) as R | undefined;
   if (!d) throw notFound('Conexão');
   return d;
 }
-const deviceDto = (d: R) => ({
+const deviceDto = async (d: R) => ({
   id: d.id, source: d.source, name: d.name, scopes: JSON.parse(d.scopes || '[]'), connectedAt: d.connected_at, lastSyncAt: d.last_sync_at,
-  samples: (db.prepare('SELECT COUNT(*) AS n FROM health_samples WHERE device_id = ?').get(d.id) as R).n,
+  samples: (await db.prepare('SELECT COUNT(*) AS n FROM health_samples WHERE device_id = ?').get(d.id) as R).n,
 });
 
-health.get('/health/devices', (req, res) => {
-  res.json((db.prepare('SELECT * FROM devices WHERE user_id = ? AND revoked_at IS NULL ORDER BY id').all(req.userId) as R[]).map(deviceDto));
+health.get('/health/devices', async (req, res) => {
+  res.json(await Promise.all((await db.prepare('SELECT * FROM devices WHERE user_id = ? AND revoked_at IS NULL ORDER BY id').all(req.userId) as R[]).map(deviceDto)));
 });
 
 /** The phone registers itself after the person allowed reading in Apple Saúde / Health Connect. */
-health.post('/health/devices', (req, res) => {
-  requireHealthConsent(req.userId);
+health.post('/health/devices', async (req, res) => {
+  await requireHealthConsent(req.userId);
   const b = parse(z.object({ source: z.enum(SOURCES), name: z.string().trim().max(60).default(''), scopes: z.array(z.string().max(40)).max(20).default([]) }), req.body);
-  const existing = db.prepare('SELECT * FROM devices WHERE user_id = ? AND source = ? AND name = ? AND revoked_at IS NULL').get(req.userId, b.source, b.name) as R | undefined;
+  const existing = await db.prepare('SELECT * FROM devices WHERE user_id = ? AND source = ? AND name = ? AND revoked_at IS NULL').get(req.userId, b.source, b.name) as R | undefined;
   if (existing) {
-    db.prepare('UPDATE devices SET scopes = ? WHERE id = ?').run(JSON.stringify(b.scopes), existing.id);
-    res.json(deviceDto({ ...existing, scopes: JSON.stringify(b.scopes) }));
+    await db.prepare('UPDATE devices SET scopes = ? WHERE id = ?').run(JSON.stringify(b.scopes), existing.id);
+    res.json(await deviceDto({ ...existing, scopes: JSON.stringify(b.scopes) }));
     return;
   }
-  const id = Number(db.prepare('INSERT INTO devices (user_id, source, name, scopes) VALUES (?, ?, ?, ?)').run(req.userId, b.source, b.name, JSON.stringify(b.scopes)).lastInsertRowid);
-  res.status(201).json(deviceDto(db.prepare('SELECT * FROM devices WHERE id = ?').get(id) as R));
+  const id = Number((await db.prepare('INSERT INTO devices (user_id, source, name, scopes) VALUES (?, ?, ?, ?)').run(req.userId, b.source, b.name, JSON.stringify(b.scopes))).lastInsertRowid);
+  res.status(201).json(await deviceDto(await db.prepare('SELECT * FROM devices WHERE id = ?').get(id) as R));
 });
 
 /** Disconnect. With ?apagar=1 the data that came from it is erased too (activities and weigh-ins stay unless asked). */
-health.delete('/health/devices/:id', (req, res) => {
-  const d = ownDevice(req.userId, idParam(req));
+health.delete('/health/devices/:id', async (req, res) => {
+  const d = await ownDevice(req.userId, idParam(req));
   const erase = req.query.apagar === '1';
-  db.transaction(() => {
-    if (erase) db.prepare('DELETE FROM health_samples WHERE device_id = ?').run(d.id);
-    db.prepare(`UPDATE devices SET revoked_at = datetime('now') WHERE id = ?`).run(d.id);
-  })();
+  await tx(async () => {
+    if (erase) await db.prepare('DELETE FROM health_samples WHERE device_id = ?').run(d.id);
+    await db.prepare(`UPDATE devices SET revoked_at = UTC_TIMESTAMP() WHERE id = ?`).run(d.id);
+  });
   res.status(204).end();
 });
 
-health.post('/health/sync', (req, res) => {
-  requireHealthConsent(req.userId);
+health.post('/health/sync', async (req, res) => {
+  await requireHealthConsent(req.userId);
   const b = parse(syncSchema, req.body);
-  const d = ownDevice(req.userId, b.deviceId);
+  const d = await ownDevice(req.userId, b.deviceId);
   const u = req.userId;
-  const insS = db.prepare('INSERT OR IGNORE INTO health_samples (user_id, device_id, type, start_at, end_at, value, origin, external_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  const insW = db.prepare(`INSERT OR IGNORE INTO activities (user_id, type, title, description, place, started_at, duration_s, distance_m, calories, avg_hr, visibility, external_id)
+  const insS = db.prepare('INSERT IGNORE INTO health_samples (user_id, device_id, type, start_at, end_at, value, origin, external_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const insW = db.prepare(`INSERT IGNORE INTO activities (user_id, type, title, description, place, started_at, duration_s, distance_m, calories, avg_hr, visibility, external_id)
     VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'private', ?)`);
-  const insM = db.prepare(`INSERT OR IGNORE INTO measurements (user_id, date, source, weight_kg, body_fat_pct, muscle_kg, fat_kg, external_id) VALUES (?, ?, 'device', ?, ?, ?, ?, ?)`);
+  const insM = db.prepare(`INSERT IGNORE INTO measurements (user_id, date, source, weight_kg, body_fat_pct, muscle_kg, fat_kg, external_id) VALUES (?, ?, 'device', ?, ?, ?, ?, ?)`);
   let skipped = 0;
-  const counts = db.transaction(() => {
+  const counts = await tx(async () => {
     let samples = 0, workouts = 0, weights = 0;
     for (const s of b.samples) {
       const [min, max] = LIMITS[s.type];
       if (s.value < min || s.value > max || Date.parse(s.end) < Date.parse(s.start)) { skipped++; continue; }
-      samples += insS.run(u, d.id, s.type, localDateTime(s.start), localDateTime(s.end), s.value, s.origin, `${d.source}:${s.id}`).changes;
+      samples += (await insS.run(u, d.id, s.type, localDateTime(s.start), localDateTime(s.end), s.value, s.origin, `${d.source}:${s.id}`)).changes;
     }
     for (const w of b.workouts) {
       const local = localDateTime(w.start); // the app's local time, like activities recorded in the app
-      workouts += insW.run(u, w.type, TITLE[w.type], w.origin ? `Importado de ${w.origin}` : 'Importado do app de saúde', local, w.durationS, w.distanceM ?? null, w.kcal ?? null, w.avgHr ?? null, `${d.source}:${w.id}`).changes;
+      workouts += (await insW.run(u, w.type, TITLE[w.type], w.origin ? `Importado de ${w.origin}` : 'Importado do app de saúde', local, w.durationS, w.distanceM ?? null, w.kcal ?? null, w.avgHr ?? null, `${d.source}:${w.id}`)).changes;
     }
     for (const m of b.weights) {
       if (m.weightKg == null && m.bodyFatPct == null && m.muscleKg == null) { skipped++; continue; }
       const fatKg = m.weightKg && m.bodyFatPct ? Math.round(m.weightKg * m.bodyFatPct) / 100 : null;
-      weights += insM.run(u, localDateTime(m.date).slice(0, 10), m.weightKg ?? null, m.bodyFatPct ?? null, m.muscleKg ?? null, fatKg, `${d.source}:${m.id}`).changes;
+      weights += (await insM.run(u, localDateTime(m.date).slice(0, 10), m.weightKg ?? null, m.bodyFatPct ?? null, m.muscleKg ?? null, fatKg, `${d.source}:${m.id}`)).changes;
     }
     const received = b.samples.length + b.workouts.length + b.weights.length;
     const inserted = samples + workouts + weights;
-    db.prepare('INSERT INTO sync_runs (device_id, received, inserted, status) VALUES (?, ?, ?, ?)').run(d.id, received, inserted, skipped ? 'partial' : 'ok');
-    db.prepare(`UPDATE devices SET last_sync_at = datetime('now') WHERE id = ?`).run(d.id);
+    await db.prepare('INSERT INTO sync_runs (device_id, received, inserted, status) VALUES (?, ?, ?, ?)').run(d.id, received, inserted, skipped ? 'partial' : 'ok');
+    await db.prepare(`UPDATE devices SET last_sync_at = UTC_TIMESTAMP() WHERE id = ?`).run(d.id);
     return { received, inserted, samples, workouts, weights, skipped };
-  })();
+  });
   res.json(counts);
 });
 
 /** Daily totals for the last N days (1–31): steps, active calories, sleep, resting heart rate. */
-export function healthDaily(userId: number, days: number) {
+export async function healthDaily(userId: number, days: number) {
   const from = addDays(today(), -(days - 1));
-  const rows = db.prepare(`SELECT substr(start_at, 1, 10) AS d, type, SUM(value) AS total, AVG(value) AS avg FROM health_samples
+  const rows = await db.prepare(`SELECT substr(start_at, 1, 10) AS d, type, SUM(value) AS total, AVG(value) AS avg FROM health_samples
     WHERE user_id = ? AND start_at >= ? GROUP BY d, type ORDER BY d`).all(userId, from) as R[];
   const out = Array.from({ length: days }, (_, i) => ({ date: addDays(from, i), steps: null as number | null, activeKcal: null as number | null, sleepMin: null as number | null, restingHr: null as number | null, distanceKm: null as number | null }));
   for (const r of rows) {
@@ -136,9 +136,9 @@ export function healthDaily(userId: number, days: number) {
   return out;
 }
 
-health.get('/health/summary', (req, res) => {
+health.get('/health/summary', async (req, res) => {
   const days = Math.min(31, Math.max(1, Number(req.query.days) || 7));
-  const hasAny = !!db.prepare('SELECT 1 FROM health_samples WHERE user_id = ? LIMIT 1').get(req.userId);
-  res.json({ days: hasAny ? healthDaily(req.userId, days) : [] });
+  const hasAny = !!await db.prepare('SELECT 1 FROM health_samples WHERE user_id = ? LIMIT 1').get(req.userId);
+  res.json({ days: hasAny ? await healthDaily(req.userId, days) : [] });
 });
 

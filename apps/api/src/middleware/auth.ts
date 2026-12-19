@@ -17,9 +17,9 @@ declare global {
  * access token: "Authorization: Bearer sa_…". The user always comes from the session, never from
  * anything the client sends.
  */
-export function requireAuth(req: Request, _res: Response, next: NextFunction) {
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const m = /^Bearer (sa_[A-Za-z0-9_-]{20,})$/.exec(req.header('authorization') ?? '');
-  const s = m ? sessionForAccess(m[1]) : null;
+  const s = m ? await sessionForAccess(m[1]) : null;
   if (!s) return next(new HttpError(401, 'Sua sessão terminou. Entre de novo.'));
   req.userId = s.userId;
   req.sessionId = s.id;

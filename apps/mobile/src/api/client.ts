@@ -20,6 +20,8 @@ function resolveBaseUrl(): string {
 
 export const API_URL = resolveBaseUrl();
 const BASE = `${API_URL}/api/v1`;
+/** Online server (free Render plan sleeps when idle and takes about a minute to wake up). */
+const REMOTE = API_URL.startsWith('https://');
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public details?: { path?: string; message: string }[], public code?: string) { super(message); }
@@ -63,7 +65,7 @@ async function request(path: string, opts: Opts): Promise<Response> {
   if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.json); }
   if (opts.form) body = opts.form;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts.form ? 120_000 : 30_000);
+  const timer = setTimeout(() => ctrl.abort(), opts.form ? 120_000 : REMOTE ? 65_000 : 30_000);
   try {
     return await fetch(`${BASE}${path}${qs}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, signal: ctrl.signal });
   } catch (e) {

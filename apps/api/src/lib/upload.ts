@@ -1,13 +1,10 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import multer from 'multer';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { UPLOADS_DIR } from '../db/paths.js';
 import { config } from './config.js';
+import { putFile, readStoredFile, removeStoredFile } from './files.js';
 import { HttpError } from './http.js';
 
-mkdirSync(UPLOADS_DIR, { recursive: true });
 
 // =========================================================== what a file really is (magic bytes)
 
@@ -72,21 +69,22 @@ const MESSAGES: Record<Allow, string> = {
 
 /**
  * Files arrive in memory, are checked by content, have metadata removed, and only then are written
- * to disk with a random name chosen by the server. Never executed, never served with a client name.
+ * to the database with a random name chosen by the server. Never executed, never served with a client name.
  */
 function secure(allow: Allow): RequestHandler {
   return (req: Request, _res: Response, next: NextFunction) => {
     const files = req.file ? [req.file] : Array.isArray(req.files) ? req.files : [];
     const kinds = files.map((f) => sniff(f.buffer));
     if (kinds.some((k) => !k || !ALLOWED[allow].includes(k.group))) return next(new HttpError(415, MESSAGES[allow]));
-    files.forEach((f, i) => {
-      const k = kinds[i]!;
-      const data = k.mime === 'image/jpeg' ? stripJpeg(f.buffer) : k.mime === 'image/png' ? stripPng(f.buffer) : f.buffer;
-      const name = `${randomUUID()}${k.ext}`;
-      writeFileSync(join(UPLOADS_DIR, name), data, { mode: 0o640 });
-      Object.assign(f, { filename: name, mimetype: k.mime, size: data.length, buffer: Buffer.alloc(0) });
-    });
-    next();
+    (async () => {
+      for (const [i, f] of files.entries()) {
+        const k = kinds[i]!;
+        const data = k.mime === 'image/jpeg' ? stripJpeg(f.buffer) : k.mime === 'image/png' ? stripPng(f.buffer) : f.buffer;
+        const name = `${randomUUID()}${k.ext}`;
+        await putFile(name, k.mime, data);
+        Object.assign(f, { filename: name, mimetype: k.mime, size: data.length, buffer: Buffer.alloc(0) });
+      }
+    })().then(() => next(), next);
   };
 }
 
@@ -126,11 +124,17 @@ export const audioUpload = (field: string) => chain(audioM.single(field), (req, 
 export const publicUrl = (filename: string) => `/uploads/${filename}`;
 
 /** Remove a file we stored, given its stored URL. Ignores URLs we don't own. */
-export function deleteUpload(url: string | null | undefined) {
+export async function deleteUpload(url: string | null | undefined): Promise<void> {
   if (!url || !url.startsWith('/uploads/')) return;
   const name = url.slice('/uploads/'.length).split('?')[0];
   if (!/^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.test(name)) return;
-  rmSync(join(UPLOADS_DIR, name), { force: true });
+  await removeStoredFile(name).catch((e) => console.error('Falha ao apagar arquivo:', (e as Error).message));
+}
+
+/** The stored bytes of one of our files, given its stored URL (for the AI to read an exam). */
+export async function uploadBytes(url: string): Promise<Buffer | null> {
+  if (!url.startsWith('/uploads/')) return null;
+  return (await readStoredFile(url.slice('/uploads/'.length).split('?')[0]))?.data ?? null;
 }
 
 // =========================================================== signed, expiring links

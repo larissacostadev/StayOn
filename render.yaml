@@ -1,0 +1,36 @@
+# Render Blueprint: a API do StayOn no plano gratuito do Render.
+# Como usar: render.com > New > Blueprint > escolha este repositório. Guia completo: docs/fase-10-deploy.md
+# Os valores marcados "sync: false" você digita no painel do Render (nunca no código nem no chat).
+services:
+  - type: web
+    name: stayon-api
+    runtime: node
+    plan: free
+    region: virginia            # mesma região da AWS do banco no TiDB Cloud (us-east-1)
+    rootDir: apps/api
+    buildCommand: npm ci --include=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # mysql://USUARIO:SENHA@HOST:4000/stayon  (copiado do TiDB Cloud > Connect)
+      - key: DATABASE_URL
+        sync: false
+      # Gerados pelo Render, com 256 bits cada. Não troque depois: links de arquivos e códigos param de valer.
+      - key: FILES_SECRET
+        generateValue: true
+      - key: AUTH_PEPPER
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: http://localhost:8081
+      - key: MAIL_PROVIDER
+        value: console
+      # Assistente: groq é grátis. A chave vem de console.groq.com/keys.
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_API_KEY
+        sync: false

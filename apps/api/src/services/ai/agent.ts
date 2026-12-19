@@ -13,23 +13,23 @@ const MAX_ROUNDS = 5;
 
 // ------------------------------------------------------------------ limits and usage
 
-export function usageToday(userId: number) {
+export async function usageToday(userId: number) {
   const d = today();
-  const mine = (db.prepare('SELECT requests FROM ai_usage WHERE day = ? AND user_id = ?').get(d, userId) as R | undefined)?.requests ?? 0;
-  const all = (db.prepare('SELECT COALESCE(SUM(requests), 0) AS n FROM ai_usage WHERE day = ?').get(d) as R).n as number;
+  const mine = (await db.prepare('SELECT requests FROM ai_usage WHERE day = ? AND user_id = ?').get(d, userId) as R | undefined)?.requests ?? 0;
+  const all = (await db.prepare('SELECT COALESCE(SUM(requests), 0) AS n FROM ai_usage WHERE day = ?').get(d) as R).n as number;
   return { used: mine, limit: config.AI_DAILY_LIMIT, serverUsed: all, serverLimit: config.AI_GLOBAL_DAILY_LIMIT };
 }
 
 /** Our own limits, checked before calling the provider: per person and for the whole server. */
-export function checkLimits(userId: number) {
-  const u = usageToday(userId);
+export async function checkLimits(userId: number) {
+  const u = await usageToday(userId);
   if (u.used >= u.limit) throw new HttpError(429, `Você usou as ${u.limit} perguntas de hoje. Amanhã o assistente volta.`, undefined, 'ai_limit');
   if (u.serverUsed >= u.serverLimit) throw new HttpError(429, 'O assistente chegou ao limite gratuito de hoje. Tente de novo amanhã.', undefined, 'ai_quota');
 }
 
-function addUsage(userId: number, input: number, output: number, requests = 0) {
-  db.prepare(`INSERT INTO ai_usage (day, user_id, requests, input_tokens, output_tokens) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(day, user_id) DO UPDATE SET requests = requests + excluded.requests, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens`)
+async function addUsage(userId: number, input: number, output: number, requests = 0) {
+  await db.prepare(`INSERT INTO ai_usage (day, user_id, requests, input_tokens, output_tokens) VALUES (?, ?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE requests = requests + VALUES(requests), input_tokens = input_tokens + VALUES(input_tokens), output_tokens = output_tokens + VALUES(output_tokens)`)
     .run(today(), userId, requests, input, output);
 }
 
@@ -47,8 +47,8 @@ export async function guarded<T>(fn: () => Promise<T>): Promise<T> {
 export const usesOutsideAi = () => chatModel() !== null;
 
 /** The person must allow it before their data goes to an outside AI service. */
-export function requireAiConsent(userId: number) {
-  if (usesOutsideAi() && !hasConsent(userId, 'ai')) {
+export async function requireAiConsent(userId: number) {
+  if (usesOutsideAi() && !await hasConsent(userId, 'ai')) {
     throw new HttpError(403, 'Para usar o assistente com IA, permita que ele leia seus dados do StayOn.', undefined, 'ai_consent');
   }
 }
@@ -89,23 +89,23 @@ function cardsFrom(used: Map<string, string>): AiCard[] {
 /** Runs the tool loop with the model; without a model the demo answers from the database. */
 export async function assistantReply(userId: number, message: string, history: { role: 'user' | 'assistant'; content: string }[], voice = false): Promise<AiReply> {
   const model = chatModel();
-  if (!model) return new DemoProvider().reply(message, { userId, history });
-  requireAiConsent(userId);
-  checkLimits(userId);
-  const name = (db.prepare('SELECT display_name FROM profiles WHERE user_id = ?').get(userId) as R).display_name as string;
-  const tools = toolsFor(userId);
+  if (!model) return await new DemoProvider().reply(message, { userId, history });
+  await requireAiConsent(userId);
+  await checkLimits(userId);
+  const name = (await db.prepare('SELECT display_name FROM profiles WHERE user_id = ?').get(userId) as R).display_name as string;
+  const tools = await toolsFor(userId);
   const msgs: ChatMsg[] = [...history.slice(-10), { role: 'user', content: message }];
   const used = new Map<string, string>();
-  addUsage(userId, 0, 0, 1);
-  return guarded(async () => {
+  await addUsage(userId, 0, 0, 1);
+  return await guarded(async () => {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const last = round === MAX_ROUNDS - 1;
       const a = await model.chat({ system: voice ? `${SYSTEM(name)}\n${VOICE}` : SYSTEM(name), messages: msgs, tools: last ? undefined : tools });
-      addUsage(userId, a.usage.input, a.usage.output);
+      await addUsage(userId, a.usage.input, a.usage.output);
       if (!a.toolCalls.length) return { content: a.text || 'Não consegui montar uma resposta agora. Pode perguntar de outro jeito?', cards: cardsFrom(used), provider: model.provider };
       msgs.push({ role: 'assistant', content: a.text, toolCalls: a.toolCalls });
       for (const c of a.toolCalls) {
-        const out = runTool(userId, c.name, c.args);
+        const out = await runTool(userId, c.name, c.args);
         used.set(c.name, out);
         msgs.push({ role: 'tool', id: c.id, name: c.name, content: out });
       }
@@ -118,11 +118,11 @@ export async function assistantReply(userId: number, message: string, history: {
 
 /** One question with a text context, no tools. Counts toward the asker's daily limit. */
 export async function askModel(model: ChatModel, askerId: number, system: string, messages: ChatMsg[], maxTokens = 700): Promise<string> {
-  checkLimits(askerId);
-  addUsage(askerId, 0, 0, 1);
-  return guarded(async () => {
+  await checkLimits(askerId);
+  await addUsage(askerId, 0, 0, 1);
+  return await guarded(async () => {
     const a = await model.chat({ system, messages, maxTokens });
-    addUsage(askerId, a.usage.input, a.usage.output);
+    await addUsage(askerId, a.usage.input, a.usage.output);
     return a.text;
   });
 }

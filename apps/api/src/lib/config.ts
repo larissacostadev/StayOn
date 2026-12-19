@@ -16,6 +16,11 @@ const env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
   STAYON_DATA_DIR: z.string().optional(),
+  /**
+   * MySQL / TiDB connection: mysql://user:password@host:port/database. Required in production.
+   * Hosts other than localhost use TLS. In development it defaults to a local MySQL.
+   */
+  DATABASE_URL: z.string().url().optional(),
   /** HMAC key for signed file links. Required in production. */
   FILES_SECRET: z.string().min(32).optional(),
   /** Extra secret mixed into one-time codes before hashing. Required in production. */
@@ -65,6 +70,7 @@ function devSecret(name: 'FILES_SECRET' | 'AUTH_PEPPER'): string {
   return all[name];
 }
 
+if (isProd && !env.DATABASE_URL) throw new Error('Defina DATABASE_URL no ambiente do servidor (o banco MySQL/TiDB).');
 if (isProd && env.MAIL_PROVIDER === 'console') console.warn('⚠️  MAIL_PROVIDER=console em produção: os e-mails não serão enviados.');
 if (env.MAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) throw new Error('MAIL_PROVIDER=resend precisa de RESEND_API_KEY.');
 
@@ -73,6 +79,7 @@ export const config = {
   apiRoot: API_ROOT,
   filesSecret: devSecret('FILES_SECRET'),
   authPepper: devSecret('AUTH_PEPPER'),
+  databaseUrl: env.DATABASE_URL ?? 'mysql://stayon:stayon@127.0.0.1:3306/stayon',
   /** Running behind HTTPS and a proxy (production or staging). */
   isProdLike: env.NODE_ENV === 'production',
   corsOrigins: env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),

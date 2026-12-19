@@ -1,97 +1,203 @@
-import Database from 'better-sqlite3';
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import mysql, { type Pool, type PoolConnection, type ResultSetHeader } from 'mysql2/promise';
+import { config } from '../lib/config.js';
+import { ACHIEVEMENTS } from './achievements.js';
 import { EXERCISE_LIBRARY, photosFor } from './exercise-library.js';
-import { DB_PATH } from './paths.js';
 import { FOOD_LIBRARY } from './foods.js';
 import { RECIPES } from './recipes.js';
 
-export { API_ROOT, DATA_DIR, DB_PATH, UPLOADS_DIR } from './paths.js';
+export { API_ROOT, DATA_DIR } from './paths.js';
 const here = dirname(fileURLToPath(import.meta.url));
 
-mkdirSync(dirname(DB_PATH), { recursive: true });
+/**
+ * MySQL / TiDB access. The API keeps the familiar `db.prepare(sql).get / all / run` shape, but every call
+ * returns a Promise. Placeholders are `?` (or `@name` with one object argument). Times written by the
+ * database are UTC; the connection runs in time_zone '+00:00' and returns DATETIME as 'YYYY-MM-DD HH:MM:SS'.
+ */
+function poolOptions(urlText: string): mysql.PoolOptions {
+  const url = new URL(urlText);
+  const local = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+  return {
+    host: url.hostname,
+    port: Number(url.port || 3306),
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database: url.pathname.replace(/^\//, ''),
+    // Cloud databases (TiDB Cloud) only accept encrypted connections, checked against public CAs.
+    ssl: local && url.searchParams.get('ssl') !== 'true' ? undefined : { minVersion: 'TLSv1.2', rejectUnauthorized: true },
+    // Local MySQL 8 without TLS: the password exchange needs the server key (only on this machine).
+    allowPublicKeyRetrieval: local,
+    connectionLimit: Number(url.searchParams.get('connectionLimit') ?? 5),
+    waitForConnections: true,
+    enableKeepAlive: true,
+    charset: 'utf8mb4',
+    timezone: 'Z',
+    dateStrings: true,
+    decimalNumbers: true,
+    supportBigNumbers: true,
+    multipleStatements: true,
+  };
+}
 
-export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+export const pool: Pool = mysql.createPool(poolOptions(config.databaseUrl));
+pool.on('connection', (c) => { c.query("SET time_zone = '+00:00'"); });
 
-export function applySchema(): void {
-  db.exec(readFileSync(join(here, 'schema.sql'), 'utf8'));
-  // Lightweight migrations for databases created by older versions
-  const cols = (db.prepare('PRAGMA table_info(activities)').all() as { name: string }[]).map((c) => c.name);
-  if (!cols.includes('route')) db.exec('ALTER TABLE activities ADD COLUMN route TEXT');
-  if (!cols.includes('completion')) db.exec('ALTER TABLE activities ADD COLUMN completion TEXT');
-  const pcols = (db.prepare('PRAGMA table_info(profiles)').all() as { name: string }[]).map((c) => c.name);
-  if (!pcols.includes('color_theme')) db.exec("ALTER TABLE profiles ADD COLUMN color_theme TEXT NOT NULL DEFAULT 'aurora'");
-  if (!pcols.includes('pro_profile')) db.exec("ALTER TABLE profiles ADD COLUMN pro_profile TEXT NOT NULL DEFAULT '{}'");
-  const ecols = (db.prepare('PRAGMA table_info(exercises)').all() as { name: string }[]).map((c) => c.name);
-  if (!ecols.includes('media_url_2')) db.exec('ALTER TABLE exercises ADD COLUMN media_url_2 TEXT');
-  const mlcols = (db.prepare('PRAGMA table_info(meal_logs)').all() as { name: string }[]).map((c) => c.name);
-  const mcols = (db.prepare('PRAGMA table_info(meals)').all() as { name: string }[]).map((c) => c.name);
-  if (!mcols.includes('foods')) db.exec('ALTER TABLE meals ADD COLUMN foods TEXT');
-  if (!mlcols.includes('option_id')) db.exec('ALTER TABLE meal_logs ADD COLUMN option_id INTEGER REFERENCES meal_options(id) ON DELETE SET NULL');
-  if (!mlcols.includes('photo_url')) db.exec('ALTER TABLE meal_logs ADD COLUMN photo_url TEXT');
-  if (!mlcols.includes('free')) db.exec('ALTER TABLE meal_logs ADD COLUMN free INTEGER NOT NULL DEFAULT 0');
-  if (!mlcols.includes('free_note')) db.exec('ALTER TABLE meal_logs ADD COLUMN free_note TEXT');
-  const mscols = (db.prepare('PRAGMA table_info(measurements)').all() as { name: string }[]).map((c) => c.name);
-  for (const [c, def] of [['chest_cm', 'REAL'], ['calf_cm', 'REAL'], ['visceral_fat', 'REAL'], ['bmr_kcal', 'REAL'], ['author_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL']]) if (!mscols.includes(c)) db.exec(`ALTER TABLE measurements ADD COLUMN ${c} ${def}`);
-  const ntcols = (db.prepare('PRAGMA table_info(nutrition_targets)').all() as { name: string }[]).map((c) => c.name);
-  if (!ntcols.includes('free_meals')) db.exec('ALTER TABLE nutrition_targets ADD COLUMN free_meals INTEGER NOT NULL DEFAULT 1');
-  runMigrations();
-  syncLibraryPhotos();
-  syncRecipes();
-  syncFoods();
+export type Row = Record<string, any>;
+type Runner = Pool | PoolConnection;
+const txConn = new AsyncLocalStorage<PoolConnection>();
+const runner = (): Runner => txConn.getStore() ?? pool;
+
+/** Turns `@name` placeholders (outside quotes) into `?` and remembers their order. */
+function compile(sql: string): { text: string; names: string[] | null } {
+  if (!sql.includes('@')) return { text: sql, names: null };
+  const names: string[] = [];
+  let out = '';
+  let quote: string | null = null;
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i]!;
+    if (quote) { out += ch; if (ch === quote) quote = null; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; out += ch; continue; }
+    const m = ch === '@' ? /^@([A-Za-z_][A-Za-z0-9_]*)/.exec(sql.slice(i)) : null;
+    if (m) { names.push(m[1]!); out += '?'; i += m[0].length - 1; continue; }
+    out += ch;
+  }
+  return { text: out, names: names.length ? names : null };
+}
+
+function bind(names: string[] | null, args: unknown[]): unknown[] {
+  if (names) {
+    const obj = (args[0] ?? {}) as Record<string, unknown>;
+    return names.map((n) => (obj[n] === undefined ? null : obj[n]));
+  }
+  const list = args.length === 1 && Array.isArray(args[0]) ? (args[0] as unknown[]) : args;
+  return list.map((v) => (v === undefined ? null : v));
+}
+
+export type RunResult = { lastInsertRowid: number; changes: number };
+export interface Statement {
+  get<T = Row>(...args: unknown[]): Promise<T | undefined>;
+  all<T = Row>(...args: unknown[]): Promise<T[]>;
+  run(...args: unknown[]): Promise<RunResult>;
+}
+
+async function query(sql: string, params: unknown[]): Promise<unknown> {
+  const [rows] = await runner().query(sql, params);
+  return rows;
+}
+
+export const db = {
+  prepare(sql: string): Statement {
+    const { text, names } = compile(sql);
+    return {
+      get: async <T,>(...args: unknown[]) => ((await query(text, bind(names, args))) as T[])[0],
+      all: async <T,>(...args: unknown[]) => (await query(text, bind(names, args))) as T[],
+      run: async (...args: unknown[]) => {
+        const r = (await query(text, bind(names, args))) as ResultSetHeader;
+        return { lastInsertRowid: Number(r.insertId), changes: Number(r.affectedRows) };
+      },
+    };
+  },
+  /** Runs one or more statements (no parameters). */
+  async exec(sql: string): Promise<void> { await runner().query(sql); },
+};
+
+/**
+ * Runs `fn` in one transaction: every db call inside it (in any module) uses the same connection.
+ * Nested calls join the outer transaction.
+ */
+export async function tx<T>(fn: () => Promise<T>): Promise<T> {
+  if (txConn.getStore()) return fn();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const out = await txConn.run(conn, fn);
+    await conn.commit();
+    return out;
+  } catch (e) {
+    await conn.rollback().catch(() => undefined);
+    throw e;
+  } finally {
+    conn.release();
+  }
 }
 
 /**
- * Versioned migrations: every file in db/migrations runs once, in name order, inside a transaction,
- * and is recorded in schema_migrations. schema.sql above is the baseline; new changes go in a new file.
+ * Versioned migrations: every file in db/migrations runs once, in name order, and is recorded in
+ * schema_migrations. 001_base.sql is the baseline; new changes go in a new file.
+ * (MySQL commits each schema change on its own: keep one change per file.)
  */
-export function runMigrations(): void {
-  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime(\'now\')))');
-  const done = new Set((db.prepare('SELECT name FROM schema_migrations').all() as { name: string }[]).map((r) => r.name));
+export async function runMigrations(): Promise<void> {
+  await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name VARCHAR(191) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+  const done = new Set((await db.prepare('SELECT name FROM schema_migrations').all<{ name: string }>()).map((r) => r.name));
   const dir = join(here, 'migrations');
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
     if (done.has(file)) continue;
-    db.transaction(() => {
-      db.exec(readFileSync(join(dir, file), 'utf8'));
-      db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
-    })();
+    await db.exec(readFileSync(join(dir, file), 'utf8'));
+    await db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run(file);
   }
+}
+
+/** Drops every table (used by `npm run db:reset` and the tests). */
+export async function dropAll(): Promise<void> {
+  const tables = await db.prepare('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()').all<{ t: string }>();
+  if (!tables.length) return;
+  await db.exec(`SET FOREIGN_KEY_CHECKS = 0; DROP TABLE IF EXISTS ${tables.map((r) => `\`${r.t}\``).join(', ')}; SET FOREIGN_KEY_CHECKS = 1;`);
 }
 
 /** The StayOn food list lives in code (db/foods.ts); missing entries are added by name. */
-export function syncFoods(): void {
-  const has = db.prepare('SELECT 1 FROM foods WHERE owner_id IS NULL AND name = ?');
-  const ins = db.prepare('INSERT INTO foods (owner_id, name, measure, grams, kcal, protein_g, carbs_g, fat_g) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?)');
-  for (const f of FOOD_LIBRARY) if (!has.get(f.name)) ins.run(f.name, f.measure, f.grams, f.kcal, f.proteinG, f.carbsG, f.fatG);
+export async function syncFoods(): Promise<void> {
+  const have = new Set((await db.prepare('SELECT name FROM foods WHERE owner_id IS NULL').all<{ name: string }>()).map((r) => r.name));
+  const missing = FOOD_LIBRARY.filter((f) => !have.has(f.name));
+  if (!missing.length) return;
+  await db.prepare(`INSERT INTO foods (owner_id, name, measure, grams, kcal, protein_g, carbs_g, fat_g) VALUES ${missing.map(() => '(NULL, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+    .run(missing.flatMap((f) => [f.name, f.measure, f.grams, f.kcal, f.proteinG, f.carbsG, f.fatG]));
 }
 
 /** Library recipes are kept in code (db/recipes.ts) and upserted by slug. */
-export function syncRecipes(): void {
-  const up = db.prepare(`INSERT INTO recipes (author_id, slug, name, category, minutes, difficulty, portion, ingredients, steps, tip) VALUES (NULL, @slug, @name, @category, @minutes, @difficulty, @portion, @ingredients, @steps, @tip)
-    ON CONFLICT(slug) DO UPDATE SET name = excluded.name, category = excluded.category, minutes = excluded.minutes, difficulty = excluded.difficulty, portion = excluded.portion, ingredients = excluded.ingredients, steps = excluded.steps, tip = excluded.tip`);
-  for (const r of RECIPES) up.run({ slug: r.key, name: r.name, category: r.category, minutes: r.minutes, difficulty: r.difficulty, portion: r.portion, ingredients: JSON.stringify(r.ingredients), steps: JSON.stringify(r.steps), tip: r.tip ?? '' });
+export async function syncRecipes(): Promise<void> {
+  if (!RECIPES.length) return;
+  await db.prepare(`INSERT INTO recipes (author_id, slug, name, category, minutes, difficulty, portion, ingredients, steps, tip) VALUES ${RECIPES.map(() => '(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
+    ON DUPLICATE KEY UPDATE name = VALUES(name), category = VALUES(category), minutes = VALUES(minutes), difficulty = VALUES(difficulty), portion = VALUES(portion), ingredients = VALUES(ingredients), steps = VALUES(steps), tip = VALUES(tip)`)
+    .run(RECIPES.flatMap((r) => [r.key, r.name, r.category, r.minutes, r.difficulty, r.portion, JSON.stringify(r.ingredients), JSON.stringify(r.steps), r.tip ?? '']));
+}
+
+/** The StayOn exercise library lives in code (db/exercise-library.ts); missing entries are added by name. */
+export async function syncExercises(): Promise<void> {
+  const have = new Set((await db.prepare('SELECT name FROM exercises WHERE owner_id IS NULL').all<{ name: string }>()).map((r) => r.name));
+  const missing = EXERCISE_LIBRARY.filter((e) => !have.has(e.name));
+  if (!missing.length) return;
+  await db.prepare(`INSERT INTO exercises (owner_id, name, muscle_group, category, equipment, description, instructions, difficulty) VALUES ${missing.map(() => '(NULL, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+    .run(missing.flatMap((e) => [e.name, e.muscle_group, e.category, e.equipment, e.description, e.instructions, e.difficulty]));
+}
+
+/** Achievement definitions (db/achievements.ts), added by code. */
+export async function syncAchievements(): Promise<void> {
+  await db.prepare(`INSERT IGNORE INTO achievements (code, title, icon, kind) VALUES ${ACHIEVEMENTS.map(() => '(?, ?, ?, ?)').join(', ')}`).run(ACHIEVEMENTS.flat());
 }
 
 /** Library exercises get the bundled photos; media someone uploaded is never overwritten. */
-export function syncLibraryPhotos(): void {
-  const upd = db.prepare(`UPDATE exercises SET media_url = ?, media_url_2 = ? WHERE owner_id IS NULL AND name = ? AND (media_url IS NULL OR media_url LIKE '/static/%')`);
-  for (const e of EXERCISE_LIBRARY) {
-    const ph = photosFor(e.name);
-    if (ph) upd.run(ph[0], ph[1], e.name);
+export async function syncLibraryPhotos(): Promise<void> {
+  const rows = (await db.prepare(`SELECT id, name, media_url, media_url_2 FROM exercises WHERE owner_id IS NULL AND (media_url IS NULL OR media_url LIKE '/static/%')`).all<Row>());
+  for (const r of rows) {
+    const ph = photosFor(r.name);
+    if (ph && (ph[0] !== r.media_url || ph[1] !== r.media_url_2)) await db.prepare('UPDATE exercises SET media_url = ?, media_url_2 = ? WHERE id = ?').run(ph[0], ph[1], r.id);
   }
 }
 
-applySchema();
-
-/** Run several statements atomically. */
-export function tx<T>(fn: () => T): T {
-  return db.transaction(fn)();
+export async function applySchema(): Promise<void> {
+  await runMigrations();
+  await syncExercises();
+  await syncLibraryPhotos();
+  await syncAchievements();
+  await syncRecipes();
+  await syncFoods();
 }
 
-export type Row = Record<string, unknown>;
+/** The database is ready (migrations applied) before any route runs: importers wait for it. */
+await applySchema();
 
 export function parseJson<T>(value: unknown, fallback: T): T {
   if (typeof value !== 'string') return fallback;

@@ -1,7 +1,7 @@
 {
   "name": "stayon",
   "private": true,
-  "description": "StayOn — app mobile (Expo) + API (Node + SQLite). Atalhos para rodar tudo da raiz.",
+  "description": "StayOn — app mobile (Expo) + API (Node + MySQL/TiDB). Atalhos para rodar tudo da raiz.",
   "scripts": {
     "setup": "npm install --prefix apps/api && npm install --prefix apps/mobile && npm run seed --prefix apps/api",
     "api": "npm run dev --prefix apps/api",
