@@ -63,8 +63,10 @@ if (addDemo) {
     pwd = await askHidden('Senha para entrar como Bia e Ana (não aparece ao digitar): ');
     if (pwd !== await askHidden('Digite a senha de novo: ')) { console.error('As senhas não são iguais.'); await pool.end(); process.exit(1); }
   }
+  // Demo accounts hold only sample data, so a common test password (like stayon123) is accepted here, with a warning.
   const problem = passwordProblem(pwd);
-  if (problem) { console.error(problem); await pool.end(); process.exit(1); }
+  if (problem && !problem.includes('muito comum')) { console.error(problem); await pool.end(); process.exit(1); }
+  if (problem) console.log('⚠️  Senha fácil de adivinhar: quem souber pode entrar como Bia ou Ana no app online.');
   privateHash = hashPasswordSync(pwd);
 } else {
   if (reset) {
