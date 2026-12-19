@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
+  DietTemplate, DietTemplateBody, Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -355,6 +355,19 @@ export function useAddCoachKind(id: number) {
 export function useSaveDiet(id: number) {
   const inv = useInvalidate();
   return useMutation({ mutationFn: (b: { targets: DietTargets; meals: { id?: number; time: string; name: string; foods: MealFood[] }[] }) => api<ProClientDetail>(`/pro/clients/${id}/diet`, { method: 'PUT', json: b }), onSuccess: () => inv(['proClient', id], ['proClients'], qk.nutrition) });
+}
+export const useDietTemplates = (enabled = true) => useQuery({ queryKey: ['dietTemplates'], queryFn: () => api<DietTemplate[]>('/pro/diet-templates'), enabled });
+export const useDietTemplate = (id: number) => useQuery({ queryKey: ['dietTemplate', id], queryFn: () => api<DietTemplate>(`/pro/diet-templates/${id}`), enabled: id > 0 });
+export function useSaveDietTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...b }: DietTemplateBody & { id?: number }) => api<DietTemplate>(id ? `/pro/diet-templates/${id}` : '/pro/diet-templates', { method: id ? 'PUT' : 'POST', json: b }),
+    onSuccess: (t) => { qc.invalidateQueries({ queryKey: ['dietTemplates'] }); qc.setQueryData(['dietTemplate', t.id], t); },
+  });
+}
+export function useDeleteDietTemplate() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: number) => api<void>(`/pro/diet-templates/${id}`, { method: 'DELETE' }), onSuccess: () => qc.invalidateQueries({ queryKey: ['dietTemplates'] }) });
 }
 export const useFoods = (q: string) => useQuery({ queryKey: ['foods', q], queryFn: () => api<Food[]>(`/foods?q=${encodeURIComponent(q)}`) });
 export function useCreateFood() {

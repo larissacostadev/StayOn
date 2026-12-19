@@ -912,3 +912,30 @@ test('jejum: começar, um por vez, ajustar o início, encerrar, histórico e not
   assert.equal((await api(`/fasting/${later.data.id}/end`, { method: 'POST' })).status, 409);
   assert.equal((await api(`/fasting/${later.data.id}`, { method: 'DELETE' })).status, 204);
 });
+
+test('modelos de dieta: os do StayOn, criar, editar, duplicar, apagar e só para nutricionista', async () => {
+  await api('/me/pro-profile', { method: 'PATCH', as: 'ana', json: { areas: ['personal'] } });
+  assert.equal((await api('/pro/diet-templates', { as: 'ana' })).status, 403, 'personal sem nutrição');
+  assert.equal((await api('/me/pro-profile', { method: 'PATCH', as: 'ana', json: { areas: ['personal', 'nutri'] } })).status, 200);
+  const list = await api('/pro/diet-templates', { as: 'ana' });
+  assert.equal(list.status, 200);
+  const starter = list.data.find((t: { name: string }) => t.name === 'Dieta fixa 1.200 kcal');
+  assert.ok(starter && starter.starter && !starter.mine);
+  assert.ok(Math.abs(starter.kcal - 1200) <= 50, `≈ 1.200 kcal (${starter.kcal})`);
+  assert.ok(starter.meals.every((m: { foods: { foodId: number | null }[] }) => m.foods.every((f) => f.foodId)), 'alimentos da lista do StayOn');
+  assert.equal((await api(`/pro/diet-templates/${starter.id}`, { as: 'ana', method: 'PUT', json: { ...starter } })).status, 403);
+  assert.equal((await api(`/pro/diet-templates/${starter.id}`, { as: 'ana', method: 'DELETE' })).status, 403);
+
+  const body = { name: 'Sem arroz 1.300', description: 'Para quem não come arroz', targets: { ...starter.targets, kcal: 1300 }, meals: starter.meals.slice(0, 2) };
+  const made = await api('/pro/diet-templates', { as: 'ana', json: body });
+  assert.equal(made.status, 201);
+  assert.ok(made.data.mine && !made.data.starter);
+  assert.equal(made.data.mealCount, 2);
+  const edited = await api(`/pro/diet-templates/${made.data.id}`, { as: 'ana', method: 'PUT', json: { ...body, name: 'Sem arroz 1.350' } });
+  assert.equal(edited.data.name, 'Sem arroz 1.350');
+  assert.equal((await api('/pro/diet-templates', { as: 'ana', json: { ...body, meals: [] } })).status, 400);
+  assert.notEqual((await api(`/pro/diet-templates/${made.data.id}`, { as: 'rafael' })).status, 200, 'modelo de outra pessoa não aparece');
+  assert.equal((await api('/pro/diet-templates', { as: 'bia' })).status, 403);
+  assert.equal((await api(`/pro/diet-templates/${made.data.id}`, { as: 'ana', method: 'DELETE' })).status, 204);
+  assert.equal((await api(`/pro/diet-templates/${made.data.id}`, { as: 'ana' })).status, 404);
+});

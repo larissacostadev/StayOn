@@ -132,6 +132,12 @@ export type Food = { id: number; name: string; measure: string; grams: string; k
 /** A food in a prescribed meal: values per portion, times qty portions. */
 export type MealFood = { foodId: number | null; name: string; measure: string; grams: string; qty: number; kcal: number; proteinG: number; carbsG: number; fatG: number };
 export type DietTargets = { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number; freeMeals?: number; note: string };
+export type DietTemplateMeal = { time: string; name: string; foods: MealFood[] };
+export type DietTemplate = {
+  id: number; name: string; description: string; starter: boolean; mine: boolean; targets: DietTargets; meals: DietTemplateMeal[];
+  mealCount: number; kcal: number; proteinG: number; carbsG: number; fatG: number;
+};
+export type DietTemplateBody = { name: string; description: string; targets: DietTargets; meals: DietTemplateMeal[] };
 export type ProClientDetail = {
   client: UserCard; kinds: CoachKind[]; caps: ProCaps; lastActivity: string | null;
   workouts: { id: number; letter: string | null; name: string; modality: string; weekday: number | null; byMe: boolean; authorName: string | null; exerciseCount: number; setCount: number; lastDoneAt: string | null }[];

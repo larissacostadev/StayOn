@@ -210,6 +210,65 @@ pro.put('/pro/clients/:id/diet', async (req, res) => {
   res.json(await clientDetail(req.userId, c));
 });
 
+// ------------------------------------------------------------ diet templates ("Dieta fixa 1.200 kcal"), reused for many clients
+const templateSchema = z.object({
+  name: z.string().trim().min(2, 'Dê um nome ao modelo').max(60),
+  description: z.string().trim().max(300).default(''),
+  targets: dietSchema.shape.targets,
+  meals: z.array(z.object({ time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário no formato HH:MM'), name: z.string().trim().min(2, 'Dê um nome a cada refeição').max(40), foods: z.array(foodSchema).min(1, 'Cada refeição precisa de pelo menos um alimento').max(30) }))
+    .min(1, 'Adicione alimentos em pelo menos uma refeição.').max(10),
+});
+function templateDto(r: R, me: number) {
+  const meals = parseJson<{ time: string; name: string; foods: Food[] }[]>(r.meals, []);
+  const t = sum(meals.flatMap((m) => m.foods));
+  return {
+    id: r.id as number, name: r.name as string, description: r.description as string, starter: r.pro_id == null, mine: r.pro_id === me,
+    targets: parseJson(r.targets, null), meals, mealCount: meals.length,
+    kcal: Math.round(t.kcal), proteinG: Math.round(t.proteinG), carbsG: Math.round(t.carbsG), fatG: Math.round(t.fatG),
+  };
+}
+async function requireNutritionist(me: number) {
+  if (!(await proCaps(me)).nutrition) throw new HttpError(403, 'Os modelos de dieta são para nutricionistas. Inclua a área nos dados do seu perfil.');
+}
+async function ownTemplate(id: number, me: number) {
+  const r = await db.prepare('SELECT * FROM diet_templates WHERE id = ?').get(id) as R | undefined;
+  if (!r || (r.pro_id != null && r.pro_id !== me)) throw notFound('Modelo');
+  return r;
+}
+pro.get('/pro/diet-templates', async (req, res) => {
+  await requireNutritionist(req.userId);
+  const rows = await db.prepare('SELECT * FROM diet_templates WHERE pro_id = ? OR pro_id IS NULL ORDER BY pro_id IS NULL, updated_at DESC, id DESC').all(req.userId) as R[];
+  res.json(rows.map((r) => templateDto(r, req.userId)));
+});
+pro.get('/pro/diet-templates/:id', async (req, res) => {
+  await requireNutritionist(req.userId);
+  res.json(templateDto(await ownTemplate(idParam(req), req.userId), req.userId));
+});
+pro.post('/pro/diet-templates', async (req, res) => {
+  await requireNutritionist(req.userId);
+  const b = parse(templateSchema, req.body);
+  if ((await db.prepare('SELECT COUNT(*) AS n FROM diet_templates WHERE pro_id = ?').get(req.userId) as R).n >= 100) throw new HttpError(400, 'Você já tem 100 modelos. Apague algum antes.');
+  const id = Number((await db.prepare('INSERT INTO diet_templates (pro_id, name, description, targets, meals) VALUES (?, ?, ?, ?, ?)')
+    .run(req.userId, b.name, b.description, JSON.stringify(b.targets), JSON.stringify(b.meals))).lastInsertRowid);
+  res.status(201).json(templateDto(await ownTemplate(id, req.userId), req.userId));
+});
+pro.put('/pro/diet-templates/:id', async (req, res) => {
+  await requireNutritionist(req.userId);
+  const r = await ownTemplate(idParam(req), req.userId);
+  if (r.pro_id == null) throw new HttpError(403, 'Os modelos do StayOn não mudam. Duplique para ter o seu.');
+  const b = parse(templateSchema, req.body);
+  await db.prepare('UPDATE diet_templates SET name = ?, description = ?, targets = ?, meals = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .run(b.name, b.description, JSON.stringify(b.targets), JSON.stringify(b.meals), r.id);
+  res.json(templateDto(await ownTemplate(r.id, req.userId), req.userId));
+});
+pro.delete('/pro/diet-templates/:id', async (req, res) => {
+  await requireNutritionist(req.userId);
+  const r = await ownTemplate(idParam(req), req.userId);
+  if (r.pro_id == null) throw new HttpError(403, 'Os modelos do StayOn não podem ser apagados.');
+  await db.prepare('DELETE FROM diet_templates WHERE id = ?').run(r.id);
+  res.status(204).end();
+});
+
 /** A food as a recipe-style ingredient (scaled to the prescribed quantity), for the client's meal page. */
 export const asIngredient = (f: Food) => ({ name: f.name, measure: qtyLabel(f), grams: f.grams, kcal: r1(f.kcal * f.qty), proteinG: r1(f.proteinG * f.qty), carbsG: r1(f.carbsG * f.qty), fatG: r1(f.fatG * f.qty) });
 

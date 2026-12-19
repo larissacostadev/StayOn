@@ -6,6 +6,7 @@ import mysql, { type Pool, type PoolConnection, type ResultSetHeader } from 'mys
 import { config } from '../lib/config.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { EXERCISE_LIBRARY, photosFor } from './exercise-library.js';
+import { STARTER_TEMPLATES, targetsOf } from './diet-templates.js';
 import { FOOD_LIBRARY } from './foods.js';
 import { RECIPES } from './recipes.js';
 
@@ -187,6 +188,17 @@ export async function syncLibraryPhotos(): Promise<void> {
   }
 }
 
+/** StayOn starting diet templates (db/diet-templates.ts), upserted by slug, with the ids of the StayOn foods. */
+export async function syncDietTemplates(): Promise<void> {
+  const ids = new Map((await db.prepare('SELECT id, name FROM foods WHERE owner_id IS NULL').all<{ id: number; name: string }>()).map((r) => [r.name, r.id]));
+  for (const t of STARTER_TEMPLATES) {
+    const meals = t.meals.map((m) => ({ ...m, foods: m.foods.map((f) => ({ ...f, foodId: ids.get(f.name) ?? null })) }));
+    await db.prepare(`INSERT INTO diet_templates (pro_id, slug, name, description, targets, meals) VALUES (NULL, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), targets = VALUES(targets), meals = VALUES(meals)`)
+      .run(t.slug, t.name, t.description, JSON.stringify(targetsOf(meals, t.waterMl)), JSON.stringify(meals));
+  }
+}
+
 export async function applySchema(): Promise<void> {
   await runMigrations();
   await syncExercises();
@@ -194,6 +206,7 @@ export async function applySchema(): Promise<void> {
   await syncAchievements();
   await syncRecipes();
   await syncFoods();
+  await syncDietTemplates();
 }
 
 /** The database is ready (migrations applied) before any route runs: importers wait for it. */

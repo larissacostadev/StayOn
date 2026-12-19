@@ -7,7 +7,7 @@ import { useLogout, useMe, useProDashboard } from '@/api/hooks';
 import type { ProAlert } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/Button';
-import { useMessageTo } from '@/components/Common';
+import { OptionRow, useMessageTo } from '@/components/Common';
 import { EmptyHero, ErrorState, Loading, Sheet, useToast } from '@/components/Feedback';
 import { ACTIVITY, Icon, type IconName } from '@/components/Icon';
 import { Card, GradientBox, H2, Hero, Row } from '@/components/Layout';
@@ -89,6 +89,7 @@ export default function Painel() {
                 <Icon name="users" size={22} color={t.text} /><T style={{ fontSize: 14, fontFamily: fonts.bold }}>Convidar cliente</T>
               </Pressable>
             </Row>
+            {d.caps?.nutrition ? <OptionRow icon="food" title="Modelos de dieta" sub="Dietas fixas (1.200 kcal…) para usar em vários pacientes" onPress={() => router.push('/pro/modelos-dieta')} /> : null}
             {d.consultations?.length ? (
               <View style={{ gap: 10 }}>
                 <H2 right={<T style={{ fontSize: 13, fontFamily: fonts.bold }}>{d.consultations.length}</T>}>Próximas consultas</H2>
