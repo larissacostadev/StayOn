@@ -145,3 +145,9 @@ Ele usa o servidor do `DATABASE_URL` do `.env`, mas grava sempre no banco `stayo
 - Esquema: `apps/api/src/db/migrations/001_base.sql`. Mudança nova = arquivo novo (`002_...sql`), aplicado uma vez na subida.
 - Compatível com MySQL 8 e TiDB: colunas com valor padrão são `VARCHAR` (o TiDB não aceita padrão em `TEXT`), e cada tabela tem `AUTO_ID_CACHE=1` num comentário que só o TiDB lê, para os ids crescerem em ordem.
 - Testes: `TEST_DATABASE_URL=mysql://…/stayon_test npm test`. O banco é apagado a cada rodada e precisa ter "test" no nome.
+
+## 4d. Fotos da dieta e plano alimentar real
+
+- Fotos de pratos em `apps/api/static/food/` (fotos grátis do Pexels, licença livre, sem crédito obrigatório). Aparecem nas refeições, opções e receitas.
+- Plano alimentar real (copiado do app da nutricionista) em `apps/api/src/db/diet-plan.ts`. Para colocar na sua conta, com a Ana Prado como nutricionista:
+  `cd apps/api && npm run dieta:minha` (pede o e-mail da conta). Troca as refeições que a conta tem hoje.

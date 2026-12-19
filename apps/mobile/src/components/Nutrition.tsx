@@ -1,5 +1,7 @@
+import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { fileUrl } from '@/api/client';
 import type { Ingredient, Macros } from '@/api/types';
 import { fonts, brand } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -35,10 +37,12 @@ const CATEGORY_LOOK = (): Record<string, { colors: readonly [string, string]; ic
   'Doces fit': { colors: brand.violeta, icon: 'heart', fg: '#FFFFFF' },
 });
 
-/** Photo slot for a recipe or option. No stock photos: a colored tile with an icon until real photos exist. */
-export function FoodTile({ category, size, height, radius = 14 }: { category?: string | null; size?: number; height?: number; radius?: number }) {
+/** Photo of a recipe or option; without one, a colored tile with an icon. */
+export function FoodTile({ category, size, height, radius = 14, photo }: { category?: string | null; size?: number; height?: number; radius?: number; photo?: string | null }) {
   const look = CATEGORY_LOOK()[category ?? ''] ?? { colors: brand.ouro, icon: 'food' as IconName, fg: '#FFFFFF' };
   const h = height ?? size ?? 72;
+  const uri = fileUrl(photo);
+  if (uri) return <Image source={{ uri }} style={{ width: size ?? '100%', height: h, borderRadius: radius }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />;
   return (
     <GradientBox colors={look.colors} style={{ width: size ?? '100%', height: h, borderRadius: radius, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={look.icon} size={Math.round(h * 0.34)} color={look.fg} />
@@ -84,10 +88,11 @@ export function IngredientList({ items }: { items: Ingredient[] }) {
   return (
     <>
       {items.map((i, k) => (
-        <View key={`${i.name}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, borderTopWidth: k ? 1 : 0, borderTopColor: t.divider }}>
+        <View key={`${i.name}${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingVertical: i.alt ? 8 : 0, borderTopWidth: k ? 1 : 0, borderTopColor: t.divider }}>
           <View style={{ flex: 1, gap: 2 }}>
             <T style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{i.name}</T>
             <T v="caption" tone="muted">{i.measure}</T>
+            {i.alt ? <T v="caption" tone="text2">{i.alt}</T> : null}
           </View>
           <View style={{ alignItems: 'flex-end', gap: 2 }}>
             <T style={{ fontFamily: fonts.bold, fontSize: 15 }}>{i.grams}</T>
@@ -132,5 +137,17 @@ export function MacroLine({ m, kcal = true }: { m: Macros; kcal?: boolean }) {
       <T style={{ fontSize: 12 }} tone="muted">C {m.carbsG} g</T>
       <T style={{ fontSize: 12 }} tone="muted">G {m.fatG} g</T>
     </Row>
+  );
+}
+
+/** The nutritionist's notes, kept line by line as written ("Opção de preparo", lists, steps). */
+export function NoteText({ text }: { text: string }) {
+  return (
+    <View style={{ gap: 8 }}>
+      {text.split('\n').filter((l) => l.trim()).map((l, k) => {
+        const head = /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ ]{6,}$/.test(l.trim()) || /:$/.test(l.trim());
+        return <T key={k} v="bodyS" tone={head ? 'text' : 'text2'} style={head ? { fontFamily: fonts.bold } : undefined}>{l}</T>;
+      })}
+    </View>
   );
 }

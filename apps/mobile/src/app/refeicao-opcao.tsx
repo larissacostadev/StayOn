@@ -4,7 +4,7 @@ import { useCompleteMeal, useMealOptions } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { ErrorState, Loading, useToast } from '@/components/Feedback';
 import { Card, Screen, TopBar } from '@/components/Layout';
-import { Accordion, FoodTile, IngredientList, MacroTiles, Stepper, StepList } from '@/components/Nutrition';
+import { Accordion, FoodTile, IngredientList, MacroTiles, NoteText, Stepper, StepList } from '@/components/Nutrition';
 import { T } from '@/components/Text';
 import { fonts } from '@/theme/tokens';
 
@@ -33,7 +33,7 @@ export default function RefeicaoOpcao() {
       <TopBar title={meal.name} />
       <Stepper step={1} />
       <Card pad={10} gap={12}>
-        <FoodTile category={o.recipeId ? null : 'Café da manhã'} height={150} radius={18} />
+        <FoodTile category={o.recipeId ? null : 'Café da manhã'} height={190} radius={18} photo={o.photoUrl} />
         <View style={{ paddingHorizontal: 6, gap: 4 }}>
           <T v="label" tone="muted">SUA ESCOLHA · DO SEU PLANO</T>
           <T style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 30 }}>{o.title}</T>
@@ -41,8 +41,11 @@ export default function RefeicaoOpcao() {
         </View>
         <View style={{ paddingHorizontal: 6, paddingBottom: 6 }}><MacroTiles m={o} /></View>
       </Card>
+      {o.note ? (
+        <Accordion icon="comment" title={q.data.coach ? `Observação de ${q.data.coach.name.split(' ')[0]}` : 'Observação'} sub="Opção de preparo" initiallyOpen><NoteText text={o.note} /></Accordion>
+      ) : null}
       {o.ingredients.length ? (
-        <Accordion icon="food" title="Ingredientes" sub={`${o.ingredients.length} itens · com quantidades`}><IngredientList items={o.ingredients} /></Accordion>
+        <Accordion icon="food" title="Ingredientes" sub={`${o.ingredients.length} itens · com quantidades${o.ingredients.some((i) => i.alt) ? ' e trocas' : ''}`} initiallyOpen={o.ingredients.some((i) => i.alt)}><IngredientList items={o.ingredients} /></Accordion>
       ) : null}
       {o.steps.length ? (
         <Accordion icon="clock" title="Modo de preparo" sub={`${o.steps.length} passos${o.minutes ? ` · ${o.minutes} min` : ''}`}><StepList steps={o.steps} /></Accordion>

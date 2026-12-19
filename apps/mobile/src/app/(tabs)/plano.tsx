@@ -226,6 +226,7 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
     <>
       {d.coach ? <ProCard pro={d.coach} role={`${d.coach.proTitle ?? 'Nutricionista'} · seu plano alimentar`} /> : null}
       {d.coach ? <NextConsult pro={d.coach} /> : null}
+      {d.coach && d.note ? <CoachNote name={firstName(d.coach.name)} text={d.note} /> : null}
       <Hero gap={16}>
         <Row gap={18}>
           <Ring size={112} frac={tgt.kcal ? eaten.kcal / tgt.kcal : 0} track={brand.cacauLine} stroke={12} label={`${eaten.kcal} de ${tgt.kcal} kcal`}>
@@ -248,7 +249,11 @@ function Dieta({ q }: { q: ReturnType<typeof useNutrition> }) {
               accessibilityRole="button" accessibilityLabel={`${m.name}, ${m.time}${m.done ? ', concluída' : ''}`} accessibilityHint="Abre as opções. Toque e segure para editar."
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.surface, borderWidth: now ? 2 : 1, borderColor: now ? brand.ouroSolid : t.border, opacity: pressed ? 0.85 : 1 })}>
               <T style={{ width: 48, fontFamily: fonts.bold, fontSize: 16 }} tone="text2">{m.time.replace(/^0/, '')}</T>
-              <T style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 16 }}>{m.name}</T>
+              {m.dishPhoto ? <FoodTile size={44} radius={12} photo={m.dishPhoto} /> : null}
+              <View style={{ flex: 1, minWidth: 0, paddingVertical: m.dishPhoto ? 10 : 0 }}>
+                <T style={{ fontFamily: fonts.semibold, fontSize: 16 }}>{m.name}</T>
+                {m.dishPhoto ? <T v="caption" tone="muted" numberOfLines={1}>{m.chosenTitle ?? `${m.optionsCount ?? 1} ${(m.optionsCount ?? 1) === 1 ? 'opção' : 'opções'} · ≈ ${m.kcal} kcal`}</T> : null}
+              </View>
               {m.free ? <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: brand.peach }}><T style={{ fontSize: 11, fontFamily: fonts.bold, color: brand.okText }}>livre</T></View>
                 : m.done ? <Icon name="check" size={18} strokeWidth={3} color={brand.accent} /> : null}
               <Icon name="chev-r" size={20} color={t.muted} />
@@ -293,7 +298,7 @@ function RecipesStrip({ kcalLeft, proteinLeft }: { kcalLeft: number; proteinLeft
           <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.kcal} quilocalorias${r.inPlan ? ', do seu plano' : ''}`} onPress={() => router.push({ pathname: '/receita/[id]', params: { id: String(r.id) } })}
             style={{ width: 180, gap: 6, padding: 6, paddingBottom: 12, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
             <View>
-              <FoodTile category={r.category} height={110} />
+              <FoodTile category={r.category} height={110} photo={r.photoUrl} />
               {r.inPlan ? <View style={{ position: 'absolute', top: 8, left: 8 }}><PlanTag /></View> : null}
               <View style={{ position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(46,20,10,0.75)' }}>
                 <Icon name="clock" size={11} color={brand.creme} /><T style={{ fontSize: 10, fontFamily: fonts.bold, color: brand.creme }}>{r.minutes} min</T>

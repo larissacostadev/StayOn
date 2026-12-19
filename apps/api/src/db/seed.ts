@@ -319,12 +319,14 @@ await tx(async () => {
     ['20:00', 'Jantar', 'Omelete de legumes, batata-doce', 560, 45, 60, 15],
   ];
   const mealIds = await Promise.all(meals.map(async (m, i) => Number((await insMeal.run(bia, rafael, ...m, i)).lastInsertRowid)));
+  await db.prepare(`UPDATE meals SET photo_url = '/static/food/arroz-feijao-frango.jpg' WHERE id = ?`).run(mealIds[2]);
+  await db.prepare(`UPDATE meals SET photo_url = '/static/food/omelete.jpg' WHERE id = ?`).run(mealIds[4]);
   // Options the nutritionist allows for each meal (recipes come from db/recipes.ts)
   const recipeId = async (slug: string) => (await db.prepare('SELECT id FROM recipes WHERE slug = ?').get(slug) as { id: number } | undefined)?.id ?? null;
-  const insOpt = db.prepare('INSERT INTO meal_options (meal_id, position, title, recipe_id, extras, is_default) VALUES (?, ?, ?, ?, ?, ?)');
+  const insOpt = db.prepare('INSERT INTO meal_options (meal_id, position, title, recipe_id, extras, is_default, photo_url, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   const optionIds: Record<string, number[]> = {};
   for (const [i, m] of meals.entries()) {
-    optionIds[m[1]] = await Promise.all((MEAL_OPTIONS[m[1]] ?? []).map(async (o, k) => Number((await insOpt.run(mealIds[i], k, o.title, o.recipe ? await recipeId(o.recipe) : null, JSON.stringify(o.extras), o.isDefault ? 1 : 0)).lastInsertRowid)));
+    optionIds[m[1]] = await Promise.all((MEAL_OPTIONS[m[1]] ?? []).map(async (o, k) => Number((await insOpt.run(mealIds[i], k, o.title, o.recipe ? await recipeId(o.recipe) : null, JSON.stringify(o.extras), o.isDefault ? 1 : 0, o.photo ?? null, o.note ?? '')).lastInsertRowid)));
   }
   await db.prepare('INSERT INTO meal_logs (meal_id, user_id, date, option_id) VALUES (?, ?, ?, ?)').run(mealIds[0], bia, T, optionIds['Café da manhã']?.[1] ?? null);
   await db.prepare('INSERT INTO meal_logs (meal_id, user_id, date) VALUES (?, ?, ?)').run(mealIds[1], bia, T);

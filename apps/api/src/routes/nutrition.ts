@@ -19,7 +19,7 @@ function totals(ings: Ingredient[]) {
 }
 function recipeDto(r: R) {
   const ingredients = parseJson<Ingredient[]>(r.ingredients, []);
-  return { id: r.id, name: r.name, category: r.category, minutes: r.minutes, difficulty: r.difficulty, portion: r.portion, tip: r.tip, ingredients, steps: parseJson<string[]>(r.steps, []), ...totals(ingredients), byLibrary: r.author_id == null };
+  return { id: r.id, name: r.name, category: r.category, minutes: r.minutes, difficulty: r.difficulty, portion: r.portion, tip: r.tip, ingredients, steps: parseJson<string[]>(r.steps, []), ...totals(ingredients), byLibrary: r.author_id == null, photoUrl: (r.photo_url as string | null) ?? null };
 }
 async function optionDto(o: R) {
   const recipe = o.recipe_id ? (await db.prepare('SELECT * FROM recipes WHERE id = ?').get(o.recipe_id) as R | undefined) : undefined;
@@ -29,6 +29,7 @@ async function optionDto(o: R) {
   return {
     id: o.id, title: o.title, isDefault: !!o.is_default, recipeId: rec?.id ?? null, minutes: rec?.minutes ?? null, difficulty: rec?.difficulty ?? null,
     items: [rec ? rec.name : null, ...extras.map((e) => e.name)].filter(Boolean).join(', '), ingredients, steps: rec?.steps ?? [], ...totals(ingredients),
+    photoUrl: (o.photo_url as string | null) ?? rec?.photoUrl ?? null, note: (o.note as string) ?? '',
   };
 }
 /** Meals without options from the nutritionist still get one option: the meal itself. */
@@ -37,7 +38,7 @@ async function optionsOf(m: R) {
   if (rows.length) return await Promise.all(rows.map(optionDto));
   const foods = parseJson<{ name: string; measure: string; grams: string; qty: number; kcal: number; proteinG: number; carbsG: number; fatG: number }[]>(m.foods, []);
   const ingredients: Ingredient[] = foods.map((f) => ({ name: f.name, measure: f.qty === 1 ? f.measure : `${String(f.qty).replace('.', ',')} × ${f.measure}`, grams: f.grams, kcal: Math.round(f.kcal * f.qty), proteinG: Math.round(f.proteinG * f.qty * 10) / 10, carbsG: Math.round(f.carbsG * f.qty * 10) / 10, fatG: Math.round(f.fatG * f.qty * 10) / 10 }));
-  return [{ id: null, title: m.items, isDefault: true, recipeId: null, minutes: null, difficulty: null, items: m.items, ingredients, steps: [] as string[], kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g }];
+  return [{ id: null, title: m.items, isDefault: true, recipeId: null, minutes: null, difficulty: null, items: m.items, ingredients, steps: [] as string[], kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g, photoUrl: (m.photo_url as string | null) ?? null, note: '' }];
 }
 
 /** Per-person extras on a recipe: in the plan (and by whom), and marked with the heart. */
@@ -98,7 +99,7 @@ nutrition.get('/meals/:id/options', async (req, res) => {
   const log = await db.prepare('SELECT option_id, free, free_note FROM meal_logs WHERE meal_id = ? AND date = ?').get(m.id, date) as R | undefined;
   const coach = m.author_id && m.author_id !== req.userId ? await userCard(m.author_id) : null;
   res.json({
-    meal: { id: m.id, time: m.time, name: m.name, kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g },
+    meal: { id: m.id, time: m.time, name: m.name, kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g, note: (m.note as string) ?? '' },
     coach, options: await optionsOf(m), done: !!log, chosenOptionId: log?.option_id ?? null, free: !!log?.free, freeNote: (log?.free_note as string | null) ?? null, freeWeek: await freeWeek(req.userId, date),
   });
 });
@@ -111,13 +112,16 @@ nutrition.get('/nutrition/day', async (req, res) => {
     const opt = log?.option_id ? (await db.prepare('SELECT * FROM meal_options WHERE id = ?').get(log.option_id) as R | undefined) : undefined;
     const chosen = opt ? await optionDto(opt) : null;
     const optionsCount = (await db.prepare('SELECT COUNT(*) AS n FROM meal_options WHERE meal_id = ?').get(m.id) as R).n as number;
+    // Picture of the dish: the option eaten, else the meal's own, else its first option with one.
+    const firstPhoto = chosen?.photoUrl ?? (m.photo_url as string | null) ?? ((await db.prepare(`SELECT COALESCE(o.photo_url, r.photo_url) AS p FROM meal_options o LEFT JOIN recipes r ON r.id = o.recipe_id
+      WHERE o.meal_id = ? AND COALESCE(o.photo_url, r.photo_url) IS NOT NULL ORDER BY o.is_default DESC, o.position, o.id LIMIT 1`).get(m.id) as R | undefined)?.p as string | undefined) ?? null;
     // A finished meal counts with the macros of the option actually eaten; a free meal is outside the plan and is not counted.
     const free = !!log?.free;
     const src = free ? { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 } : chosen ?? { kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g };
     return {
       free, freeNote: (log?.free_note as string | null) ?? null,
       id: m.id, time: m.time, name: m.name, items: free ? (log?.free_note || 'Refeição livre') : chosen ? chosen.items : m.items, kcal: src.kcal, proteinG: src.proteinG, carbsG: src.carbsG, fatG: src.fatG,
-      byMe: m.author_id === req.userId, done: !!log, chosenTitle: chosen?.title ?? null, optionsCount: Math.max(1, optionsCount), photoUrl: (log?.photo_url as string | null) ?? null,
+      byMe: m.author_id === req.userId, done: !!log, chosenTitle: chosen?.title ?? null, optionsCount: Math.max(1, optionsCount), photoUrl: (log?.photo_url as string | null) ?? null, dishPhoto: firstPhoto,
     };
   }));
   const eaten = meals.filter((m) => m.done).reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.proteinG, c: a.c + m.carbsG, f: a.f + m.fatG }), { kcal: 0, p: 0, c: 0, f: 0 });

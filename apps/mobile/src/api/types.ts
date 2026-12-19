@@ -54,7 +54,7 @@ export type LastSets = { date: string | null; sets: { setNumber: number; reps: n
 export type NutritionDay = {
   date: string; coach: UserCard | null; note: string; target: { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number } | null;
   eaten: { kcal: number; proteinG: number; carbsG: number; fatG: number }; waterMl: number; nextMealId: number | null; freeWeek?: FreeWeek;
-  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean; chosenTitle?: string | null; optionsCount?: number; photoUrl?: string | null; free?: boolean; freeNote?: string | null }[];
+  meals: { id: number; time: string; name: string; items: string; kcal: number; proteinG: number; carbsG: number; fatG: number; byMe: boolean; done: boolean; chosenTitle?: string | null; optionsCount?: number; photoUrl?: string | null; dishPhoto?: string | null; free?: boolean; freeNote?: string | null }[];
 };
 
 export type Measurement = { id: number; date: string; source: string; weightKg: number | null; bodyFatPct: number | null; muscleKg: number | null; fatKg: number | null; waterPct: number | null; waistCm: number | null; hipCm: number | null; armCm: number | null; thighCm: number | null;
@@ -105,12 +105,12 @@ export type ProDashboard = {
 
 export type WeekDay = { date: string; count: number; types: string[]; isToday: boolean; isFuture: boolean };
 
-export type Ingredient = { name: string; measure: string; grams: string; kcal: number; proteinG: number; carbsG: number; fatG: number };
+export type Ingredient = { name: string; measure: string; grams: string; kcal: number; proteinG: number; carbsG: number; fatG: number; alt?: string };
 export type Macros = { kcal: number; proteinG: number; carbsG: number; fatG: number };
-export type Recipe = Macros & { id: number; name: string; category: string; minutes: number; difficulty: string; portion: string; tip: string; ingredients: Ingredient[]; steps: string[]; byLibrary: boolean; inPlan?: boolean; planAuthor?: string | null; favorite?: boolean; planMeal?: { id: number; name: string; optionId: number; optionIndex: number } | null };
+export type Recipe = Macros & { id: number; name: string; category: string; minutes: number; difficulty: string; portion: string; tip: string; ingredients: Ingredient[]; steps: string[]; byLibrary: boolean; photoUrl?: string | null; inPlan?: boolean; planAuthor?: string | null; favorite?: boolean; planMeal?: { id: number; name: string; optionId: number; optionIndex: number } | null };
 export type RecipeSuggestion = { recipe: Recipe; meal: string; coach: UserCard; swapFor: string | null } | null;
-export type MealOption = Macros & { id: number | null; title: string; isDefault: boolean; recipeId: number | null; minutes: number | null; difficulty: string | null; items: string; ingredients: Ingredient[]; steps: string[] };
-export type MealOptions = { meal: Macros & { id: number; time: string; name: string }; coach: UserCard | null; options: MealOption[]; done: boolean; chosenOptionId: number | null; free?: boolean; freeNote?: string | null; freeWeek?: FreeWeek };
+export type MealOption = Macros & { id: number | null; title: string; isDefault: boolean; recipeId: number | null; minutes: number | null; difficulty: string | null; items: string; ingredients: Ingredient[]; steps: string[]; photoUrl?: string | null; note?: string };
+export type MealOptions = { meal: Macros & { id: number; time: string; name: string; note?: string }; coach: UserCard | null; options: MealOption[]; done: boolean; chosenOptionId: number | null; free?: boolean; freeNote?: string | null; freeWeek?: FreeWeek };
 
 // ------------------------------------------------------------------ professional: prescribing
 export type CoachKind = 'training' | 'nutrition';

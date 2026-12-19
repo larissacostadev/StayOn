@@ -9,6 +9,7 @@
     "db:reset": "tsx src/db/seed.ts --reset",
     "demo:add": "tsx src/db/seed.ts --add-demo",
     "demo:remove": "tsx src/db/seed.ts --remove-demo",
+    "dieta:minha": "tsx src/db/my-diet.ts",
     "db:backup": "tsx src/db/backup.ts",
     "build:web": "npm ci --prefix ../mobile && cd ../mobile && EXPO_PUBLIC_API_URL= EXPO_NO_TELEMETRY=1 npx expo export --platform web --output-dir ../api/web",
     "typecheck": "tsc --noEmit",

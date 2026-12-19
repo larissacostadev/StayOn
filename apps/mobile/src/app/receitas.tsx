@@ -61,7 +61,7 @@ export default function Receitas() {
           {shown.map((r) => (
             <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.kcal} quilocalorias por porção${r.inPlan ? ', do seu plano' : ''}`} onPress={() => open(r.id)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, paddingRight: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, opacity: pressed ? 0.85 : 1 })}>
-              <FoodTile category={r.category} size={80} />
+              <FoodTile category={r.category} size={80} photo={r.photoUrl} />
               <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                 <T style={{ fontSize: 12, fontFamily: fonts.semibold }} tone="muted">{r.category} · {r.minutes} min</T>
                 <T style={{ fontFamily: fonts.bold, fontSize: 16 }}>{r.name}</T>

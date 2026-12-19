@@ -159,9 +159,9 @@ export async function syncFoods(): Promise<void> {
 /** Library recipes are kept in code (db/recipes.ts) and upserted by slug. */
 export async function syncRecipes(): Promise<void> {
   if (!RECIPES.length) return;
-  await db.prepare(`INSERT INTO recipes (author_id, slug, name, category, minutes, difficulty, portion, ingredients, steps, tip) VALUES ${RECIPES.map(() => '(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
-    ON DUPLICATE KEY UPDATE name = VALUES(name), category = VALUES(category), minutes = VALUES(minutes), difficulty = VALUES(difficulty), portion = VALUES(portion), ingredients = VALUES(ingredients), steps = VALUES(steps), tip = VALUES(tip)`)
-    .run(RECIPES.flatMap((r) => [r.key, r.name, r.category, r.minutes, r.difficulty, r.portion, JSON.stringify(r.ingredients), JSON.stringify(r.steps), r.tip ?? '']));
+  await db.prepare(`INSERT INTO recipes (author_id, slug, name, category, minutes, difficulty, portion, ingredients, steps, tip, photo_url) VALUES ${RECIPES.map(() => '(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
+    ON DUPLICATE KEY UPDATE name = VALUES(name), category = VALUES(category), minutes = VALUES(minutes), difficulty = VALUES(difficulty), portion = VALUES(portion), ingredients = VALUES(ingredients), steps = VALUES(steps), tip = VALUES(tip), photo_url = VALUES(photo_url)`)
+    .run(RECIPES.flatMap((r) => [r.key, r.name, r.category, r.minutes, r.difficulty, r.portion, JSON.stringify(r.ingredients), JSON.stringify(r.steps), r.tip ?? '', r.photo ?? null]));
 }
 
 /** The StayOn exercise library lives in code (db/exercise-library.ts); missing entries are added by name. */

@@ -62,7 +62,7 @@ export default function Receita() {
           onPress={() => fav.mutate(!isFav, { onError: (e) => toast(e.message, 'error') })} />
       } />
       <View>
-        <FoodTile category={r.category} height={200} radius={24} />
+        <FoodTile category={r.category} height={220} radius={24} photo={r.photoUrl} />
         {r.inPlan ? <View style={{ position: 'absolute', top: 12, left: 12 }}><PlanTag author={r.planAuthor} /></View> : null}
       </View>
       <Row gap={8} wrap>

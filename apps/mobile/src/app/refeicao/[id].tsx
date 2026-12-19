@@ -9,7 +9,7 @@ import { Field } from '@/components/Controls';
 import { ErrorState, Loading, Sheet, useToast } from '@/components/Feedback';
 import { Icon } from '@/components/Icon';
 import { Hero, Note, Row, Screen, TopBar } from '@/components/Layout';
-import { FoodTile, Stepper, TACO_NOTE } from '@/components/Nutrition';
+import { Accordion, FoodTile, NoteText, Stepper, TACO_NOTE } from '@/components/Nutrition';
 import { T } from '@/components/Text';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -57,7 +57,7 @@ export default function RefeicaoEscolher() {
           return (
             <Pressable key={o.id ?? `m${i}`} accessibilityRole="button" accessibilityLabel={`${o.title}, ${o.kcal} quilocalorias, ${o.proteinG} gramas de proteína${chosen ? ', escolhida hoje' : ''}`} onPress={() => open(o, i)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, paddingRight: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: chosen ? 2 : 1, borderColor: chosen ? brand.accent : t.border, opacity: pressed ? 0.85 : 1 })}>
-              <FoodTile category={o.recipeId ? null : 'Café da manhã'} size={72} />
+              <FoodTile category={o.recipeId ? null : 'Café da manhã'} size={72} photo={o.photoUrl} />
               <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                 <T style={{ fontFamily: fonts.bold, fontSize: 16 }}>{o.title}</T>
                 <T v="caption" tone="text2" numberOfLines={2}>{o.items}</T>
@@ -76,6 +76,9 @@ export default function RefeicaoEscolher() {
           );
         })}
       </View>
+      {meal.note ? (
+        <Accordion icon="comment" title={coach ? `Orientações de ${firstName(coach.name)}` : 'Orientações'} sub="Vale para todas as opções desta refeição"><NoteText text={meal.note} /></Accordion>
+      ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel={`Refeição livre. ${fw.used} de ${fw.allowed} usadas nesta semana`} onPress={() => { setFreeNote(savedNote ?? ''); setFreeOpen(true); }}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: t.surface, borderWidth: free ? 2 : 1, borderStyle: free ? 'solid' : 'dashed', borderColor: free ? brand.sunrise : t.border, opacity: pressed ? 0.85 : 1 })}>
         <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: brand.peach, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={24} color={brand.sunrise} /></View>
