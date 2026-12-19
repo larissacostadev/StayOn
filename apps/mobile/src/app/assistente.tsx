@@ -39,7 +39,7 @@ function ConsentCard({ provider, onAllow, busy }: { provider: string; onAllow: (
   );
 }
 
-const SUGGESTIONS = ['Como foi a minha semana?', 'Qual é o meu treino de hoje?', 'Quanto falta para o 10 km?', 'O que comer antes do treino?'];
+const SUGGESTIONS = ['Como foi a minha semana?', 'Como está minha força?', 'Qual é o meu treino de hoje?', 'Quanto falta para o 10 km?', 'O que comer antes do treino?'];
 
 function Cards({ cards }: { cards: AiCard[] }) {
   const t = useTheme();

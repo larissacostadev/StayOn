@@ -31,11 +31,20 @@ function Forca({ rows }: { rows: StrengthRow[] }) {
   const [all, setAll] = useState(false);
   if (!rows.length) return null;
   const shown = all ? rows : rows.slice(0, 5);
+  const recs = rows.filter((r) => r.newRecord);
   const kg = (v: number) => `${num(v, v % 1 ? 1 : 0)} kg`;
   return (
     <Card gap={6}>
       <H2 right={<Row gap={6}><Icon name="dumbbell" size={16} color={t.text} /><T style={{ fontSize: 13, fontFamily: fonts.semibold }}>Musculação</T></Row>}>Força</H2>
       <T v="caption" tone="muted" style={{ marginBottom: 4 }}>Maior carga de cada semana, últimos 4 meses. Toque para ver o gráfico.</T>
+      {recs.length ? (
+        <Row gap={10} style={{ padding: 12, borderRadius: 16, backgroundColor: t.okBg, borderWidth: 1.5, borderColor: brand.sunrise, marginBottom: 4 }}>
+          <Icon name="trophy" size={22} color={brand.sunrise} />
+          <T v="bodyS" style={{ flex: 1 }}>
+            <T v="bodyS" style={{ fontFamily: fonts.bold }}>{recs.length === 1 ? 'Recorde novo' : `${recs.length} recordes novos`}</T> no último treino de cada um: {recs.slice(0, 3).map((r) => `${r.name} ${kg(r.lastKg)}`).join(', ')}{recs.length > 3 ? '…' : ''}. Você evoluiu.
+          </T>
+        </Row>
+      ) : null}
       {shown.map((r) => {
         const up = r.lastKg - r.firstKg;
         return (
@@ -50,7 +59,12 @@ function Forca({ rows }: { rows: StrengthRow[] }) {
             <Spark values={r.points.map((p) => p.maxLoad)} color={up >= 0 ? brand.accent : t.brasaText} width={56} height={26} />
             <View style={{ alignItems: 'flex-end', gap: 3, minWidth: 64 }}>
               <T style={{ fontFamily: fonts.display, fontSize: 18 }}>{kg(r.lastKg)}</T>
-              {r.points.length > 1 && up !== 0 ? <Delta text={signed(up, up % 1 ? 1 : 0, ' kg')} good={up > 0} /> : r.lastKg >= r.recordKg ? <T v="caption" tone="muted">recorde</T> : null}
+              {r.newRecord ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: brand.sunrise }}>
+                  <Icon name="trophy" size={11} color="#FFFFFF" strokeWidth={2.6} />
+                  <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFFFFF' }}>Recorde</T>
+                </View>
+              ) : r.points.length > 1 && up !== 0 ? <Delta text={signed(up, up % 1 ? 1 : 0, ' kg')} good={up > 0} /> : r.lastKg >= r.recordKg ? <T v="caption" tone="muted">recorde</T> : null}
             </View>
           </Pressable>
         );

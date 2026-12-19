@@ -122,3 +122,48 @@ export async function achievementsOf(userId: number) {
 }
 
 export function jsonField<T>(v: unknown, f: T) { return parseJson<T>(v, f); }
+
+export type StrengthRow = {
+  exerciseId: number; name: string; muscleGroup: string; mediaUrl: string | null; sessions: number;
+  points: { date: string; maxLoad: number }[]; firstKg: number; lastKg: number; recordKg: number; lastDate: string;
+  /** Best load before the latest session, and whether that session beat it (a new record). */
+  prevBestKg: number | null; newRecord: boolean;
+};
+
+/**
+ * Strength over the last `days`: each exercise trained with load, its weekly best, first and latest
+ * of those, the record, and whether the latest session set a new record. Most trained first.
+ */
+export async function strengthOf(userId: number, days = 120): Promise<StrengthRow[]> {
+  const from = addDays(today(), -days);
+  // Best load per exercise per day, all history: records need what came before the window too.
+  const daily = await db.prepare(`SELECT exercise_id AS id, session_date AS date, MAX(load_kg) AS kg FROM set_logs
+    WHERE user_id = ? AND done = 1 AND load_kg IS NOT NULL AND load_kg > 0 GROUP BY exercise_id, session_date ORDER BY session_date`).all(userId) as { id: number; date: string; kg: number }[];
+  const by = new Map<number, { date: string; kg: number }[]>();
+  for (const d of daily) by.set(d.id, [...(by.get(d.id) ?? []), { date: d.date, kg: Number(d.kg) }]);
+  const ids = [...by.keys()].filter((id) => by.get(id)!.some((d) => d.date >= from));
+  if (!ids.length) return [];
+  const ex = new Map((await db.prepare(`SELECT id, name, muscle_group, media_url FROM exercises WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids) as Record<string, any>[]).map((e) => [e.id, e]));
+  const weekKey = (iso: string) => weekStart(iso);
+  const out: StrengthRow[] = [];
+  for (const id of ids) {
+    const e = ex.get(id); if (!e) continue;
+    const all = by.get(id)!;
+    const recent = all.filter((d) => d.date >= from);
+    const weeks = new Map<string, { date: string; maxLoad: number }>();
+    for (const d of recent) {
+      const k = weekKey(d.date); const w = weeks.get(k);
+      if (!w) weeks.set(k, { date: d.date, maxLoad: d.kg }); else w.maxLoad = Math.max(w.maxLoad, d.kg);
+    }
+    const points = [...weeks.values()];
+    const last = all[all.length - 1];
+    const before = all.slice(0, -1);
+    const prevBestKg = before.length ? Math.max(...before.map((d) => d.kg)) : null;
+    out.push({
+      exerciseId: id, name: e.name, muscleGroup: e.muscle_group, mediaUrl: e.media_url, sessions: recent.length, points,
+      firstKg: points[0].maxLoad, lastKg: points[points.length - 1].maxLoad, recordKg: Math.max(...all.map((d) => d.kg)), lastDate: last.date,
+      prevBestKg, newRecord: prevBestKg != null && last.kg > prevBestKg,
+    });
+  }
+  return out.sort((a, b) => b.sessions - a.sessions || b.lastDate.localeCompare(a.lastDate));
+}

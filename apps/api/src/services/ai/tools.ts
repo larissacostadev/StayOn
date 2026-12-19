@@ -1,7 +1,7 @@
 import { db } from '../../db/index.js';
 import { addDays, today, weekStart } from '../../lib/util.js';
 import { hasConsent } from '../consent.js';
-import { dayStreak, levelOf, modalitySummary, personalRecords, weekSummary } from '../stats.js';
+import { dayStreak, levelOf, modalitySummary, personalRecords, strengthOf, weekSummary } from '../stats.js';
 import { healthDaily } from '../../routes/health.js';
 import type { ToolDef } from './llm.js';
 
@@ -91,6 +91,18 @@ export const TOOLS: Tool[] = [
       const r = await personalRecords(u);
       const f = (x: { time: number; date: string } | null) => (x ? { tempo: mmss(x.time), data: x.date } : null);
       return { km1: f(r.k1), km5: f(r.k5), km10: f(r.k10), meia: f(r.half), maior_distancia: r.longest ? { km: km(r.longest.m), data: r.longest.date } : null };
+    },
+  },
+  {
+    name: 'forca_musculacao',
+    description: 'Evolução de força na musculação: para cada exercício feito com carga no período, a maior carga da primeira e da última semana, o recorde, se a última sessão bateu recorde e quantas sessões teve. Use para perguntas sobre carga, peso, força ou evolução nos exercícios.',
+    parameters: { type: 'object', properties: { dias: { type: 'integer', description: 'Período em dias, de 14 a 365. Padrão 120.' }, exercicio: { type: 'string', description: 'Parte do nome de um exercício, para filtrar (ex.: "leg press").' } } },
+    run: async (u, a) => {
+      const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const f = typeof a.exercicio === 'string' && a.exercicio.trim() ? norm(a.exercicio.trim()) : null;
+      const rows = (await strengthOf(u, int(a.dias, 120, 14, 365))).filter((r) => !f || norm(r.name).includes(f)).slice(0, 15);
+      return rows.map((r) => ({ exercicio: r.name, grupo: r.muscleGroup, sessoes: r.sessions, primeira_semana_kg: r.firstKg, ultima_semana_kg: r.lastKg,
+        variacao_kg: Math.round((r.lastKg - r.firstKg) * 10) / 10, recorde_kg: r.recordKg, recorde_anterior_kg: r.prevBestKg, bateu_recorde_na_ultima: r.newRecord, ultima_vez: r.lastDate }));
     },
   },
   {

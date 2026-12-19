@@ -14,7 +14,7 @@ import { T } from '@/components/Text';
 import { brDate, num } from '@/lib/format';
 import { gymSession } from '@/lib/session';
 import { restLabel } from '@/lib/workout';
-import { fonts } from '@/theme/tokens';
+import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Tab = 'how' | 'muscles' | 'history';
@@ -25,6 +25,8 @@ const planOf = (it: WorkoutItem, n: number) => {
   return p ? { reps: p.reps, loadKg: p.loadKg } : { reps: it.reps, loadKg: it.targetLoadKg };
 };
 const kgStr = (v: number | null | undefined) => (v == null ? '' : num(v, v % 1 ? 1 : 0));
+/** A light fill of an accent color behind the kg field. */
+const alphaBg = (hex: string) => `${hex}1F`;
 const kgNum = (s: string) => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : null; };
 
 export default function ExercicioScreen() {
@@ -54,7 +56,10 @@ export default function ExercicioScreen() {
       for (let n = 1; n <= total; n++) {
         if (next[n] !== undefined) continue;
         const l = logs.find((x) => x.setNumber === n);
-        next[n] = kgStr(l?.loadKg ?? planOf(it, n).loadKg ?? last.data?.sets.find((x) => x.setNumber === n)?.loadKg ?? null);
+        // Suggest the last weight lifted: this set last time, else the last set done then, else the plan.
+        const prevSets = (last.data?.sets ?? []).filter((x) => x.loadKg != null);
+        const lastTime = prevSets.find((x) => x.setNumber === n)?.loadKg ?? prevSets[prevSets.length - 1]?.loadKg ?? null;
+        next[n] = kgStr(l?.loadKg ?? lastTime ?? planOf(it, n).loadKg ?? null);
       }
       return next;
     });
@@ -67,13 +72,26 @@ export default function ExercicioScreen() {
   const nowSet = Array.from({ length: total }, (_, i) => i + 1).find((n) => !isDone(n));
   const next = items[idx + 1];
   const setLog = (n: number, done: boolean) => log.mutateAsync({ workoutItemId: it.id, setNumber: n, reps: repsNum(planOf(it, n).reps), loadKg: kgNum(loads[n] ?? ''), done });
-  const toggle = (n: number) => setLog(n, !isDone(n)).catch((e: Error) => toast(e.message, 'error'));
+  /** How set n compares: a new record (above the best before today), or up from this set last time. */
+  const evo = (n: number): { kind: 'record' | 'up'; gain: number; from: number } | null => {
+    const v = kgNum(loads[n] ?? '');
+    if (v == null || v <= 0) return null;
+    const best = last.data?.bestKg ?? null;
+    if (best != null && v > best) return { kind: 'record', gain: v - best, from: best };
+    const prevKg = last.data?.sets.find((x) => x.setNumber === n)?.loadKg ?? null;
+    return prevKg != null && v > prevKg ? { kind: 'up', gain: v - prevKg, from: prevKg } : null;
+  };
+  const cheer = (n: number) => {
+    const e = evo(n); if (!e) return;
+    toast(e.kind === 'record' ? `🏆 Novo recorde: ${loads[n]} kg! Antes era ${kgStr(e.from)} kg.` : `Você evoluiu: +${kgStr(e.gain)} kg em relação à última vez.`);
+  };
+  const toggle = (n: number) => { const was = isDone(n); setLog(n, !was).then(() => { if (!was) cheer(n); }).catch((e: Error) => toast(e.message, 'error')); };
 
   const goExercise = (target: WorkoutItem) => router.replace({ pathname: '/exercicio/[itemId]', params: { itemId: String(target.id), workoutId: String(workoutId) } });
   const skip = () => (next ? goExercise(next) : router.back());
   const doneAndRest = async () => {
     if (!nowSet) return next ? goExercise(next) : router.back();
-    try { await setLog(nowSet, true); } catch (e) { return toast((e as Error).message, 'error'); }
+    try { await setLog(nowSet, true); cheer(nowSet); } catch (e) { return toast((e as Error).message, 'error'); }
     const remaining = nowSet < total;
     if (!remaining && !next) { toast('Último exercício feito. Finalize o treino.'); return router.back(); }
     const nextLabel = remaining ? `${it.name} · série ${nowSet + 1}` : `${next!.name} · série 1`;
@@ -85,6 +103,8 @@ export default function ExercicioScreen() {
   const nowMax = Math.max(0, ...Object.values(loads).map((v) => kgNum(v) ?? 0));
   const prevWeek = last.data?.previousWeekMaxKg ?? null;
   const gain = prevWeek && nowMax > prevWeek ? nowMax - prevWeek : 0;
+  const evos = Array.from({ length: total }, (_, i) => evo(i + 1)).filter((x): x is NonNullable<typeof x> => !!x);
+  const topEvo = evos.find((x) => x.kind === 'record') ?? evos.sort((x, y) => y.gain - x.gain)[0] ?? null;
 
   return (
     <Screen bottom={
@@ -138,23 +158,43 @@ export default function ExercicioScreen() {
         </Row>
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const ok = isDone(n);
+          const now = n === nowSet;
           const prev = last.data?.sets.find((x) => x.setNumber === n);
+          const e = evo(n);
+          const tone = e?.kind === 'record' ? brand.sunrise : e ? brand.accent : null;
           return (
-            <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 16, backgroundColor: n === nowSet ? t.surfaceSunk : 'transparent' }}>
-              <T style={{ width: 26, fontFamily: fonts.display, fontSize: 20 }} tone="muted">{n}</T>
+            <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 16,
+              backgroundColor: ok ? t.okBg : now ? t.surfaceSunk : 'transparent', borderWidth: now ? 2 : 0, borderColor: brand.ouroDeep }}>
+              <View style={{ width: 30, alignItems: 'center', gap: 1 }}>
+                <T style={{ fontFamily: fonts.display, fontSize: 20 }} tone={now || ok ? undefined : 'muted'}>{n}</T>
+                {now ? <T style={{ fontSize: 9, fontFamily: fonts.bold, color: brand.ouroDeep }}>AGORA</T> : null}
+              </View>
               <View style={{ flex: 1, gap: 1 }}>
-                <T style={{ fontSize: 15, fontFamily: fonts.semibold }}>{planOf(it, n).reps} reps</T>
+                <T style={{ fontSize: 15, fontFamily: fonts.semibold, textDecorationLine: ok ? 'line-through' : 'none' }}>{planOf(it, n).reps} reps</T>
                 <T style={{ fontSize: 12 }} tone="muted">{prev ? `Última vez: ${prev.loadKg != null ? `${kgStr(prev.loadKg)} kg × ` : ''}${prev.reps ?? '—'}` : 'Sem registro anterior'}</T>
               </View>
-              <Row gap={4}>
-                <TextInput value={loads[n] ?? ''} onChangeText={(v) => setLoads((o) => ({ ...o, [n]: v }))} onEndEditing={() => { if (ok) setLog(n, true).catch(() => {}); }}
-                  placeholder="kg" placeholderTextColor={t.faint} keyboardType="decimal-pad" accessibilityLabel={`Peso da série ${n} em kg`}
-                  style={{ width: 76, height: 46, borderRadius: 14, backgroundColor: t.surfaceSunk, borderWidth: 1, borderColor: t.borderStrong, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 16, color: t.text }} />
-                <T v="caption" tone="muted">kg</T>
-              </Row>
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ok }} accessibilityLabel={ok ? `Série ${n} feita` : `Marcar série ${n}`} onPress={() => toggle(n)}>
-                {ok ? <GradientBox style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={22} strokeWidth={3} /></GradientBox>
-                  : <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: t.surface, borderWidth: 2, borderColor: t.borderStrong }} />}
+              <View style={{ alignItems: 'center' }}>
+                {e ? (
+                  <View accessibilityLabel={e.kind === 'record' ? 'Novo recorde' : `Mais ${kgStr(e.gain)} kg que da última vez`}
+                    style={{ position: 'absolute', top: -11, zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: tone! }}>
+                    <Icon name={e.kind === 'record' ? 'trophy' : 'trend'} size={11} color="#FFFFFF" strokeWidth={2.6} />
+                    <T style={{ fontSize: 10, fontFamily: fonts.bold, color: '#FFFFFF' }}>{e.kind === 'record' ? 'Recorde' : `+${kgStr(e.gain)}`}</T>
+                  </View>
+                ) : null}
+                <Row gap={4}>
+                  <TextInput value={loads[n] ?? ''} onChangeText={(v) => setLoads((o) => ({ ...o, [n]: v }))} onEndEditing={() => { if (ok) setLog(n, true).catch(() => {}); }}
+                    placeholder="kg" placeholderTextColor={t.faint} keyboardType="decimal-pad" accessibilityLabel={`Peso da série ${n} em kg`}
+                    style={{ width: 76, height: 46, borderRadius: 14, backgroundColor: tone ? alphaBg(tone) : t.surfaceSunk, borderWidth: tone ? 2 : 1, borderColor: tone ?? t.borderStrong, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 16, color: t.text }} />
+                  <T v="caption" tone="muted">kg</T>
+                </Row>
+              </View>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ok }} accessibilityLabel={ok ? `Série ${n} feita. Toque para desmarcar` : `Marcar série ${n} como feita`} hitSlop={6} onPress={() => toggle(n)}>
+                {ok ? <GradientBox style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={24} strokeWidth={3} /></GradientBox>
+                  : (
+                    <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: t.surface, borderWidth: 2, borderColor: now ? brand.ouroDeep : t.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name="check" size={22} strokeWidth={2.6} color={now ? brand.ouroDeep : t.faint} />
+                    </View>
+                  )}
               </Pressable>
             </View>
           );
@@ -163,7 +203,16 @@ export default function ExercicioScreen() {
           <T style={{ fontSize: 14, fontFamily: fonts.semibold }}>+ Série extra</T>
         </Pressable>
       </Card>
-      {gain > 0 ? (
+      {topEvo ? (
+        <Row gap={10} style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: t.okBg, borderWidth: 1.5, borderColor: topEvo.kind === 'record' ? brand.sunrise : brand.accent }}>
+          <Icon name={topEvo.kind === 'record' ? 'trophy' : 'trend'} size={22} color={topEvo.kind === 'record' ? brand.sunrise : brand.accent} />
+          <T v="bodyS" style={{ flex: 1 }}>
+            {topEvo.kind === 'record'
+              ? <>Novo recorde! <T v="bodyS" style={{ fontFamily: fonts.bold }}>{kgStr(topEvo.from + topEvo.gain)} kg</T>, antes era {kgStr(topEvo.from)} kg. Você evoluiu.</>
+              : <>Você evoluiu: <T v="bodyS" style={{ fontFamily: fonts.bold }}>+{kgStr(topEvo.gain)} kg</T> em relação à última vez.</>}
+          </T>
+        </Row>
+      ) : gain > 0 ? (
         <Row gap={10} style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: t.okBg }}>
           <Icon name="trend" size={20} color={t.okText} />
           <T v="bodyS" style={{ flex: 1 }}>Você está usando <T v="bodyS" style={{ fontFamily: fonts.bold }}>+{kgStr(gain)} kg</T> que na semana passada.</T>

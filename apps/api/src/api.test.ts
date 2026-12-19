@@ -163,6 +163,19 @@ test('exercícios e treinos: CRUD, séries e conclusão', async () => {
   assert.equal(row.lastKg, 22.5);
   assert.equal(row.points.length, 1);
   assert.ok(!strength.data.some((x: { exerciseId: number }) => x.exerciseId === ex.data.id), 'sem carga não aparece');
+  // A past session at 20 kg: today's 22.5 kg is a new record, and /last says what the record was.
+  const { db } = await import('./db/index.js');
+  const me = { data: await db.prepare("SELECT u.id FROM users u JOIN profiles p ON p.user_id = u.id WHERE p.username = 'biamartins'").get() as { id: number } };
+  await db.prepare('INSERT INTO set_logs (user_id, exercise_id, session_date, set_number, reps, load_kg, done) VALUES (?, ?, ?, 1, 10, 20, 1)').run(me.data.id, lib.data[0].id, addDays(today(), -10));
+  const rec = (await api('/strength')).data.find((x: { exerciseId: number }) => x.exerciseId === lib.data[0].id);
+  assert.equal(rec.prevBestKg, 20);
+  assert.equal(rec.newRecord, true);
+  assert.equal(rec.firstKg, 20);
+  assert.equal((await api(`/exercises/${lib.data[0].id}/last`)).data.bestKg, 20);
+  const { TOOLS } = await import('./services/ai/tools.js');
+  const tool = await TOOLS.find((x) => x.name === 'forca_musculacao')!.run(me.data.id, { exercicio: lib.data[0].name }) as { bateu_recorde_na_ultima: boolean; variacao_kg: number }[];
+  assert.equal(tool[0].bateu_recorde_na_ultima, true);
+  assert.equal(tool[0].variacao_kg, 2.5);
 
   const act = await api('/activities', { method: 'POST', json: { type: 'gym', title: 'Treino E', durationS: 1800, workoutId: w.data.id } });
   assert.equal(act.status, 201);

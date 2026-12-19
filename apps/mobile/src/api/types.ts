@@ -50,9 +50,9 @@ export type PlanWeek = { start: string; days: { date: string; weekday: number; i
 
 export type SetLog = { workoutItemId: number; setNumber: number; reps: number | null; loadKg: number | null; done: number };
 /** One exercise in the Força overview: weekly best load over the last months. */
-export type StrengthRow = { exerciseId: number; name: string; muscleGroup: string; mediaUrl: string | null; sessions: number; points: { date: string; maxLoad: number }[]; firstKg: number; lastKg: number; recordKg: number; lastDate: string };
+export type StrengthRow = { exerciseId: number; name: string; muscleGroup: string; mediaUrl: string | null; sessions: number; points: { date: string; maxLoad: number }[]; firstKg: number; lastKg: number; recordKg: number; lastDate: string; prevBestKg: number | null; newRecord: boolean };
 export type ExerciseStats = { record: { loadKg: number; reps: number | null; date: string } | null; months: { month: string; maxLoad: number | null; maxReps: number | null }[]; weeks: { date: string; maxLoad: number | null; maxReps: number | null }[] };
-export type LastSets = { date: string | null; sets: { setNumber: number; reps: number | null; loadKg: number | null }[]; previousWeekMaxKg?: number | null };
+export type LastSets = { date: string | null; sets: { setNumber: number; reps: number | null; loadKg: number | null }[]; previousWeekMaxKg?: number | null; bestKg?: number | null };
 
 export type NutritionDay = {
   date: string; coach: UserCard | null; note: string; target: { kcal: number; proteinG: number; carbsG: number; fatG: number; waterMl: number } | null;

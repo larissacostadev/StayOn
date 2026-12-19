@@ -1,6 +1,7 @@
 import { db } from '../../db/index.js';
 import { today } from '../../lib/util.js';
 import { fmtNum, fmtPace, userFacts } from './context.js';
+import { strengthOf } from '../stats.js';
 import type { AiCard, AiContext, AiProvider, AiReply } from './types.js';
 
 type R = Record<string, any>;
@@ -35,6 +36,29 @@ export class DemoProvider implements AiProvider {
         title: s.title, subtitle: `${s.est_minutes ? `~${s.est_minutes} min · ` : ''}${i + 1}º`, route: s.workout_id ? `/treino/${s.workout_id}` : '/plano-semana',
       }));
       return { provider: this.name, content: `Hoje ${f.coachName ? `a ${coach} passou` : 'seu plano tem'} ${f.todaySessions.length === 1 ? 'uma sessão' : `${f.todaySessions.length} sessões`}${f.todaySessions.length > 1 ? ', nesta ordem' : ''}:`, cards: [{ type: 'links', items }] };
+    }
+
+    if (has(q, 'forca', 'carga', 'kg', 'peso que', 'quanto peguei', 'quanto pego', 'musculacao', 'leg', 'supino', 'agachamento')) {
+      const all = await strengthOf(ctx.userId);
+      const words = q.split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !['forca', 'carga', 'minha', 'como', 'esta', 'quanto', 'peguei', 'evolucao', 'musculacao', 'treino'].includes(w));
+      const pick = all.filter((r) => words.some((w) => norm(r.name).includes(w)));
+      const rows = (pick.length ? pick : all).slice(0, 5);
+      if (!rows.length) return { provider: this.name, content: 'Ainda não tenho cargas suas registradas. Durante o treino, anote o kg em cada série e marque como feita: aí eu acompanho a sua evolução de força.', cards: [] };
+      const kg = (v: number) => `${fmtNum(v)} kg`;
+      const ups = rows.filter((r) => r.lastKg > r.firstKg);
+      const recs = all.filter((r) => r.newRecord);
+      let text = pick.length === 1
+        ? `${rows[0].name}: ${rows[0].points.length > 1 ? `de ${kg(rows[0].firstKg)} para ${kg(rows[0].lastKg)} nos últimos meses` : `${kg(rows[0].lastKg)} na última vez`}. Seu recorde é ${kg(rows[0].recordKg)}.`
+        : `Nos últimos 4 meses, ${ups.length} de ${rows.length} dos seus exercícios mais feitos subiram de carga.`;
+      if (recs.length) text += ` Recorde novo na última sessão: ${recs.slice(0, 3).map((r) => `${r.name} (${kg(r.lastKg)})`).join(', ')}. 🏆`;
+      text += ' Na próxima vez, o app já sugere o último peso que você pegou.';
+      return {
+        provider: this.name, content: text,
+        cards: [
+          { type: 'stats', items: rows.slice(0, 3).map((r) => ({ label: r.name.toUpperCase().slice(0, 18), value: kg(r.lastKg), delta: r.lastKg !== r.firstKg ? `${r.lastKg > r.firstKg ? '+' : '−'}${fmtNum(Math.abs(r.lastKg - r.firstKg))} kg` : undefined })) },
+          { type: 'link', label: 'Ver a força no Progresso', route: '/progresso' },
+        ],
+      };
     }
 
     if (has(q, 'evolu', 'como foi', 'semana', 'mes', 'progresso', 'resumo')) {
