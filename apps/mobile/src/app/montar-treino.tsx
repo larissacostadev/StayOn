@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { api } from '@/api/client';
-import { qk, useDeleteWorkout, useSaveWorkout, useWorkout } from '@/api/hooks';
+import { qk, useDeleteWorkout, usePlan, useSaveWorkout, useWorkout } from '@/api/hooks';
 import type { Exercise, SetPlan, Workout } from '@/api/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, IconButton } from '@/components/Button';
@@ -38,31 +38,51 @@ const summary = (rows: SetRow[]) => {
 const MODALITIES = [{ label: 'Musculação', icon: 'dumbbell' }, { label: 'Funcional', icon: 'kettle' }, { label: 'Corrida', icon: 'run' }] as const;
 let seq = 0;
 const cell = { flex: 1, minWidth: 0, width: 0, height: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12, fontFamily: fonts.semibold, fontSize: 16, textAlign: 'center' as const };
+/** A copy has the same exercises and sets, as new items of a new workout. */
+const copyOf = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `n${++seq}`, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, mediaFrames: i.mediaFrames, rows: rowsOf(i), restSeconds: i.restSeconds }));
+const copyName = (w: Workout) => `${w.name.replace(/ \(cópia\)$/, "")} (cópia)`.slice(0, 60);
 const fromWorkout = (w: Workout): Draft[] => (w.items ?? []).map((i) => ({ key: `i${i.id}`, itemId: i.id, exerciseId: i.exerciseId, name: i.name, mediaUrl: i.mediaUrl, mediaFrames: i.mediaFrames, rows: rowsOf(i), restSeconds: i.restSeconds }));
 
 export default function MontarTreino() {
-  const p = useLocalSearchParams<{ id?: string; clientId?: string }>();
+  const p = useLocalSearchParams<{ id?: string; clientId?: string; from?: string }>();
   const id = Number(p.id ?? 0);
   const clientId = Number(p.clientId ?? 0);
-  const w = useWorkout(id);
-  if (id && w.isLoading) return <Screen><TopBar title="EDITAR TREINO" /><Loading /></Screen>;
-  if (id && (w.isError && !w.data)) return <Screen><TopBar title="EDITAR TREINO" /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
-  return <Editor workout={id ? w.data! : null} clientId={clientId} />;
+  // ?from=ID opens a new workout already filled with a copy of that one.
+  const fromId = id ? 0 : Number(p.from ?? 0);
+  const w = useWorkout(id || fromId);
+  const title = id ? 'EDITAR TREINO' : 'NOVO TREINO';
+  if ((id || fromId) && w.isLoading) return <Screen><TopBar title={title} /><Loading /></Screen>;
+  if ((id || fromId) && (w.isError && !w.data)) return <Screen><TopBar title={title} /><ErrorState error={w.error} onRetry={() => w.refetch()} /></Screen>;
+  return <Editor workout={id ? w.data! : null} source={fromId ? w.data ?? null : null} clientId={clientId} />;
 }
 
 /** Builds a workout for yourself, or, with clientId, a professional prescribes it for a client. */
-function Editor({ workout, clientId }: { workout: Workout | null; clientId: number }) {
+function Editor({ workout, source, clientId }: { workout: Workout | null; source: Workout | null; clientId: number }) {
   const t = useTheme();
   const toast = useToast();
   const qc = useQueryClient();
   const saveW = useSaveWorkout();
   const delW = useDeleteWorkout();
-  const [name, setName] = useState(workout?.name ?? '');
-  const [modality, setModality] = useState(workout?.modality ?? 'Musculação');
+  const plan = usePlan();
+  const [name, setName] = useState(workout?.name ?? (source ? copyName(source) : ''));
+  const [modality, setModality] = useState(workout?.modality ?? source?.modality ?? 'Musculação');
   const [letter, setLetter] = useState(workout?.letter ?? '');
   const [weekday, setWeekday] = useState<number | null>(workout?.weekday ?? null);
-  const [items, setItems] = useState<Draft[]>(workout ? fromWorkout(workout) : []);
-  const [open, setOpen] = useState<string | null>(() => (workout?.items?.length ? `i${workout.items[0].id}` : null));
+  const [items, setItems] = useState<Draft[]>(() => (workout ? fromWorkout(workout) : source ? copyOf(source) : []));
+  const [open, setOpen] = useState<string | null>(() => items[0]?.key ?? null);
+  const [copying, setCopying] = useState<number | null>(null);
+  // Your workouts, to start a new one from a copy. Not when prescribing for a client.
+  const bases = !workout && !clientId ? (plan.data?.workouts ?? []).filter((x) => x.exerciseCount > 0) : [];
+  const startFrom = async (id: number) => {
+    setCopying(id);
+    try {
+      const src = await qc.fetchQuery({ queryKey: qk.workout(id), queryFn: () => api<Workout>(`/workouts/${id}`) });
+      const drafts = copyOf(src);
+      setItems(drafts); setOpen(drafts[0]?.key ?? null); setModality(src.modality); setErr(null);
+      if (!name.trim() || bases.some((b) => name === copyName(b))) setName(copyName(src));
+      toast(`${drafts.length} exercícios copiados. Ajuste o que quiser.`);
+    } catch (e) { toast((e as Error).message, 'error'); } finally { setCopying(null); }
+  };
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -154,6 +174,15 @@ function Editor({ workout, clientId }: { workout: Workout | null; clientId: numb
             <Row gap={8} wrap>{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((l, i) => <Chip key={l} label={l} on={weekday === i} onPress={() => setWeekday(weekday === i ? null : i)} />)}</Row>
           </View>
         </>
+      ) : null}
+      {bases.length && !items.length ? (
+        <View style={{ gap: 8 }}>
+          <T style={{ fontSize: 13, fontFamily: fonts.semibold }} tone="text2">Começar de um treino seu</T>
+          <Row gap={8} wrap>
+            {bases.map((b) => <Chip key={b.id} icon="copy" label={copying === b.id ? 'Copiando…' : b.letter ? `${b.letter} · ${b.name}` : b.name} onPress={() => { if (!copying) startFrom(b.id); }} />)}
+          </Row>
+          <T v="caption" tone="muted">Copia os exercícios e as séries. O treino original não muda.</T>
+        </View>
       ) : null}
       {items.length ? <T v="label" tone="muted" style={{ fontSize: 11 }}>EXERCÍCIOS DO TREINO · {items.length}</T> : null}
       {items.map((d, i) => {
