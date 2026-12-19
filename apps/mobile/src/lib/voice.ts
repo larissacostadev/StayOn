@@ -3,6 +3,7 @@ import { File } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 import { api, filePart } from '@/api/client';
+import { audioSession, webSay, webStop } from './webSpeech';
 
 /**
  * Voice for the On assistant, free and working in Expo Go:
@@ -36,7 +37,8 @@ export async function startRecording(): Promise<boolean> {
   const perm = await requestRecordingPermissionsAsync();
   if (!perm.granted) return false;
   abandonRecording();
-  await Speech.stop();
+  await stopSpeaking();
+  if (Platform.OS === 'web') audioSession('play-and-record');
   await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
   const rec = new Recorder(platformOptions());
   current = rec;
@@ -130,8 +132,12 @@ async function bestVoice(): Promise<string | undefined> {
 
 /** Reads the text aloud; resolves when it ends or is interrupted. `onWord` fires as each word is spoken (iOS). */
 export async function say(text: string, onWord?: () => void): Promise<void> {
-  const voice = await bestVoice();
   const spoken = forSpeech(text);
+  if (Platform.OS === 'web') {
+    // Same safety net as below: if Safari never reports the end, listening starts again anyway.
+    return Promise.race([webSay(spoken, { pitch: 1.1, rate: 1.05, onWord }), new Promise<void>((r) => setTimeout(r, 8000 + spoken.length * 110))]);
+  }
+  const voice = await bestVoice();
   return new Promise((resolve) => {
     let done = false;
     const end = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
@@ -141,4 +147,4 @@ export async function say(text: string, onWord?: () => void): Promise<void> {
   });
 }
 
-export const stopSpeaking = () => Speech.stop();
+export const stopSpeaking = async () => { if (Platform.OS === 'web') webStop(); else await Speech.stop(); };
