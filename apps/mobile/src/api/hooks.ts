@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  DietTemplate, DietTemplateBody, WorkoutTemplate, Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
+  ClientOverview, DietTemplate, DietTemplateBody, WorkoutTemplate, Fast, Fasting, ReminderSettings, SetPlan, ShopKind, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -464,6 +464,7 @@ export function useCompleteMeal() {
 }
 
 // ------------------------------------------------------------------ follow-up of a client (professional) and consultations
+export const useClientOverview = (id: number) => useQuery({ queryKey: ['clientOverview', id], queryFn: () => api<ClientOverview>(`/pro/clients/${id}/overview`), enabled: id > 0 });
 export const useClientProgress = (id: number) => useQuery({ queryKey: ['clientProgress', id], queryFn: () => api<Measurement[]>(`/pro/clients/${id}/progress`), enabled: id > 0 });
 export function useSaveClientMeasure(id: number) {
   const inv = useInvalidate();

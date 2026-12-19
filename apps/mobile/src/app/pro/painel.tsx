@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/api/client';
-import { useLogout, useMe, useProDashboard } from '@/api/hooks';
+import { useMe, useProDashboard } from '@/api/hooks';
 import type { ProAlert } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/Button';
@@ -25,7 +25,6 @@ export default function Painel() {
   const t = useTheme();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const logout = useLogout();
   const me = useMe();
   const q = useProDashboard();
   const msg = useMessageTo();
@@ -41,15 +40,10 @@ export default function Painel() {
     if (a.kind === 'record') return router.push(`/usuario/${a.client.id}`);
     msg(a.client.id);
   };
-  const leave = () => Alert.alert(me.data?.profile.displayName ?? 'Sua conta', me.data?.profile.email, [
-    { text: 'Fechar', style: 'cancel' },
-    { text: 'Minha conta', onPress: () => router.push('/conta') },
-    { text: 'Sair da conta', style: 'destructive', onPress: () => logout.mutate(undefined, { onSettled: () => router.replace('/onboarding') }) },
-  ]);
   const tab = (l: string) => {
     if (l === 'Clientes' || l === 'Planos') return router.push('/pro/clientes');
     if (l === 'Mensagens') return router.push('/mensagens');
-    if (l === 'Perfil') return leave();
+    if (l === 'Perfil') return router.push('/conta');
   };
   const tagColors = (k: 'danger' | 'ok' | 'neutral') => (k === 'danger' ? [t.dangerBg, t.brasaText] : k === 'ok' ? [t.okBg, t.okText] : [t.surface2, t.text2]);
   const d = q.data;

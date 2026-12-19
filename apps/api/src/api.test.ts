@@ -981,3 +981,14 @@ test('modelos de treino: os do StayOn, duplicar, editar treinos do modelo, aplic
   assert.equal((await api(`/pro/workout-templates/${made.data.id}`, { as: 'ana', method: 'DELETE' })).status, 204);
   assert.equal((await api(`/workouts/${d.data.id}`, { as: 'ana' })).status, 404, 'os treinos do modelo vão junto');
 });
+
+test('visão geral do paciente: status, semanas, corpo e anexos; só para quem acompanha', async () => {
+  const bia = (await api('/me')).data.profile.id ?? (await api('/me')).data.id;
+  const o = await api(`/pro/clients/${bia}/overview`, { as: 'ana' });
+  assert.equal(o.status, 200);
+  assert.ok(['active', 'cooling', 'stopped', 'new'].includes(o.data.status));
+  assert.equal(o.data.weeks.length, 4);
+  assert.equal(typeof o.data.files.count, 'number');
+  const self = await api(`/pro/clients/${bia}/overview`);
+  assert.ok([403, 404].includes(self.status), 'quem não acompanha não vê');
+});

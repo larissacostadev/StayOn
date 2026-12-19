@@ -6,7 +6,7 @@ import { docUpload } from '../lib/upload.js';
 import { forbidden, HttpError, idParam, notFound, parse } from '../lib/http.js';
 import { deleteUpload, publicUrl } from '../lib/upload.js';
 import { requireHealthConsent } from '../services/consent.js';
-import { addDays, today } from '../lib/util.js';
+import { addDays, today, weekStart } from '../lib/util.js';
 import { askAboutClient, clientReport, summarizeFile } from '../services/ai/client.js';
 import { userCard } from '../services/stats.js';
 import { freeWeek } from './nutrition.js';
@@ -66,6 +66,48 @@ care.get('/pro/clients/:id/routine', async (req, res) => {
   const water = (await db.prepare('SELECT COALESCE(SUM(ml), 0) AS ml FROM water_logs WHERE user_id = ? AND date = ?').get(c, date) as R).ml as number;
   const tg = await db.prepare('SELECT water_ml FROM nutrition_targets WHERE user_id = ?').get(c) as R | undefined;
   res.json({ date, days, activities, planned: planned.map((p) => ({ title: p.title, minutes: p.est_minutes })), meals, water: { ml: water, target: tg?.water_ml ?? 2500 }, freeWeek: await freeWeek(c, date) });
+});
+
+// ------------------------------------------------------------ overview: one panel with how the client is doing
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+care.get('/pro/clients/:id/overview', async (req, res) => {
+  const c = idParam(req);
+  await requireClient(req.userId, c);
+  const t = today();
+  const lastOf = async (sql: string) => ((await db.prepare(sql).get(c) as R).d as string | null) ?? null;
+  const lastTrain = await lastOf('SELECT MAX(substr(started_at, 1, 10)) AS d FROM activities WHERE user_id = ?');
+  const lastMeal = await lastOf('SELECT MAX(date) AS d FROM meal_logs WHERE user_id = ?');
+  const lastWater = await lastOf('SELECT MAX(date) AS d FROM water_logs WHERE user_id = ?');
+  const last = [lastTrain, lastMeal, lastWater].filter(Boolean).sort().pop() ?? null;
+  const since = String((await db.prepare('SELECT MIN(created_at) AS d FROM coaching WHERE pro_id = ? AND client_id = ?').get(req.userId, c) as R).d ?? t).slice(0, 10);
+  const idle = last ? daysBetween(last, t) : null;
+  const status = idle == null ? (daysBetween(since, t) < 7 ? 'new' : 'stopped') : idle <= 3 ? 'active' : idle <= 9 ? 'cooling' : 'stopped';
+
+  const mealsPerDay = (await db.prepare('SELECT COUNT(*) AS n FROM meals WHERE user_id = ?').get(c) as R).n as number;
+  const plan = await db.prepare('SELECT weekday FROM workouts WHERE user_id = ? AND template_id IS NULL').all(c) as R[];
+  const workoutsPerWeek = Math.min(7, plan.some((w) => w.weekday != null) ? new Set(plan.filter((w) => w.weekday != null).map((w) => w.weekday)).size : plan.length);
+  const ws = weekStart(t);
+  const weeks = await Promise.all([3, 2, 1, 0].map(async (back) => {
+    const start = addDays(ws, -7 * back), end = addDays(start, 7);
+    const days = back ? 7 : daysBetween(start, t) + 1;
+    const workouts = (await db.prepare('SELECT COUNT(*) AS n FROM activities WHERE user_id = ? AND started_at >= ? AND started_at < ?').get(c, start, end) as R).n as number;
+    const meals = (await db.prepare('SELECT COUNT(*) AS n FROM meal_logs WHERE user_id = ? AND date >= ? AND date < ?').get(c, start, end) as R).n as number;
+    return { start, workouts, workoutsGoal: workoutsPerWeek, meals, mealsGoal: mealsPerDay * days };
+  }));
+
+  const ms = await db.prepare('SELECT date, weight_kg, body_fat_pct FROM measurements WHERE user_id = ? AND weight_kg IS NOT NULL ORDER BY date, id').all(c) as R[];
+  const now = ms[ms.length - 1];
+  const before = now ? [...ms].reverse().find((m) => m.date <= addDays(now.date, -28)) ?? ms[0] : undefined;
+  const fat = [...(await db.prepare('SELECT date, body_fat_pct FROM measurements WHERE user_id = ? AND body_fat_pct IS NOT NULL ORDER BY date, id').all(c) as R[])].pop();
+  const files = await db.prepare('SELECT name, kind, created_at FROM client_files WHERE client_id = ? AND pro_id = ? ORDER BY created_at DESC, id DESC').all(c, req.userId) as R[];
+  const records = (await db.prepare('SELECT COUNT(*) AS n FROM activities WHERE user_id = ? AND is_pr = 1 AND started_at >= ?').get(c, addDays(t, -30)) as R).n as number;
+  res.json({
+    status, idleDays: idle, lastActivity: last, lastTrain, lastMeal, since,
+    weeks, workoutsPerWeek, mealsPerDay, records,
+    weight: now ? { kg: now.weight_kg, date: now.date, changeKg: before && before !== now ? Math.round((now.weight_kg - before.weight_kg) * 10) / 10 : null, fromDate: before && before !== now ? before.date : null } : null,
+    bodyFat: fat ? { pct: fat.body_fat_pct, date: fat.date } : null,
+    files: { count: files.length, latest: files.slice(0, 3).map((f) => ({ name: f.name, kind: f.kind, createdAt: String(f.created_at).slice(0, 10) })) },
+  });
 });
 
 // ------------------------------------------------------------ attachments + AI

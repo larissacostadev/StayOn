@@ -137,6 +137,14 @@ export type DietTemplate = {
   id: number; name: string; description: string; starter: boolean; mine: boolean; targets: DietTargets; meals: DietTemplateMeal[];
   mealCount: number; kcal: number; proteinG: number; carbsG: number; fatG: number;
 };
+export type ClientWeek = { start: string; workouts: number; workoutsGoal: number; meals: number; mealsGoal: number };
+export type ClientOverview = {
+  status: 'active' | 'cooling' | 'stopped' | 'new'; idleDays: number | null; lastActivity: string | null; lastTrain: string | null; lastMeal: string | null; since: string;
+  weeks: ClientWeek[]; workoutsPerWeek: number; mealsPerDay: number; records: number;
+  weight: { kg: number; date: string; changeKg: number | null; fromDate: string | null } | null;
+  bodyFat: { pct: number; date: string } | null;
+  files: { count: number; latest: { name: string; kind: ClientFileKind; createdAt: string }[] };
+};
 export type WorkoutTemplateWorkout = { id: number | null; letter: string | null; name: string; modality: string; exerciseCount: number; setCount: number; exercises: string[] };
 export type WorkoutTemplate = { id: number | null; key: string | null; starter: boolean; name: string; description: string; level: string; workouts: WorkoutTemplateWorkout[] };
 export type DietTemplateBody = { name: string; description: string; targets: DietTargets; meals: DietTemplateMeal[] };

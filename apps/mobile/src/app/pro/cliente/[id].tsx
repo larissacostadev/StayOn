@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAddCoachKind, useConsultations, useMe, useProClient, useSaveWorkoutTemplate } from '@/api/hooks';
+import { OverviewTab } from '@/components/ClientOverview';
 import { UseTemplateSheet } from '@/components/WorkoutTemplates';
 import type { CoachKind, ProClientDetail } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
@@ -18,7 +19,7 @@ import { T } from '@/components/Text';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Tab = 'rotina' | 'evolucao' | 'anexos' | CoachKind;
+type Tab = 'geral' | 'rotina' | 'evolucao' | 'anexos' | CoachKind;
 const DAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 /** Professional: one client. Training and diet tabs follow what the professional does and how they follow this person. */
@@ -31,8 +32,8 @@ export default function Cliente() {
   const kinds: CoachKind[] = d ? (['training', 'nutrition'] as const).filter((k) => d.caps[k] || d.kinds.includes(k)) : [];
   const me = useMe();
   const consult = useConsultations(id);
-  const [tab, setTab] = useState<Tab>('rotina');
-  const tabs: { key: Tab; label: string }[] = [{ key: 'rotina', label: 'Rotina' }, { key: 'evolucao', label: 'Evolução' }, { key: 'anexos', label: 'Anexos e IA' },
+  const [tab, setTab] = useState<Tab>('geral');
+  const tabs: { key: Tab; label: string }[] = [{ key: 'geral', label: 'Visão geral' }, { key: 'rotina', label: 'Rotina' }, { key: 'evolucao', label: 'Evolução' }, { key: 'anexos', label: 'Anexos e IA' },
     ...kinds.map((k) => ({ key: k as Tab, label: k === 'training' ? 'Treino' : 'Dieta' }))];
   return (
     <Screen refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
@@ -54,7 +55,7 @@ export default function Cliente() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {tabs.map((x) => <Chip key={x.key} label={x.label} on={tab === x.key} onPress={() => setTab(x.key)} />)}
           </ScrollView>
-          {tab === 'rotina' ? <RoutineTab client={d.client} /> : tab === 'evolucao' ? <ProgressTab client={d.client} meId={me.data?.profile.id ?? 0} /> : tab === 'anexos' ? <FilesAiTab client={d.client} />
+          {tab === 'geral' ? <OverviewTab client={d.client} onTab={setTab} /> : tab === 'rotina' ? <RoutineTab client={d.client} /> : tab === 'evolucao' ? <ProgressTab client={d.client} meId={me.data?.profile.id ?? 0} /> : tab === 'anexos' ? <FilesAiTab client={d.client} />
             : tab === 'training' ? <TrainingTab d={d} /> : <DietTab d={d} />}
         </>
       ) : null}
