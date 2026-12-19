@@ -9,23 +9,23 @@ import { Icon, type IconName } from './Icon';
 import { GradientBox, Row } from './Layout';
 import { T } from './Text';
 
-/** "1 Escolher · 2 Preparar · 3 Concluir" */
+/** "1 Escolher · 2 Preparar · 3 Concluir": the three steps always fit, the lines between them stretch. */
 export function Stepper({ step }: { step: 0 | 1 | 2 }) {
   const t = useTheme();
   const labels = ['Escolher', 'Preparar', 'Concluir'];
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="progressbar" accessibilityLabel={`Etapa ${step + 1} de 3: ${labels[step]}`}>
-      {labels.map((l, i) => (
-        <View key={l} style={{ flex: i < 2 ? 1 : 0, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {labels.map((l, i) => [
+        <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}>
           {i <= step ? (
             <GradientBox style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold, color: brand.cacauText }}>{i + 1}</T></GradientBox>
           ) : (
             <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: t.borderStrong, alignItems: 'center', justifyContent: 'center' }}><T style={{ fontSize: 12, fontFamily: fonts.bold }} tone="muted">{i + 1}</T></View>
           )}
-          <T style={{ fontSize: 13, fontFamily: i === step ? fonts.bold : fonts.body }} tone={i <= step ? 'text' : 'muted'}>{l}</T>
-          {i < 2 ? <View style={{ flex: 1, height: 2, borderRadius: 1, backgroundColor: i < step ? brand.ouroDeep : t.border }} /> : null}
-        </View>
-      ))}
+          <T numberOfLines={1} style={{ fontSize: 13, fontFamily: i === step ? fonts.bold : fonts.body }} tone={i <= step ? 'text' : 'muted'}>{l}</T>
+        </View>,
+        i < 2 ? <View key={`${l}-line`} style={{ flex: 1, minWidth: 6, height: 2, borderRadius: 1, backgroundColor: i < step ? brand.ouroDeep : t.border }} /> : null,
+      ])}
     </View>
   );
 }
