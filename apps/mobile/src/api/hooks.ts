@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  SetPlan,
+  SetPlan, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -227,11 +227,12 @@ export const usePlan = () => useQuery({ queryKey: qk.plan, queryFn: () => api<Pl
 export const usePlanWeek = (start?: string) => useQuery({ queryKey: qk.week(start), queryFn: () => api<PlanWeek>('/plan/week', { query: { start } }) });
 export const useWorkout = (id: number) => useQuery({ queryKey: qk.workout(id), queryFn: () => api<Workout>(`/workouts/${id}`), enabled: id > 0 });
 export const useSession = (workoutId: number) => useQuery({ queryKey: qk.session(workoutId), queryFn: () => api<SetLog[]>(`/workouts/${workoutId}/session`), enabled: workoutId > 0 });
+export const useStrength = () => useQuery({ queryKey: ['strength'], queryFn: () => api<StrengthRow[]>('/strength') });
 export const useExerciseStats = (exerciseId: number) => useQuery({ queryKey: ['exercise-stats', exerciseId], queryFn: () => api<ExerciseStats>(`/exercises/${exerciseId}/stats`), enabled: exerciseId > 0 });
 export const useLastSets = (exerciseId: number) => useQuery({ queryKey: qk.last(exerciseId), queryFn: () => api<LastSets>(`/exercises/${exerciseId}/last`), enabled: exerciseId > 0 });
 export function useLogSet(workoutId: number) {
   const inv = useInvalidate();
-  return useMutation({ mutationFn: (b: { workoutItemId: number; setNumber: number; reps?: number | null; loadKg?: number | null; done: boolean }) => api('/sets', { method: 'PUT', json: b }), onSuccess: () => inv(qk.session(workoutId), qk.workout(workoutId), qk.plan) });
+  return useMutation({ mutationFn: (b: { workoutItemId: number; setNumber: number; reps?: number | null; loadKg?: number | null; done: boolean }) => api('/sets', { method: 'PUT', json: b }), onSuccess: () => inv(qk.session(workoutId), qk.workout(workoutId), qk.plan, ['strength'], ['exercise-stats']) });
 }
 export const useExercises = (q = '', group?: string) => useQuery({ queryKey: qk.exercises(q, group), queryFn: () => api<Exercise[]>('/exercises', { query: { q, group } }) });
 export const useExerciseGroups = () => useQuery({ queryKey: ['exerciseGroups'], queryFn: () => api<string[]>('/exercises/groups') });

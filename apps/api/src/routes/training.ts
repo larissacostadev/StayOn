@@ -93,6 +93,36 @@ training.get('/exercises/:id/stats', async (req, res) => {
   res.json({ record: best ? { loadKg: best.loadKg, reps: best.reps, date: best.date } : null, months, weeks });
 });
 
+/**
+ * Strength overview: each exercise trained with load in the last 120 days, its weekly best load,
+ * the first and latest of those, and the all-time record. Most trained first.
+ */
+training.get('/strength', async (req, res) => {
+  const from = addDays(today(), -120);
+  const rows = await db.prepare(`SELECT s.exercise_id AS id, MIN(s.session_date) AS date, MAX(s.load_kg) AS maxLoad, COUNT(DISTINCT s.session_date) AS days
+    FROM set_logs s WHERE s.user_id = ? AND s.done = 1 AND s.load_kg IS NOT NULL AND s.load_kg > 0 AND s.session_date >= ?
+    GROUP BY s.exercise_id, DATE_FORMAT(s.session_date, '%x-%v') ORDER BY date`).all(req.userId, from) as R[];
+  const by = new Map<number, { date: string; maxLoad: number }[]>();
+  const days = new Map<number, number>();
+  for (const r of rows) {
+    by.set(r.id, [...(by.get(r.id) ?? []), { date: r.date, maxLoad: Number(r.maxLoad) }]);
+    days.set(r.id, (days.get(r.id) ?? 0) + Number(r.days));
+  }
+  if (!by.size) { res.json([]); return; }
+  const ids = [...by.keys()];
+  const marks = ids.map(() => '?').join(',');
+  const ex = new Map((await db.prepare(`SELECT id, name, muscle_group, media_url FROM exercises WHERE id IN (${marks})`).all(...ids) as R[]).map((e) => [e.id, e]));
+  const rec = new Map((await db.prepare(`SELECT exercise_id AS id, MAX(load_kg) AS m FROM set_logs WHERE user_id = ? AND done = 1 AND exercise_id IN (${marks}) GROUP BY exercise_id`).all(req.userId, ...ids) as R[]).map((r) => [r.id, Number(r.m)]));
+  const list = ids.filter((id) => ex.has(id)).map((id) => {
+    const pts = by.get(id)!;
+    const e = ex.get(id)!;
+    return { exerciseId: id, name: e.name, muscleGroup: e.muscle_group, mediaUrl: e.media_url, sessions: days.get(id) ?? 0, points: pts,
+      firstKg: pts[0].maxLoad, lastKg: pts[pts.length - 1].maxLoad, recordKg: rec.get(id) ?? pts[pts.length - 1].maxLoad, lastDate: pts[pts.length - 1].date };
+  });
+  list.sort((a, b) => b.sessions - a.sessions || b.lastDate.localeCompare(a.lastDate));
+  res.json(list);
+});
+
 training.get('/exercises/:id/last', async (req, res) => {
   const id = idParam(req);
   const last = await db.prepare(`SELECT session_date FROM set_logs WHERE user_id = ? AND exercise_id = ? AND session_date < ? ORDER BY session_date DESC LIMIT 1`).get(req.userId, id, today()) as R | undefined;

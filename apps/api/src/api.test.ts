@@ -157,6 +157,12 @@ test('exercícios e treinos: CRUD, séries e conclusão', async () => {
   await api('/sets', { method: 'PUT', json: { workoutItemId: itemId, setNumber: 2, reps: 12, loadKg: 22.5 } });
   const session = await api(`/workouts/${w.data.id}/session`);
   assert.equal(session.data.length, 2);
+  const strength = await api('/strength');
+  const row = strength.data.find((x: { exerciseId: number }) => x.exerciseId === lib.data[0].id);
+  assert.ok(row, 'exercício com carga aparece em Força');
+  assert.equal(row.lastKg, 22.5);
+  assert.equal(row.points.length, 1);
+  assert.ok(!strength.data.some((x: { exerciseId: number }) => x.exerciseId === ex.data.id), 'sem carga não aparece');
 
   const act = await api('/activities', { method: 'POST', json: { type: 'gym', title: 'Treino E', durationS: 1800, workoutId: w.data.id } });
   assert.equal(act.status, 201);

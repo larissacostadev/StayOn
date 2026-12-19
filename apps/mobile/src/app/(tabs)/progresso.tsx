@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { useMe, useProgress } from '@/api/hooks';
-import type { Measurement, Progress, Records } from '@/api/types';
+import { useMe, useProgress, useStrength } from '@/api/hooks';
+import type { Measurement, Progress, Records, StrengthRow } from '@/api/types';
 import { Button, IconButton } from '@/components/Button';
 import { Bars, LineChart, Spark } from '@/components/Charts';
 import { Segmented } from '@/components/Controls';
@@ -11,6 +11,7 @@ import { EmptyHero, ErrorState, Loading } from '@/components/Feedback';
 import { LevelBadge } from '@/components/Gamification';
 import { Glass } from '@/components/Glass';
 import { Ring } from '@/components/Ring';
+import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { ACTIVITY, Icon } from '@/components/Icon';
 import { Card, Delta, GradientBox, H2, Hero, Label, LinkMore, Note, Row, Screen, TopBar } from '@/components/Layout';
 import { MeasurementsSheet } from '@/components/Measurements';
@@ -24,6 +25,41 @@ type Period = 'week' | 'month' | 'year';
 const MONTHS3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const signed = (v: number, d = 1, unit = '') => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), d)}${unit}`;
 
+/** Força: each exercise trained with load, its weekly best as a small line, and how much it went up. */
+function Forca({ rows }: { rows: StrengthRow[] }) {
+  const t = useTheme();
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, 5);
+  const kg = (v: number) => `${num(v, v % 1 ? 1 : 0)} kg`;
+  return (
+    <Card gap={6}>
+      <H2 right={<Row gap={6}><Icon name="dumbbell" size={16} color={t.text} /><T style={{ fontSize: 13, fontFamily: fonts.semibold }}>Musculação</T></Row>}>Força</H2>
+      <T v="caption" tone="muted" style={{ marginBottom: 4 }}>Maior carga de cada semana, últimos 4 meses. Toque para ver o gráfico.</T>
+      {shown.map((r) => {
+        const up = r.lastKg - r.firstKg;
+        return (
+          <Pressable key={r.exerciseId} accessibilityRole="link" accessibilityLabel={`${r.name}: ${kg(r.lastKg)}${r.points.length > 1 ? `, ${up >= 0 ? 'subiu' : 'caiu'} ${kg(Math.abs(up))} desde ${ddmm(r.points[0].date)}` : ''}. Ver gráfico`}
+            onPress={() => router.push(`/exercicio-info/${r.exerciseId}`)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.divider }}>
+            <ExerciseThumb url={r.mediaUrl} size={44} name={r.name} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <T style={{ fontFamily: fonts.semibold, fontSize: 15, lineHeight: 19 }} numberOfLines={2}>{r.name}</T>
+              <T v="caption" tone="muted" numberOfLines={1}>{r.points.length > 1 ? `${kg(r.firstKg)} → ${kg(r.lastKg)}` : `Desde ${ddmm(r.points[0].date)}`}</T>
+            </View>
+            <Spark values={r.points.map((p) => p.maxLoad)} color={up >= 0 ? brand.accent : t.brasaText} width={56} height={26} />
+            <View style={{ alignItems: 'flex-end', gap: 3, minWidth: 64 }}>
+              <T style={{ fontFamily: fonts.display, fontSize: 18 }}>{kg(r.lastKg)}</T>
+              {r.points.length > 1 && up !== 0 ? <Delta text={signed(up, up % 1 ? 1 : 0, ' kg')} good={up > 0} /> : r.lastKg >= r.recordKg ? <T v="caption" tone="muted">recorde</T> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+      {rows.length > 5 ? <Button title={all ? 'Mostrar menos' : `Ver todos (${rows.length})`} kind="ghost" full onPress={() => setAll((v) => !v)} /> : null}
+    </Card>
+  );
+}
+
 /** Progresso is built from glass: aurora behind, frosted cards in front, in light and dark. */
 export default function ProgressoScreen() {
   const t = useTheme();
@@ -34,10 +70,11 @@ function ProgressoBody() {
   const [period, setPeriod] = useState<Period>('month');
   const me = useMe();
   const q = useProgress(period);
+  const strength = useStrength();
   const [sheet, setSheet] = useState(false);
   if (me.data && me.data.counts.activities === 0 && !q.data?.measurements.length) return <ProgressoVazio />;
   return (
-    <Screen aurora refreshing={q.isRefetching} onRefresh={() => q.refetch()}>
+    <Screen aurora refreshing={q.isRefetching} onRefresh={() => { q.refetch(); strength.refetch(); }}>
       <TopBar title="PROGRESSO" back={false} right={<IconButton name="cal" label="Escolher período" onPress={() => setPeriod(period === 'week' ? 'month' : period === 'month' ? 'year' : 'week')} />} />
       <Segmented items={[{ key: 'week', label: 'Semana' }, { key: 'month', label: 'Mês' }, { key: 'year', label: 'Ano' }]} value={period} onChange={setPeriod} />
       {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
@@ -47,6 +84,7 @@ function ProgressoBody() {
           <Rotina p={q.data!} />
           <Composicao m={q.data!.measurements} onAdd={() => setSheet(true)} />
           <Medidas m={q.data!.measurements} heightCm={me.data?.profile.heightCm ?? null} onUpdate={() => setSheet(true)} />
+          <Forca rows={strength.data ?? []} />
           <Resistencia p={q.data!} />
           <Pressable accessibilityRole="link" onPress={() => router.push('/conquistas')}>
             <GradientBox style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 24 }}>

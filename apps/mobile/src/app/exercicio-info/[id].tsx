@@ -90,10 +90,10 @@ export default function ExercicioInfo() {
         <Card gap={12}>
           <H2>Evolução</H2>
           <Segmented items={[{ key: 'load', label: 'Carga' }, { key: 'reps', label: 'Repetições' }]} value={metric} onChange={setMetric} />
-          <LineChart series={[{ values, color: brand.accent }]} xLabels={labels} height={150} fmt={(v) => num(v, 0)}
+          <LineChart series={[{ values, color: brand.accent }]} xLabels={labels} height={150} fmt={(v) => num(v, Math.abs(v % 1) > 0.05 ? 1 : 0)}
             label={metric === 'load' ? `Carga máxima por semana, de ${num(values.find((v) => v != null) ?? 0)} a ${num(values[values.length - 1] ?? 0)} kg` : 'Repetições máximas por semana'} />
         </Card>
-      ) : null}
+      ) : pts.length === 1 ? <T v="caption" tone="muted" center>O gráfico de evolução aparece a partir da segunda semana com carga registrada.</T> : null}
       {inWorkout ? <T v="caption" tone="muted" center>{`Este exercício já está no ${w.data?.letter ? `treino ${w.data.letter}` : 'treino'}.`}</T> : null}
     </Screen>
   );
