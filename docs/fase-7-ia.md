@@ -17,7 +17,7 @@ A chave fica só no servidor: o app nunca a vê. Não mande a chave por mensagem
 | AI_PROVIDER | Custo | Modelo padrão (troque com AI_MODEL) | Observação |
 |---|---|---|---|
 | `demo` (vazio) | grátis | — | regras fixas, nada sai do servidor |
-| `groq` | grátis com limites | `llama-3.3-70b-versatile` | recomendado |
+| `groq` | grátis com limites | `openai/gpt-oss-120b` | recomendado |
 | `gemini` | grátis com limites | `gemini-2.5-flash` | no plano grátis o Google pode usar os dados para melhorar os produtos dele: só com contas de teste |
 | `openrouter` | modelos `:free` | `meta-llama/llama-3.3-70b-instruct:free` | nem todo modelo grátis aceita ferramentas |
 | `anthropic` | **pago** | `claude-sonnet-5-5` | também lê PDFs e imagens dos anexos |
