@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from 'react';
+import { forwardRef, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { brand, fonts } from '@/theme/tokens';
@@ -67,8 +67,18 @@ export function Switch({ value, onChange, label }: { value: boolean; onChange: (
 }
 
 export const Field = forwardRef<TextInputInstance, TextInputProps & { label?: string; hint?: string; error?: string; right?: ReactNode; multiline?: boolean; containerStyle?: ViewStyle }>(
-  function Field({ label, hint, error, right, multiline, containerStyle, style, onFocus, onBlur, ...rest }, ref) {
+  function Field({ label, hint, error, right, multiline, containerStyle, style, onFocus, onBlur, secureTextEntry, ...rest }, ref) {
     const t = useTheme();
+    // Password fields get an eye to show or hide what was typed.
+    const [show, setShow] = useState(false);
+    if (secureTextEntry && !right) {
+      right = (
+        <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Esconder senha' : 'Mostrar senha'} onPress={() => setShow((v) => !v)} hitSlop={6}
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={show ? 'eye-off' : 'eye'} size={22} color={t.muted} />
+        </Pressable>
+      );
+    }
     return (
       <View style={[{ gap: 6 }, containerStyle]}>
         {label ? <T style={{ fontFamily: fonts.semibold, fontSize: 13, color: t.text2 }}>{label}</T> : null}
@@ -77,6 +87,7 @@ export const Field = forwardRef<TextInputInstance, TextInputProps & { label?: st
             ref={ref} accessibilityLabel={label} placeholderTextColor={t.faint} multiline={multiline} onFocus={onFocus} onBlur={onBlur}
             style={[{ minHeight: multiline ? 96 : 52, borderRadius: 16, backgroundColor: t.surface, borderWidth: error ? 2 : 1, borderColor: error ? t.brasaText : t.borderStrong,
               paddingHorizontal: 16, paddingTop: multiline ? 14 : 0, paddingRight: right ? 52 : 16, fontFamily: fonts.body, fontSize: 16, color: t.text, textAlignVertical: multiline ? 'top' : 'center' }, style]}
+            secureTextEntry={secureTextEntry && !show}
             {...rest}
           />
           {right ? <View style={{ position: 'absolute', right: 6 }}>{right}</View> : null}
