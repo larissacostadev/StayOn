@@ -5,9 +5,9 @@ Grátis e funciona no Expo Go.
 ## O que tem
 - **Ditar**: botão de microfone ao lado do campo. Toque, fale, toque em parar. O texto aparece no campo para você revisar e enviar. Até 60 s por vez.
 - **Conversar por voz**: botão de fone no topo do assistente. Abre uma tela de ligação:
-  - **Ouvindo**: fale normalmente. Quando você para de falar (cerca de 1,3 s de silêncio), o On responde. Também dá para tocar no círculo.
+  - **Ouvindo**: fale normalmente. Quando você para de falar (cerca de 1,3 s de silêncio), o On responde. Também dá para tocar na esfera.
   - **Pensando**: o On consulta os seus dados (as mesmas ferramentas do chat).
-  - **Falando**: a resposta é lida em voz alta. Toque no círculo para interromper e falar de novo.
+  - **Falando**: a resposta é lida em voz alta. Toque na esfera para interromper e falar de novo.
   - **Encerrar**: o botão vermelho. Cada pergunta e resposta também fica no histórico do chat.
 
 ## Como funciona
@@ -23,4 +23,4 @@ Grátis e funciona no Expo Go.
 ## Limitações
 - No Expo Go, o pedido de microfone aparece com o nome do Expo Go.
 - A conversa não é em tempo real como uma ligação de verdade: a vez de cada um é por turnos. Leva de 1 a 3 s entre você parar de falar e o On começar.
-- Em lugar barulhento, a detecção de silêncio pode demorar. Nesse caso, toque no círculo.
+- Em lugar barulhento, a detecção de silêncio pode demorar. Nesse caso, toque na esfera.

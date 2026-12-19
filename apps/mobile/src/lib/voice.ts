@@ -106,8 +106,8 @@ async function bestVoice(): Promise<string | undefined> {
   return voiceId;
 }
 
-/** Reads the text aloud; resolves when it ends or is interrupted. */
-export async function say(text: string): Promise<void> {
+/** Reads the text aloud; resolves when it ends or is interrupted. `onWord` fires as each word is spoken (iOS). */
+export async function say(text: string, onWord?: () => void): Promise<void> {
   const voice = await bestVoice();
   const spoken = forSpeech(text);
   return new Promise((resolve) => {
@@ -115,7 +115,7 @@ export async function say(text: string): Promise<void> {
     const end = () => { if (!done) { done = true; clearTimeout(guard); resolve(); } };
     // Safety net: if the phone never reports the end, listening starts again anyway.
     const guard = setTimeout(end, 8000 + spoken.length * 110);
-    Speech.speak(spoken, { language: 'pt-BR', voice, onDone: end, onStopped: end, onError: end });
+    Speech.speak(spoken, { language: 'pt-BR', voice, onDone: end, onStopped: end, onError: end, onBoundary: () => onWord?.() });
   });
 }
 

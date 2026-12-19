@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
+import { Orb } from '@/components/Orb';
 import { GradientBox } from '@/components/Layout';
-import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
 import { abandonRecording, micLevel, say, startRecording, stopRecording, stopSpeaking, transcribe } from '@/lib/voice';
 import { brand, fonts } from '@/theme/tokens';
@@ -13,9 +13,9 @@ type Phase = 'listening' | 'thinking' | 'speaking' | 'error';
 
 const LABEL: Record<Phase, string> = { listening: 'Ouvindo…', thinking: 'Pensando…', speaking: 'Falando…', error: 'Pausado' };
 const HINT: Record<Phase, string> = {
-  listening: 'Fale normalmente. Quando você parar, eu respondo. Ou toque no círculo.',
+  listening: 'Fale normalmente. Quando você parar, eu respondo. Ou toque na esfera.',
   thinking: 'Consultando os seus dados do StayOn.',
-  speaking: 'Toque no círculo para me interromper.',
+  speaking: 'Toque na esfera para me interromper.',
   error: '',
 };
 
@@ -41,6 +41,17 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
   const busy = useRef(false);
   const vad = useRef({ spoke: false, silentSince: 0, startedAt: 0 });
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const lastWord = useRef(0);
+  /** While On speaks, the orb moves like a voice: bigger on each spoken word, small in between. */
+  const talkMotion = () => {
+    const id = setInterval(() => {
+      const fresh = clock() - lastWord.current < 260;
+      const target = fresh ? 0.55 + Math.random() * 0.45 : 0.12 + Math.random() * 0.38;
+      Animated.timing(level, { toValue: target, duration: 130, useNativeDriver: true }).start();
+    }, 140);
+    return () => { clearInterval(id); Animated.timing(level, { toValue: 0, duration: 200, useNativeDriver: true }).start(); };
+  };
 
   const stopPoll = () => { if (poll.current) clearInterval(poll.current); poll.current = null; level.setValue(0); };
 
@@ -82,7 +93,9 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
       const answer = await ask(text);
       if (!alive.current) return;
       setReply(answer); setPhase('speaking');
-      await say(answer);
+      const stopTalk = talkMotion();
+      await say(answer, () => { lastWord.current = clock(); });
+      stopTalk();
       busy.current = false;
       void listen();
     } catch (e) {
@@ -114,8 +127,6 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
     else if (phase === 'error') void listen();
   };
 
-  const scale = level.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] });
-
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <GradientBox colors={brand.cacau} style={{ flex: 1, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 28, paddingHorizontal: 24 }}>
@@ -126,11 +137,7 @@ export function VoiceCall({ onClose, ask }: { onClose: () => void; ask: (text: s
 
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={phase === 'listening' ? 'Terminei de falar' : phase === 'speaking' ? 'Interromper' : 'Tentar de novo'} onPress={tapOrb}>
-            <Animated.View style={{ transform: [{ scale }], opacity: phase === 'thinking' ? 0.6 : 1 }}>
-              <Ring size={190} frac={phase === 'speaking' ? 1 : phase === 'thinking' ? 0.5 : 0.75} stroke={10} track="rgba(255,255,255,0.12)">
-                <Icon name={phase === 'speaking' ? 'spark' : 'mic'} size={44} color="#FFFFFF" />
-              </Ring>
-            </Animated.View>
+            <Orb size={180} mode={phase === 'error' ? 'idle' : phase} level={level} />
           </Pressable>
           {phase === 'error' ? (
             <T center style={{ fontSize: 15, lineHeight: 22, color: brand.heroAccent, maxWidth: 300 }}>{error}</T>
