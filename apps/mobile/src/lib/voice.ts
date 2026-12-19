@@ -3,7 +3,10 @@ import { File } from 'expo-file-system';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 import { api, filePart } from '@/api/client';
+import { installMicReuse } from './micStream';
 import { audioSession, webSay, webStop } from './webSpeech';
+
+installMicReuse();
 
 /**
  * Voice for the On assistant, free and working in Expo Go:
