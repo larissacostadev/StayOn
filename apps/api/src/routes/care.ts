@@ -86,7 +86,7 @@ care.post('/pro/clients/:id/files', docUpload.single('file'), async (req, res) =
   const name = b.name || req.file.originalname?.replace(/\.[a-z0-9]+$/i, '') || 'Anexo';
   const createdAt = new Date().toISOString().replace('T', ' ').slice(0, 19);
   let s = { summary: '', provider: 'demo' };
-  try { s = await summarizeFile({ name, kind: b.kind, note: b.note, url, mime: req.file.mimetype, createdAt }, c); } catch (e) { console.error(e); s = { summary: 'Não consegui resumir agora. Toque em “Resumir de novo” em instantes.', provider: 'erro' }; }
+  try { s = await summarizeFile({ name, kind: b.kind, note: b.note, url, mime: req.file.mimetype, createdAt }, c, req.userId); } catch (e) { console.error(e); s = { summary: 'Não consegui resumir agora. Toque em “Resumir de novo” em instantes.', provider: 'erro' }; }
   const id = Number(db.prepare('INSERT INTO client_files (client_id, pro_id, name, kind, note, url, mime, size, summary, provider) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(c, req.userId, name, b.kind, b.note, url, req.file.mimetype, req.file.size, s.summary, s.provider).lastInsertRowid);
   res.status(201).json(fileDto(db.prepare('SELECT * FROM client_files WHERE id = ?').get(id) as R));
@@ -103,7 +103,7 @@ function ownFile(req: { userId: number; params: Record<string, string> }) {
 
 care.post('/pro/clients/:id/files/:fid/summary', async (req, res) => {
   const f = ownFile(req);
-  const s = await summarizeFile({ name: f.name, kind: f.kind, note: f.note, url: f.url, mime: f.mime, createdAt: f.created_at }, f.client_id).catch(() => { throw new HttpError(502, 'A IA não conseguiu resumir agora. Tente de novo em instantes.'); });
+  const s = await summarizeFile({ name: f.name, kind: f.kind, note: f.note, url: f.url, mime: f.mime, createdAt: f.created_at }, f.client_id, req.userId).catch((e) => { throw e instanceof HttpError ? e : new HttpError(502, 'A IA não conseguiu resumir agora. Tente de novo em instantes.'); });
   db.prepare('UPDATE client_files SET summary = ?, provider = ? WHERE id = ?').run(s.summary, s.provider, f.id);
   res.json(fileDto(db.prepare('SELECT * FROM client_files WHERE id = ?').get(f.id) as R));
 });
@@ -128,7 +128,7 @@ care.post('/pro/clients/:id/ai', async (req, res) => {
   const { content } = parse(z.object({ content: z.string().trim().min(1, 'Escreva a pergunta').max(1000) }), req.body);
   const history = db.prepare('SELECT role, content FROM client_ai_messages WHERE pro_id = ? AND client_id = ? ORDER BY id').all(req.userId, c) as { role: 'user' | 'assistant'; content: string }[];
   let reply;
-  try { reply = await askAboutClient(content, clientReport(c, req.userId), history); } catch (e) { console.error(e); throw new HttpError(502, 'O assistente não conseguiu responder agora. Tente de novo em instantes.'); }
+  try { reply = await askAboutClient(content, clientReport(c, req.userId), history, { clientId: c, proId: req.userId }); } catch (e) { if (e instanceof HttpError) throw e; console.error(e); throw new HttpError(502, 'O assistente não conseguiu responder agora. Tente de novo em instantes.'); }
   const ins = db.prepare('INSERT INTO client_ai_messages (pro_id, client_id, role, content, provider) VALUES (?, ?, ?, ?, ?)');
   const u = Number(ins.run(req.userId, c, 'user', content, 'user').lastInsertRowid);
   const a = Number(ins.run(req.userId, c, 'assistant', reply.content, reply.provider).lastInsertRowid);

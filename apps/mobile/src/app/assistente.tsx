@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAiConversation, useAskAi, useClearAi } from '@/api/hooks';
+import { ApiError } from '@/api/client';
+import { useAiConversation, useAskAi, useClearAi, useSetConsent } from '@/api/hooks';
 import type { AiCard, AiMessage } from '@/api/types';
 import { Button, IconButton } from '@/components/Button';
 import { Chip } from '@/components/Controls';
@@ -11,8 +12,29 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Delta, GradientBox, Label, Row } from '@/components/Layout';
 import { Ring } from '@/components/Ring';
 import { T } from '@/components/Text';
+import { confirmAction } from '@/lib/confirm';
 import { brand, fonts } from '@/theme/tokens';
 import { useTheme } from '@/theme/ThemeProvider';
+
+/** Outside AI services, as people know them. */
+const PROVIDERS: Record<string, string> = { groq: 'Groq', gemini: 'Google Gemini', openrouter: 'OpenRouter', anthropic: 'Anthropic (Claude)', 'openai-compatible': 'serviço de IA configurado' };
+
+/** Asked once, before the first question goes to an outside AI service. */
+function ConsentCard({ provider, onAllow, busy }: { provider: string; onAllow: () => void; busy: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 12, padding: 18, borderRadius: 24, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border }}>
+      <Row gap={10}><Icon name="shield" size={22} color={t.text} /><T style={{ flex: 1, fontSize: 17, fontFamily: fonts.bold }}>Posso ler seus dados?</T></Row>
+      <T v="bodyS" tone="text2">Para responder, o On consulta seus treinos, plano, recordes e, se você permitiu dados de saúde, suas medidas e alimentação.</T>
+      <T v="bodyS" tone="text2">Só o necessário para cada pergunta vai para o {PROVIDERS[provider] ?? provider}, que gera a resposta. O On só lê: não muda nada na sua conta.</T>
+      <T v="caption" tone="muted">Você pode desligar quando quiser em Privacidade e dados.</T>
+      <Row gap={8} wrap>
+        <Button title="Permitir" icon="check" size="m" loading={busy} onPress={onAllow} />
+        <Button title="Ler a política" kind="ghost" size="m" onPress={() => router.push('/legal/privacidade')} />
+      </Row>
+    </View>
+  );
+}
 
 const SUGGESTIONS = ['Como foi a minha semana?', 'Qual é o meu treino de hoje?', 'Quanto falta para o 10 km?', 'O que comer antes do treino?'];
 
@@ -84,6 +106,7 @@ export default function Assistente() {
   const q = useAiConversation();
   const ask = useAskAi();
   const clear = useClearAi();
+  const allow = useSetConsent();
   const [text, setText] = useState('');
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ text: string; error: string } | null>(null);
@@ -94,11 +117,15 @@ export default function Assistente() {
 
   const send = (content: string) => {
     const c = content.trim();
-    if (!c || ask.isPending) return;
+    if (!c || ask.isPending || q.data?.needsConsent) return;
     setText(''); setPending(c); setFailed(null);
     ask.mutate(c, {
       onSuccess: () => setPending(null),
-      onError: (e) => { setPending(null); setFailed({ text: c, error: e.message }); },
+      onError: (e) => {
+        setPending(null);
+        if (e instanceof ApiError && e.code === 'ai_consent') { void q.refetch(); setText(c); return; }
+        setFailed({ text: c, error: e.message });
+      },
     });
   };
 
@@ -127,7 +154,10 @@ export default function Assistente() {
       <ScrollView ref={scroll} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
         {q.isLoading ? <Loading /> : (q.isError && !q.data) ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : (
           <>
-            {!q.data!.messages.length && !pending ? (
+            {q.data!.needsConsent ? (
+              <ConsentCard provider={q.data!.provider} busy={allow.isPending} onAllow={() => allow.mutate({ purpose: 'ai', granted: true }, { onSuccess: () => { void q.refetch(); }, onError: (e) => toast(e.message, 'error') })} />
+            ) : null}
+            {!q.data!.messages.length && !pending && !q.data!.needsConsent ? (
               <View style={{ alignItems: 'center', gap: 10, paddingVertical: 30 }}>
                 <Ring size={84} frac={0.75} stroke={12} />
                 <T v="h2" center>OI, EU SOU O ON</T>
@@ -157,7 +187,7 @@ export default function Assistente() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }} keyboardShouldPersistTaps="handled">
           {SUGGESTIONS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
         </ScrollView>
-        <T style={{ fontSize: 12, textAlign: 'center' }} tone="muted">O On usa seus dados do StayOn. Ele não prescreve treino nem dieta.</T>
+        <T style={{ fontSize: 12, textAlign: 'center' }} tone="muted">{q.data?.usage ? `${q.data.usage.used} de ${q.data.usage.limit} perguntas hoje · ` : ''}O On não prescreve treino nem dieta.</T>
         <Row gap={8} style={{ paddingHorizontal: 16 }}>
           <TextInput value={text} onChangeText={setText} placeholder="Pergunte ao On" placeholderTextColor={t.faint} accessibilityLabel="Pergunta" onSubmitEditing={() => send(text)} returnKeyType="send" maxLength={1000}
             style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: t.surface, borderWidth: 1, borderColor: t.borderStrong, paddingHorizontal: 18, fontFamily: fonts.body, fontSize: 15, color: t.text }} />
@@ -170,7 +200,7 @@ export default function Assistente() {
       <Sheet visible={menu} onClose={() => setMenu(false)} title="ON">
         <SheetOption icon="trash" title="Limpar conversa" danger onPress={() => {
           setMenu(false);
-          Alert.alert('Limpar conversa?', 'O histórico com o On será apagado.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Limpar', style: 'destructive', onPress: () => clear.mutate(undefined, { onSuccess: () => toast('Conversa apagada.') }) }]);
+          confirmAction('Limpar conversa?', 'O histórico com o On será apagado.', 'Limpar', () => clear.mutate(undefined, { onSuccess: () => toast('Conversa apagada.') }));
         }} />
       </Sheet>
     </KeyboardAvoidingView>

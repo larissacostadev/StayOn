@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError, type ZodType } from 'zod';
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public details?: unknown) {
+  constructor(public status: number, message: string, public details?: unknown, public code?: string) {
     super(message);
   }
 }
@@ -28,7 +28,7 @@ export function idParam(req: Request, name = 'id'): number {
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof HttpError) {
-    res.status(err.status).json({ error: err.message, details: err.details });
+    res.status(err.status).json({ error: err.message, details: err.details, ...(err.code ? { code: err.code } : {}) });
     return;
   }
   if (err instanceof ZodError) {

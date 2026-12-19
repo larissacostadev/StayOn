@@ -26,6 +26,21 @@ const env = z.object({
   MAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
   MAIL_FROM: z.string().default('StayOn <nao-responda@stayon.app>'),
   RESEND_API_KEY: z.string().optional(),
+  /**
+   * Assistant. 'demo' answers from the database with fixed rules (no outside service).
+   * Free tiers: 'groq', 'gemini', 'openrouter'. 'anthropic' is paid. The app never switches provider by itself.
+   */
+  AI_PROVIDER: z.enum(['demo', 'groq', 'gemini', 'openrouter', 'anthropic', 'openai-compatible']).optional(),
+  AI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().optional(),
+  /** Only for 'openai-compatible' (or to point a provider elsewhere, e.g. a local test server). */
+  AI_BASE_URL: z.string().url().optional(),
+  /** Questions per person per day, and for the whole server per day (keeps inside the free quota). */
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).default(30),
+  AI_GLOBAL_DAILY_LIMIT: z.coerce.number().int().min(1).default(500),
+  /** Older setup, still accepted: AI_PROVIDER=anthropic with ANTHROPIC_API_KEY. */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().optional(),
 }).parse(process.env);
 
 export const isProd = env.NODE_ENV === 'production';

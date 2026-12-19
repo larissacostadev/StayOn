@@ -533,3 +533,80 @@ test('excluir conta pede a senha e apaga dados e arquivos', async () => {
   assert.ok(!log.meta.includes('apagar'));
   assert.equal((await api('/auth/login', { as: null, json: { email: 'apagar@teste.com', password: 'Treino2027' } })).status, 401);
 });
+
+// ============================================================== assistente com IA (servidor de IA falso, formato OpenAI)
+
+test('IA: pede consentimento, usa ferramentas só com os dados da pessoa, respeita limites e cota', async () => {
+  const { createServer } = await import('node:http');
+  const { config } = await import('./lib/config.js');
+  const calls: any[] = [];
+  let mode: 'ok' | 'quota' = 'ok';
+  const fake = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const b = JSON.parse(body);
+      calls.push({ auth: req.headers.authorization, body: b });
+      if (mode === 'quota') { res.writeHead(429).end('{}'); return; }
+      const last = b.messages.at(-1);
+      const reply = last.role === 'tool'
+        ? { role: 'assistant', content: `Você fez ${JSON.parse(last.content).total} treinos nos últimos 30 dias.` }
+        : { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'treinos_realizados', arguments: JSON.stringify({ dias: 30, user_id: 999 }) } }] };
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: reply }], usage: { prompt_tokens: 100, completion_tokens: 20 } }));
+    });
+  });
+  await new Promise<void>((r) => fake.listen(0, () => r()));
+  const port = (fake.address() as { port: number }).port;
+  const saved = { ...config };
+  Object.assign(config, { AI_PROVIDER: 'openai-compatible', AI_BASE_URL: `http://127.0.0.1:${port}/v1`, AI_API_KEY: 'chave-de-teste', AI_MODEL: 'modelo-falso', AI_DAILY_LIMIT: 3 });
+  try {
+    // Camila never allowed the AI: blocked, and the question isn't saved
+    const conv0 = await api('/ai/conversation', { as: 'camila' });
+    assert.equal(conv0.data.needsConsent, true);
+    const blocked = await api('/ai/messages', { as: 'camila', json: { content: 'Como estou?' } });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.data.code, 'ai_consent');
+    assert.equal(calls.length, 0);
+
+    await api('/me/consents/ai', { as: 'camila', method: 'PUT', json: { granted: true } });
+    const r = await api('/ai/messages', { as: 'camila', json: { content: 'Quantos treinos eu fiz?' } });
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+    const { db } = await import('./db/index.js');
+    const camila = (db.prepare(`SELECT id FROM users WHERE email = 'camila@email.com'`).get() as { id: number }).id;
+    const real = (db.prepare(`SELECT COUNT(*) AS n FROM activities WHERE user_id = ? AND started_at >= date('now', 'localtime', '-29 days')`).get(camila) as { n: number }).n;
+    assert.equal(r.data.assistant.content, `Você fez ${real} treinos nos últimos 30 dias.`);
+    assert.equal(r.data.assistant.provider, 'openai-compatible');
+    assert.equal(r.data.assistant.cards.at(-1).route, '/progresso');
+    // the key goes only to the AI server; tools offered; the model's user_id argument is ignored (data is Camila's)
+    assert.equal(calls[0].auth, 'Bearer chave-de-teste');
+    assert.ok(calls[0].body.tools.some((t: any) => t.function.name === 'medidas_corporais'));
+    assert.equal(calls.length, 2);
+
+    // without health consent the health tools are not offered
+    await api('/me/consents/health', { as: 'camila', method: 'PUT', json: { granted: false } });
+    await api('/ai/messages', { as: 'camila', json: { content: 'E agora?' } });
+    assert.ok(!calls.at(-2).body.tools.some((t: any) => ['medidas_corporais', 'alimentacao_do_dia'].includes(t.function.name)));
+    await api('/me/consents/health', { as: 'camila', method: 'PUT', json: { granted: true } });
+
+    // provider out of free quota: friendly 429, no other provider is tried
+    mode = 'quota';
+    const before = calls.length;
+    const q = await api('/ai/messages', { as: 'camila', json: { content: 'Mais uma?' } });
+    assert.equal(q.status, 429);
+    assert.equal(q.data.code, 'ai_quota');
+    assert.equal(calls.length, before + 1);
+
+    // our daily limit (3): the 4th question is refused before calling the provider
+    mode = 'ok';
+    const lim = await api('/ai/messages', { as: 'camila', json: { content: 'Quarta pergunta' } });
+    assert.equal(lim.status, 429);
+    assert.equal(lim.data.code, 'ai_limit');
+    assert.equal(calls.length, before + 1);
+    const conv = await api('/ai/conversation', { as: 'camila' });
+    assert.equal(conv.data.usage.used, 3);
+    assert.equal(conv.data.usage.limit, 3);
+  } finally {
+    Object.assign(config, saved);
+    fake.close();
+  }
+});

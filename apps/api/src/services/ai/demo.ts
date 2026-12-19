@@ -9,7 +9,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 /**
  * DEMO provider: no language model. It answers a few intents with the user's real data from the
  * database, and says plainly when a question is outside what the demo knows. Swap for a real
- * provider by setting AI_PROVIDER=anthropic and ANTHROPIC_API_KEY on the server.
+ * provider by setting AI_PROVIDER and AI_API_KEY on the server (see services/ai/llm.ts).
  */
 export class DemoProvider implements AiProvider {
   readonly name = 'demo';

@@ -21,7 +21,7 @@ export const API_URL = resolveBaseUrl();
 const BASE = `${API_URL}/api/v1`;
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public details?: { path?: string; message: string }[]) { super(message); }
+  constructor(public status: number, message: string, public details?: { path?: string; message: string }[], public code?: string) { super(message); }
   fieldError(path: string) { return this.details?.find((d) => d.path === path)?.message; }
 }
 
@@ -79,9 +79,9 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
   if (res.status === 401 && opts.auth !== false && getSession() && (await refreshSession())) res = await request(path, opts);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  let data: { error?: string; details?: unknown } | null = null;
+  let data: { error?: string; details?: unknown; code?: string } | null = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? (res.status >= 500 ? 'O StayOn está instável agora. Tente de novo em instantes.' : 'Algo deu errado.'), Array.isArray(data?.details) ? data.details : undefined);
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? (res.status >= 500 ? 'O StayOn está instável agora. Tente de novo em instantes.' : 'Algo deu errado.'), Array.isArray(data?.details) ? data.details : undefined, data?.code);
   return data as T;
 }
 
