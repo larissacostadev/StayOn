@@ -153,7 +153,7 @@ export function Sheet({ visible, onClose, children, title }: { visible: boolean;
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable accessibilityLabel="Fechar" style={{ flex: 1, backgroundColor: t.scrim }} onPress={onClose} />
+      <Pressable accessibilityLabel="Fechar" style={{ flex: 1 }} onPress={onClose} />
       {/* Glass palettes have translucent surfaces: the sheet gets the palette's solid background under its surface,
           so the screen behind never shows through, and a fine edge along the top. */}
       <View style={{ backgroundColor: glass ? t.bg : t.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden',
