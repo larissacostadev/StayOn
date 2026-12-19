@@ -7,6 +7,7 @@ import { addDays, today, weekStart } from '../lib/util.js';
 import { deleteUpload, publicUrl, upload } from '../lib/upload.js';
 import { requireHealthConsent } from '../services/consent.js';
 import { userCard } from '../services/stats.js';
+import { shoppingList } from '../services/shopping.js';
 
 export const nutrition = Router();
 type R = Record<string, any>;
@@ -102,6 +103,28 @@ nutrition.get('/meals/:id/options', async (req, res) => {
     meal: { id: m.id, time: m.time, name: m.name, kcal: m.kcal, proteinG: m.protein_g, carbsG: m.carbs_g, fatG: m.fat_g, note: (m.note as string) ?? '' },
     coach, options: await optionsOf(m), done: !!log, chosenOptionId: log?.option_id ?? null, free: !!log?.free, freeNote: (log?.free_note as string | null) ?? null, freeWeek: await freeWeek(req.userId, date),
   });
+});
+
+/**
+ * Shopping list for `days` days: one option per meal (?pick=mealId:optionId,… ; else the one picked most
+ * in the last 30 days; else the nutritionist's default), its ingredients summed and grouped by section.
+ */
+nutrition.get('/nutrition/shopping', async (req, res) => {
+  const days = [3, 7, 14].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+  const picks = new Map(String(req.query.pick ?? '').split(',').map((x) => x.split(':').map(Number)).filter(([a, b]) => a > 0 && b > 0) as [number, number][]);
+  const meals = await db.prepare('SELECT * FROM meals WHERE user_id = ? ORDER BY time, position').all(req.userId) as R[];
+  const out = [];
+  const entries = [];
+  for (const m of meals) {
+    const options = await optionsOf(m);
+    const used = await db.prepare(`SELECT option_id AS id, COUNT(*) AS n FROM meal_logs WHERE meal_id = ? AND option_id IS NOT NULL AND date >= ? GROUP BY option_id ORDER BY n DESC LIMIT 1`).get(m.id, addDays(today(), -30)) as R | undefined;
+    const chosen = options.find((o) => o.id != null && o.id === picks.get(m.id)) ?? options.find((o) => o.id != null && o.id === used?.id) ?? options.find((o) => o.isDefault) ?? options[0];
+    if (!chosen) continue;
+    out.push({ id: m.id, time: m.time, name: m.name, optionId: chosen.id, options: options.filter((o) => o.id != null).map((o) => ({ id: o.id, title: o.title })) });
+    entries.push({ meal: m.name, ingredients: chosen.ingredients });
+  }
+  const groups = shoppingList(entries, days);
+  res.json({ days, meals: out, groups, count: groups.reduce((n, g) => n + g.items.length, 0) });
 });
 
 nutrition.get('/nutrition/day', async (req, res) => {

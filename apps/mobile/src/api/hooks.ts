@@ -5,7 +5,7 @@ import type {
   Achievements, Activity, AiMessage, Challenge, Comment, Conversation, Exercise, LastSets, Me, Measurement, NutritionDay, Plan, PlanWeek, Post, Profile, Progress,
   CoachKind, DietTargets, Food, MealFood, ProClient, ProClientDetail, MealOptions, ProDashboard, ProProfile, PublicProfile, Recipe, RecipeSuggestion, ExerciseStats, SetLog, Thread, TodayOn, UserSummary, Workout,
   ClientAiMessage, ClientFile, ClientFileKind, ClientRoutine, ConsultMode, Consultation,
-  SetPlan, StrengthRow,
+  SetPlan, ShoppingList, StrengthRow,
 } from './types';
 
 // ------------------------------------------------------------------ keys
@@ -375,6 +375,10 @@ export function useFavoriteRecipe(id: number) {
   return useMutation({ mutationFn: (on: boolean) => api<{ favorite: boolean }>(`/recipes/${id}/favorite`, { method: 'PUT', json: { on } }), onSuccess: () => inv(['recipes'], ['recipe', id]) });
 }
 export const useRecipe = (id: number) => useQuery({ queryKey: ['recipe', id], queryFn: () => api<Recipe>(`/recipes/${id}`), enabled: id > 0 });
+export const useShopping = (days: number, pick: Record<number, number>) => {
+  const p = Object.entries(pick).map(([m, o]) => `${m}:${o}`).join(',');
+  return useQuery({ queryKey: ['shopping', days, p], queryFn: () => api<ShoppingList>('/nutrition/shopping', { query: { days: String(days), pick: p || undefined } }), placeholderData: (prev) => prev });
+};
 export const useMealOptions = (mealId: number) => useQuery({ queryKey: ['meal-options', mealId], queryFn: () => api<MealOptions>(`/meals/${mealId}/options`), enabled: mealId > 0 });
 export function useMealPhoto(mealId: number) {
   const inv = useInvalidate();

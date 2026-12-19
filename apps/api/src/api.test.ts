@@ -771,3 +771,31 @@ test('saúde: conectar, sincronizar sem duplicar, validar, resumo e desconectar'
   assert.deepEqual((await api('/health/devices')).data, []);
   assert.deepEqual((await api('/health/summary')).data.days, []);
 });
+
+test('lista de compras: soma os ingredientes pelos dias, agrupa por seção e respeita a opção escolhida', async () => {
+  const { shoppingList, sectionOf } = await import('./services/shopping.js');
+  const g = shoppingList([
+    { meal: 'Café', ingredients: [{ name: 'Banana', measure: '1 unidade média', grams: '70 g' }, { name: 'Ovo de galinha', measure: '2 unidades', grams: '100 g' }, { name: 'Sal', measure: 'a gosto', grams: '' }] },
+    { meal: 'Lanche', ingredients: [{ name: 'banana', measure: '1 unidade', grams: '70 g' }, { name: 'Leite', measure: '1 copo', grams: '200 ml' }] },
+  ], 7);
+  const item = (n: string) => g.flatMap((x) => x.items).find((i) => i.name.toLowerCase() === n)!;
+  assert.equal(item('banana').amount, '980 g');
+  assert.equal(item('banana').detail, '≈ 14 unidades');
+  assert.deepEqual(item('banana').meals, ['Café', 'Lanche']);
+  assert.equal(item('leite').amount, '1,4 L');
+  assert.equal(item('sal').amount, 'a gosto');
+  assert.equal(sectionOf('Macarrão integral'), 'Grãos, pães e massas');
+  assert.equal(sectionOf('Maçã'), 'Frutas');
+
+  const week = await api('/nutrition/shopping?days=7');
+  assert.equal(week.status, 200);
+  assert.ok(week.data.count > 0);
+  const three = await api('/nutrition/shopping?days=3');
+  assert.equal(three.data.days, 3);
+  const withOptions = week.data.meals.find((m: { options: unknown[] }) => m.options.length > 1);
+  if (withOptions) {
+    const other = withOptions.options.find((o: { id: number }) => o.id !== withOptions.optionId);
+    const picked = await api(`/nutrition/shopping?days=7&pick=${withOptions.id}:${other.id}`);
+    assert.equal(picked.data.meals.find((m: { id: number }) => m.id === withOptions.id).optionId, other.id);
+  }
+});
