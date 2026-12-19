@@ -101,7 +101,11 @@ O banco de produção começa **vazio**: sem as contas de demonstração, porque
 
 ## 5. Ainda falta para lançar de verdade
 
-- **E-mail de verdade** (código de "esqueci a senha" e verificação): hoje sai só no log do servidor. Fica para a etapa do Resend (grátis).
+- **E-mail de verdade** (código de "esqueci a senha" e verificação), pelo Brevo grátis (300 por dia, sem domínio):
+  1. Crie a conta em brevo.com. Em **Senders, Domains & Dedicated IPs → Senders**, adicione o seu e-mail e confirme com o código que chega nele.
+  2. Em **SMTP & API → API Keys**, gere uma chave.
+  3. No Render, serviço stayon-api → **Environment**, adicione `MAIL_PROVIDER` = `brevo`, `MAIL_FROM` = `StayOn <seu-email-confirmado>` e `BREVO_API_KEY` = a chave. Salve.
+  Sem domínio próprio, alguns e-mails podem cair no spam. Com domínio, o Brevo ou o Resend entregam melhor.
 - **Desafios** (corrida do mês etc.): os da demonstração não vão para produção. Criar desafios reais fica para uma próxima etapa.
 - **Backup extra:** o TiDB já faz backup automático. Para ter uma cópia sua, rode no Mac `npm run db:backup --prefix apps/api` com o `DATABASE_URL` de produção. Ele gera um arquivo JSON em `apps/api/data/backups/`.
 

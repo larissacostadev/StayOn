@@ -27,8 +27,8 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: http://localhost:8081
-      - key: MAIL_PROVIDER
-        value: console
+      # E-mail (Brevo): MAIL_PROVIDER=brevo, MAIL_FROM e BREVO_API_KEY ficam só no painel do Render
+      # (Environment). Passo a passo em docs/fase-10-deploy.md.
       # Assistente: groq é grátis. A chave vem de console.groq.com/keys.
       - key: AI_PROVIDER
         value: groq

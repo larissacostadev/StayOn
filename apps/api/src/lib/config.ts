@@ -28,9 +28,11 @@ const env = z.object({
   /** Web origins allowed by CORS (the native app sends no Origin). Comma separated. */
   CORS_ORIGINS: z.string().default('http://localhost:8081,http://localhost:19006'),
   /** E-mail: 'console' prints messages in the terminal (development). 'resend' uses the free tier of resend.com. */
-  MAIL_PROVIDER: z.enum(['console', 'resend']).default('console'),
+  /** 'brevo' (free: 300/day, works on Render's free plan, no domain needed) or 'resend' (needs your own domain). */
+  MAIL_PROVIDER: z.enum(['console', 'resend', 'brevo']).default('console'),
   MAIL_FROM: z.string().default('StayOn <nao-responda@stayon.app>'),
   RESEND_API_KEY: z.string().optional(),
+  BREVO_API_KEY: z.string().optional(),
   /**
    * Assistant. 'demo' answers from the database with fixed rules (no outside service).
    * Free tiers: 'groq', 'gemini', 'openrouter'. 'anthropic' is paid. The app never switches provider by itself.
@@ -73,6 +75,8 @@ function devSecret(name: 'FILES_SECRET' | 'AUTH_PEPPER'): string {
 if (isProd && !env.DATABASE_URL) throw new Error('Defina DATABASE_URL no ambiente do servidor (o banco MySQL/TiDB).');
 if (isProd && env.MAIL_PROVIDER === 'console') console.warn('⚠️  MAIL_PROVIDER=console em produção: os e-mails não serão enviados.');
 if (env.MAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) throw new Error('MAIL_PROVIDER=resend precisa de RESEND_API_KEY.');
+if (env.MAIL_PROVIDER === 'brevo' && !env.BREVO_API_KEY) throw new Error('MAIL_PROVIDER=brevo precisa de BREVO_API_KEY.');
+if (env.MAIL_PROVIDER === 'brevo' && !/<[^@\s>]+@[^\s>]+>|^[^@\s]+@[^\s]+$/.test(env.MAIL_FROM)) throw new Error('MAIL_FROM precisa ter o e-mail confirmado no Brevo, ex.: StayOn <voce@gmail.com>.');
 
 export const config = {
   ...env,

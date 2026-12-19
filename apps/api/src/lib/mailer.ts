@@ -7,10 +7,22 @@ export const testOutbox: Mail[] = [];
 
 /**
  * Transactional e-mail. In development it prints the message in the API terminal (no account needed).
- * In production, MAIL_PROVIDER=resend uses resend.com (free tier) with RESEND_API_KEY, kept only on the server.
+ * In production: MAIL_PROVIDER=brevo (brevo.com, free 300/day, sender confirmed in Brevo) or resend (needs a domain).
+ * Both send over HTTPS: Render's free plan blocks SMTP ports. Keys stay only on the server.
  */
 export async function sendMail(mail: Mail): Promise<void> {
   if (isTest) { testOutbox.push(mail); return; }
+  if (config.MAIL_PROVIDER === 'brevo') {
+    const { name, email } = parseFrom(config.MAIL_FROM);
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': config.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sender: { name, email }, to: [{ email: mail.to }], subject: mail.subject, textContent: mail.text }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`Envio de e-mail falhou (Brevo ${res.status}).`);
+    return;
+  }
   if (config.MAIL_PROVIDER === 'resend') {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -23,4 +35,10 @@ export async function sendMail(mail: Mail): Promise<void> {
   }
   const line = '─'.repeat(52);
   console.log(`\n${line}\n✉️  E-mail (modo desenvolvimento, não foi enviado de verdade)\nPara: ${mail.to}\nAssunto: ${mail.subject}\n\n${mail.text}\n${line}\n`);
+}
+
+/** "StayOn <voce@gmail.com>" → name and address. */
+export function parseFrom(from: string): { name: string; email: string } {
+  const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+  return m ? { name: m[1] || 'StayOn', email: m[2].trim() } : { name: 'StayOn', email: from.trim() };
 }
